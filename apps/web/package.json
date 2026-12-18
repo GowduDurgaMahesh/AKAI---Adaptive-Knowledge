@@ -1,0 +1,1 @@
+{"name":"@akai/web","private":true,"type":"module","dependencies":{"@akai/contracts":"*","@supabase/supabase-js":"^2.120.1","react":"19","react-dom":"19","react-router":"7"}}

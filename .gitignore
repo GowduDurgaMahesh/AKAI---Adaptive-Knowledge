@@ -1,0 +1,23 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+.dev.vars*
+.wrangler/
+*.log
+*.pem
+
+# Local evidence signer material
+*.signing-key
+__pycache__/
+site-dist/
+
+# Local evidence, backups and operational data
+Evidence/
+*.bundle
+*.dump
+*.backup
+*.enc
+*.zip
+Local_checks.txt

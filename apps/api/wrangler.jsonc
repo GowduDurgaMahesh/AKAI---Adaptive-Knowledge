@@ -1,0 +1,29 @@
+{
+  "name": "akai-api",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-01-01",
+  "env": {
+    "preview": {
+      "name": "akai-api-preview",
+      "vars": {
+        "COST_MODE": "zero-only",
+        "AKAI_STAGE": "preview",
+        "AKAI_ACCESS": "paused",
+        "AKAI_REVISION": ""
+      }
+    },
+    "production": {
+      "name": "akai-api-production",
+      "vars": {
+        "COST_MODE": "zero-only",
+        "AKAI_STAGE": "production",
+        "AKAI_ACCESS": "paused",
+        "AKAI_REVISION": ""
+      }
+    }
+  },
+  "vars": {
+    "AKAI_STAGE": "unconfigured",
+    "AKAI_ACCESS": "paused"
+  }
+}

@@ -1,0 +1,10 @@
+<style>body{font:14px/1.5 system-ui;color:#142e48;padding:12px}textarea{width:100%;height:145px}button{background:#006d66;color:white;border:0;padding:12px;border-radius:8px;margin:12px 0}</style>
+<strong>AKAI · Import six screens</strong>
+<p>Add editable frames and links on this page. No network access. Paste only the exported layout.</p>
+<textarea aria-label="Layout JSON"></textarea>
+<button>Create on this page</button><div role="status"></div>
+<script>
+const input=document.querySelector('textarea'),button=document.querySelector('button'),statusBox=document.querySelector('div')
+button.onclick=()=>{try{const layout=JSON.parse(input.value);button.disabled=true;parent.postMessage({pluginMessage:{action:'create',layout}},'*')}catch{statusBox.textContent='Invalid JSON'}}
+onmessage=e=>{const m=e.data.pluginMessage;if(!m)return;if(m.error){button.disabled=false;statusBox.textContent=m.error;return}input.value=m.ids.join(',');input.select();statusBox.textContent='Copy these IDs to AKAI and copy the first desktop frame link from Figma.'}
+</script>

@@ -1,0 +1,1 @@
+{"name":"@akai/api","private":true,"type":"module","dependencies":{"@akai/contracts":"*","@akai/core":"*","hono":"4"}}
