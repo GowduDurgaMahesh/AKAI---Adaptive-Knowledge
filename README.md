@@ -40,3 +40,17 @@ The React client lives in apps/web. The studio API and separate generated-site s
 The deployment configuration starts paused. Only enable a provider after confirming its free capacity, hard spending stop and data handling. Stop when free capacity runs out. A successful health response alone does not verify hosting, authentication or billing limits.
 
 See [.env.example](.env.example) for variable names. Keep private keys and credentials in server-side secret storage. Browser variables prefixed with VITE_ are public. Never commit live environment files, project data, signing keys or database backups. See [the recovery guide](PHASE_14.md) before configuring any external deployment.
+
+## OpenRouter and free Nemotron
+
+The owner can choose **AI providers → Use free Nemotron** to fill in the public route. The preset clears the key field and sends nothing. [NVIDIA logs free requests](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free). Use only fictional or public text. Private coordinator briefs cannot use this route.
+
+For an isolated connectivity check, use Node 24 with dependencies installed and supply `OPENROUTER_API_KEY` through a temporary server-side secret. Never put a key in source, a Vite variable, a command argument or chat. Run `node ops/test-nemotron.mjs --send-fictional` once. This checks the account and sends at most one fixed inventory prompt. It does not register a route, read a project or print the key or model reply. Check provider activity if the result is uncertain.
+
+For Studio, keep `COST_MODE=zero-only`. After verifying current pricing and account restrictions, add a matching entry to the Worker's `FREE_ROUTES` array. The expired example below deliberately stays disabled until reviewed. Set a short future UTC expiry only after verification.
+
+```json
+[{"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","privacy":"public","free":true,"hardStop":true,"limit":1,"expires":"2000-01-01T00:00:00.000Z"}]
+```
+
+Save the credential in the owner's encrypted provider form and select the route only for a public task. All workspace keys share account capacity. AKAI requires [free account status and remaining daily requests](https://openrouter.ai/docs/api/reference/limits), sets zero price limits and disables upstream fallback. A failed account check pauses the task and can count against AKAI's local reservation. Review the account before resuming. Leave the route disabled if free access cannot be verified.

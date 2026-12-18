@@ -179,3 +179,92 @@ it("rejects unauthenticated calls", async () => {
   const response = await api.request("/api/v1/providers", {}, env);
   expect(response.status).toBe(401);
 });
+
+import { freeNemotron, routeSpec } from "@akai/contracts";
+const publicRoute = {
+  ...route,
+  provider: "openrouter",
+  model: freeNemotron,
+  privacy: "public",
+} as const;
+async function fictional() {
+  return {
+    ...publicRoute,
+    ...(await seal(secret, route.id, "openrouter", freeNemotron, sample)),
+    goal: "Fictional inventory",
+  };
+}
+it.each([
+  freeNemotron.replace(":free", ""),
+  "sample:free",
+  "vendor/model:paid:free",
+  "vendor/a/b:free",
+])("blocks invalid or paid model %s before network access", async (model) => {
+  const send = vi.fn();
+  expect(await invoke({ ...(await fictional()), model }, secret, send)).toEqual(
+    { rejected: 403 },
+  );
+  expect(send).not.toHaveBeenCalled();
+});
+it("excludes NVIDIA free routes from private work", async () => {
+  const r = { ...publicRoute, privacy: "private" } as const;
+  expect(routeSpec.safeParse({ ...r, key: sample }).success).toBe(false);
+  expect(
+    candidates([r], {
+      ...env,
+      FREE_ROUTES: JSON.stringify([
+        { ...proof, provider: r.provider, model: r.model },
+      ]),
+    }),
+  ).toEqual([]);
+  const send = vi.fn();
+  expect(
+    await invoke({ ...(await fictional()), privacy: "private" }, secret, send),
+  ).toEqual({ rejected: 403 });
+  expect(send).not.toHaveBeenCalled();
+});
+it.each([
+  [{}, 403],
+  [{ is_free_tier: false }, 403],
+  [{ is_free_tier: true }, 429],
+  [{ is_free_tier: true, free_model_daily_requests: { remaining: 0 } }, 429],
+  [{ is_free_tier: true, free_model_daily_requests: {} }, 429],
+] as const)(
+  "withholds prompt on unavailable free access %j",
+  async (data, rejected) => {
+    const send = vi.fn(async () => Response.json({ data }));
+    expect(await invoke(await fictional(), secret, send)).toEqual({ rejected });
+    expect(send.mock.calls).toHaveLength(1);
+  },
+);
+it("checks the account without prompt and caps prices on one completion", async () => {
+  const send = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          is_free_tier: true,
+          free_model_daily_requests: { remaining: 1 },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        usage: { cost: 0 },
+        choices: [{ message: { content: "AKAI_OK" } }],
+      }),
+    );
+  expect(await invoke(await fictional(), secret, send)).toEqual({
+    output: "AKAI_OK",
+  });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[0][0]).toBe("https://openrouter.ai/api/v1/key");
+  expect(send.mock.calls[0][1]?.body).toBeUndefined();
+  expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({
+    model: freeNemotron,
+    provider: {
+      allow_fallbacks: false,
+      max_price: { prompt: 0, completion: 0, request: 0 },
+    },
+  });
+});

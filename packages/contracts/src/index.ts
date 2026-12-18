@@ -13,6 +13,18 @@ export type ApiError = z.infer<typeof failure>;
 
 export const provider = z.enum(["groq", "openrouter", "nvidia"]);
 export const privacy = z.enum(["private", "public"]);
+export const freeNemotron = "nvidia/nemotron-3.5-lightning:free";
+export function permitsModel(r: {
+  provider: string;
+  model: string;
+  privacy?: string;
+}) {
+  if (r.provider !== "openrouter") return true;
+  return (
+    /^[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9._-]*:free$/.test(r.model) &&
+    (!r.model.startsWith("nvidia/") || r.privacy === "public")
+  );
+}
 export const routeSpec = z
   .strictObject({
     provider,
@@ -28,6 +40,7 @@ export const routeSpec = z
       .max(4096)
       .regex(/^[!-~]+$/),
   })
+  .refine(permitsModel)
   .refine((x) => (x.slot === "workspace") === (x.workspace !== null));
 export const proofList = z.array(
   z.strictObject({

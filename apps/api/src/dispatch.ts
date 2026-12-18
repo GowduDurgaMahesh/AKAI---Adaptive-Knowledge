@@ -1,4 +1,4 @@
-import { proofList, type RouteInfo } from "@akai/contracts";
+import { permitsModel, proofList, type RouteInfo } from "@akai/contracts";
 import { eligible } from "@akai/core";
 const urls = {
   groq: "https://api.groq.com/openai/v1/chat/completions",
@@ -72,6 +72,7 @@ export type Claim = Pick<RouteInfo, "id" | "model" | "provider"> & {
   nonce: string;
   cipher: string;
   goal: string;
+  privacy?: RouteInfo["privacy"];
 };
 export async function unseal(secret: string, r: Claim) {
   const { key, params } = await aes(secret, r.nonce, r.id, r.provider, r.model);
@@ -102,7 +103,7 @@ export function candidates(routes: RouteInfo[], env: Env) {
         r.privacy !== p.privacy
       )
         return [];
-      if (r.provider === "openrouter" && !r.model.endsWith(":free")) return [];
+      if (!permitsModel(r)) return [];
       const limit = Math.min(
         ...parsed.data
           .filter((a) => a.provider === p.provider)
@@ -118,7 +119,37 @@ export async function invoke(
   secret: string,
   send: typeof fetch = fetch,
 ) {
+  if (!permitsModel(r)) return { rejected: 403 };
   const key = await unseal(secret, r);
+  const router = r.provider === "openrouter";
+  if (router) {
+    try {
+      const check = await send("https://openrouter.ai/api/v1/key", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + key },
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!check.ok) return { rejected: check.status === 429 ? 429 : 403 };
+      const { data } = (await check.json()) as {
+        data?: {
+          is_free_tier?: boolean;
+          free_model_daily_requests?: { remaining: number };
+        };
+      };
+      if (data?.is_free_tier !== true) return { rejected: 403 };
+      const daily = data.free_model_daily_requests;
+      if (
+        !daily ||
+        !Number.isSafeInteger(daily.remaining) ||
+        daily.remaining < 1
+      )
+        return { rejected: 429 };
+    } catch {
+      return { rejected: 403 };
+    }
+  }
   const res = await send(urls[r.provider], {
     method: "POST",
     redirect: "error",
@@ -130,16 +161,30 @@ export async function invoke(
     body: JSON.stringify({
       model: r.model,
       messages: [{ role: "user", content: r.goal }],
+      ...(router
+        ? {
+            provider: {
+              allow_fallbacks: false,
+              max_price: { prompt: 0, completion: 0, request: 0 },
+              ...(r.privacy === "public"
+                ? {}
+                : { data_collection: "deny", zdr: true }),
+            },
+          }
+        : {}),
       max_tokens: 256,
       stream: false,
     }),
   });
-  if ([400, 401, 403, 404, 429].includes(res.status))
+  if ([400, 401, 402, 403, 404, 429].includes(res.status))
     return { rejected: res.status };
   if (!res.ok) throw Error("unknown");
   const data = (await res.json()) as {
+    usage?: { cost?: number };
     choices?: { message?: { content?: unknown } }[];
   };
+  if (router && data.usage?.cost !== undefined && data.usage.cost !== 0)
+    throw Error("unknown");
   const output = data.choices?.[0]?.message?.content;
   if (
     typeof output !== "string" ||

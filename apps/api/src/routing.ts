@@ -653,9 +653,17 @@ routing.on(
         claim.pause === "quota" ? 429 : 202,
       );
     try {
-      if (!candidates(allowed, env).some((x) => x.id === claim.id))
-        throw Error();
-      const result = await invoke(claim, env.KEY_WRAP_SECRET);
+      const selected = allowed.find(
+        (x) =>
+          x.id === claim.id &&
+          x.provider === claim.provider &&
+          x.model === claim.model,
+      );
+      if (!selected || !candidates([selected], env).length) throw Error();
+      const result = await invoke(
+        { ...claim, privacy: selected.privacy },
+        env.KEY_WRAP_SECRET,
+      );
       await call("finish", { ...ref, ...result });
       if (result.rejected === 429)
         return c.json({ ...reply, reason: "provider_quota" }, 429);

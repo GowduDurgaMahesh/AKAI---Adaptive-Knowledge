@@ -2,7 +2,7 @@ import { Inspector } from "./inspector";
 import { useState, useEffect, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { RouteInfo } from "@akai/contracts";
+import { freeNemotron, type RouteInfo } from "@akai/contracts";
 
 export type Route = RouteInfo & {
   eligible: boolean;
@@ -198,6 +198,30 @@ export function Providers({ db }: { db: SupabaseClient }) {
             />
           </label>
         )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={(e) => {
+            const fields = e.currentTarget.form!.elements;
+            for (const [name, value] of Object.entries({
+              key: "",
+              provider: "openrouter",
+              model: freeNemotron,
+              privacy: "public",
+            })) {
+              (
+                fields.namedItem(name) as HTMLInputElement | HTMLSelectElement
+              ).value = value;
+            }
+          }}
+        >
+          Use free Nemotron
+        </button>
+        <p>
+          NVIDIA logs free requests. Use fictional or public prompts only.
+          Private coordinator chat is excluded. All workspaces share the account
+          quota.
+        </p>
         <label>
           Provider
           <select name="provider">

@@ -24,7 +24,7 @@ export async function bridge({
   let calls = 0,
     shouldFail = false;
   const provider = "openrouter",
-    model = "fixture:free";
+    model = "sample/fixture:free";
   const env = {
     SUPABASE_URL: "https://example.invalid",
     SUPABASE_PUBLISHABLE_KEY: "fixture",
@@ -68,6 +68,10 @@ export async function bridge({
           throw e;
         }),
       );
+    }
+    if(url==="https://openrouter.ai/api/v1/key"){
+      assert.equal(init.headers.Authorization,"Bearer "+secret);
+      return Response.json({data:{is_free_tier:true,free_model_daily_requests:{remaining:50}}});
     }
     assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
     assert.equal(init.headers.Authorization, "Bearer " + secret);

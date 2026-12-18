@@ -191,6 +191,13 @@ def run():
         click('← Projects')
         print('Phase 11 mobile one-time display, consent, test, disconnect and return passed with mock services')
         click('AI providers')
+        page.fill('[name=key]','example-key-only')
+        click('Use free Nemotron')
+        assert page.input_value('[name=key]')==''
+        assert page.input_value('[name=provider]')=='openrouter'
+        assert page.input_value('[name=model]')=='nvidia/nemotron-3.5-lightning:free'
+        assert page.input_value('[name=privacy]')=='public'
+        page.select_option('[name=provider]','groq')
         page.select_option('[name=slot]','workspace')
         assert page.locator('[name=workspace] option').count()==6
         page.fill('[name=model]','sample')
