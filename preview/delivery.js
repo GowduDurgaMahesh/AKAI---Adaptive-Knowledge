@@ -67,8 +67,8 @@ function createDelivery(el,designer,coder,busy,open,makeHandover){
     el("deliveryZip").disabled=review.disabled||!review.checked
     el("deliveryBackup").disabled=locked||!checked||!!checked.blocks
     status.textContent=why||(checked?
-      checked.blocks?checked.blocks+" blocking findings. Fix them and check again.":
-      checked.issues.length?checked.issues.length+" items for manual review. Check these before packaging.":
+      checked.blocks?checked.blocks===1?"One blocking finding. Fix it and check again.":checked.blocks+" blocking findings. Fix them and check again.":
+      checked.issues.length?checked.issues.length===1?"One item needs manual review before packaging.":checked.issues.length+" items need manual review before packaging.":
       "No blocking findings. Review the site contents before packaging.":
       changed?"Files changed. Check the new version before packaging.":"Check the current source and privacy settings together.")
   }
