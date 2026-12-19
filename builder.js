@@ -210,10 +210,10 @@ function projectArchive(files) {
   return new Blob([...records,...directory,end.data],{type:"application/zip"})
 }
 
-function createCoder(el, designer, busy, ask, review) {
+function createCoder(el, designer, busy, ask, review, onSync) {
   const source=el("fileSource"), prompt=el("codePrompt"), consent=el("codeConsent")
   const candidate=el("candidate"), mode=el("buildMode")
-  let files={}, revision=null, path=projectFiles[0]
+  let version=0,files={}, revision=null, path=projectFiles[0]
   const stale=()=>revision!==null&&revision!==designer.revision
   const tabs=projectFiles.map(name=>{
     const b=document.createElement("button")
@@ -258,11 +258,12 @@ function createCoder(el, designer, busy, ask, review) {
     prompt.disabled=consent.disabled=locked||!!candidate.value
     el("askCode").disabled=locked||!!candidate.value||stale()||path==="index.html"||!consent.checked||!prompt.value.trim()
     el("acceptFile").disabled=el("rejectFile").disabled=locked||!candidate.value||stale()
+    onSync()
   }
   function show(){source.value=files[path]||"";sync()}
   function write(value){
     files[path]=value
-    revision=designer.revision
+    version++;revision=designer.revision
     candidate.value=""
     consent.checked=false
     show()
@@ -277,7 +278,7 @@ function createCoder(el, designer, busy, ask, review) {
   source.oninput=()=>{
     if(source.readOnly)return
     files[path]=source.value
-    revision=designer.revision
+    version++;revision=designer.revision
     sync()
   }
   el("generate").onclick=()=>{
@@ -292,7 +293,7 @@ function createCoder(el, designer, busy, ask, review) {
       if(files[path]&&!confirm("Replace "+path+" and discard its edits?"))return
       files[path]=defaults[path]
     }
-    revision=designer.revision
+    version++;revision=designer.revision
     show()
   }
   el("saveFile").onclick=()=>{
@@ -314,6 +315,19 @@ function createCoder(el, designer, busy, ask, review) {
   }
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
+    snapshot:()=>({...files}),
+    get version(){return version},
+    get stale(){return stale()},
+    get pending(){return !!candidate.value},
+    jump(name,line){
+      if(busy()||candidate.value||!projectFiles.includes(name))return
+      path=name;consent.checked=false;show()
+      const lines=source.value.split("\n")
+      const start=line===1?0:lines.slice(0,line-1).join("\n").length+1
+      source.focus()
+      source.setSelectionRange(start,start+(lines[line-1]?.length||0))
+      source.scrollTop=Math.max(0,(line-3)*parseFloat(getComputedStyle(source).lineHeight))
+    },
     receive(data){
       if(data.path!==path||typeof data.content!=="string"||!data.content.trim()||stale()||!designer.approved)throw Error()
       candidate.value=data.content
