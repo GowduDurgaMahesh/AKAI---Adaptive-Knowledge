@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -77,3 +77,11 @@ The site ZIP contains index.html, style.css, app.js, rules.js and a blank .nojek
 The private project is an unencrypted local text file. It carries the existing handover (up to 512 KiB) plus the four source files (up to 100,000 characters each), with a 3 MiB total limit. It includes the design and its notes, checklist and any six drafted documents. Keep it out of public repositories. It excludes chat, pending proposals, reference selections, approval and test results. Import through the existing handover picker, approve the screens again and rerun checks. Imported source remains untrusted text. Design and Documents still export the old format without code.
 
 Run node preview/interface-test.mjs for invalidation, archive separation, malformed imports, fresh approval and source recovery. You can also supply a standard six-document fixture followed by a private three-screen memory-only checkout fixture. No new backend service or credentials are needed.
+
+## Phase 22 · Project workflow
+
+Start workflow from a public description. The coordinator requests a roadmap, six documents and a screen design in sequence. Every request has a fresh consent and shows its entire user payload. Each uses only the current public description. Previous outputs, chat, research, private documents, source edits and review notes are excluded. Compare drafts locally and put public corrections in the brief. Pause for manual AI actions. A failed request stays at that step and never retries automatically. The local sample remains available when free access fails.
+
+With an existing design, Start local workflow skips all model requests. After screen approval, the workflow fills only missing files and runs the existing static, privacy and delivery checks. Pending proposals or outdated source require manual resolution. Edits reset results. Review warnings and decide whether to download. No code runs, package downloads, remote publishing or checklist approvals happen automatically. Progress indicators describe the current tab. The private project handover restores the source and design with fresh approval required. It does not store the workflow session.
+
+Use node preview/interface-test.mjs to exercise the workflow with simulated requests. Optional arguments are a legacy six-document handover and the Phase 21 three-screen checkout project. Deploy the updated preview assets together. No backend or account changes are needed.

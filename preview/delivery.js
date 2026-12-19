@@ -105,6 +105,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover){
         card.append(title,hint,go);box.append(card)
       }
       sync()
+      return result
     }catch{
       checked=null;sync();status.textContent="Release checks could not finish. Inspect your source in Testing."
     }
@@ -127,5 +128,5 @@ function createDelivery(el,designer,coder,busy,open,makeHandover){
       status.textContent="Private handover prepared. Keep it out of public repositories."
     }catch{status.textContent="Check for empty documents, oversized drafts or duplicate section headings. Your files are unchanged."}
   }
-  return {sync}
+  return {sync,run:el("deliveryCheck").onclick}
 }

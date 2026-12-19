@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -226,6 +226,65 @@ for(const scenario of ["visitor","denied","active"]){
    assert(!e.deliveryIssues.children.length&&requests.length===count)
    console.log("Private three-screen handover restored, reapproved and checked locally")
  }
+ // Restored work must use only local steps, without replacing edited files.
+ const localStart=requests.length
+ e.flowStart.click()
+ if(!process.argv[3]){
+   e.advance.click();e.advance.click();e.advance.click()
+   e.approveDesign.click();e.confirmDesign.click()
+ }
+ assert(!e.deliveryPane.hidden&&!e.deliveryResults.hidden&&e.deliveryZip.disabled)
+ assert(e.flowReport.textContent.includes("22/22"))
+ assert.equal(requests.length,localStart)
+ e.flowPause.click();e.clear.click()
+ const firstStep=requests.length
+ input(e.goal,"BookNest sample")
+ input(e.notes,"DO NOT ATTACH")
+ input(e.turn,"DO NOT SEND")
+ e.flowStart.click()
+ assert.equal(e.flowTitle.textContent,"Roadmap")
+ assert(e.flowNext.disabled&&e.controls.hidden)
+ const allow=()=>{e.flowConsent.checked=true;e.flowConsent.onchange()}
+ allow();input(e.goal,"BookNest demo");assert(!e.flowConsent.checked)
+ allow()
+ await Promise.all([e.flowNext.click(),e.flowNext.click()])
+ assert.equal(requests.length,firstStep+1)
+ assert(!e.planPane.hidden&&e.flowNext.disabled)
+ assert.equal(e.flowTitle.textContent,"Six documents")
+ allow();e.flowPause.click();assert(!e.flowConsent.checked&&!e.controls.hidden)
+ e.flowStart.click();assert.equal(e.flowTitle.textContent,"Six documents")
+ fail=true;allow();await e.flowNext.click()
+ assert(!e.flowFallback.hidden)
+ e.flowFallback.click();assert(!e.designPane.hidden&&!e.mockBrand.textContent)
+ assert(!e.flowError.hidden&&e.flowNext.disabled&&e.flowTitle.textContent==="Six documents")
+ fail=false;allow();await e.flowNext.click()
+ assert(!e.documentsPane.hidden&&e.flowTitle.textContent==="Screen design")
+ input(e.draft,"Private draft edit")
+ allow();await e.flowNext.click()
+ assert.deepEqual(requests.slice(firstStep).map(r=>r.action),["plan","documents","documents","design"])
+ assert(requests.slice(firstStep).every(r=>r.goal==="BookNest demo"&&r.publicConsent===true))
+ assert(e.flowRequest.hidden&&e.designPane.hidden===false&&e.deliveryResults.hidden)
+ e.advance.click();e.advance.click()
+ e.approveDesign.click();assert(e.deliveryResults.hidden)
+ e.confirmDesign.click()
+ assert(!e.deliveryResults.hidden&&!e.deliveryPane.hidden&&e.deliveryZip.disabled)
+ assert.equal(e.flowStage3.textContent,"Passed")
+ assert(!e.testResults.hidden&&!e.privacyResults.hidden&&e.deliveryTotals.textContent.includes("22 of 22"))
+ assert.equal(e.draft.value,"Private draft edit")
+ e.code.click();input(e.fileSource,"MANUAL EDIT")
+ assert(e.flowReport.hidden&&e.deliveryResults.hidden)
+ await e.flowNext.click()
+ assert.equal(e.fileSource.value,"MANUAL EDIT")
+ assert(e.deliveryConsent.disabled&&e.flowStatus.textContent.includes("blocking"))
+ e.design.click();input(e.dNote,"revision")
+ e.advance.click();e.advance.click();e.advance.click()
+ e.approveDesign.click();e.confirmDesign.click()
+ assert(e.deliveryResults.hidden&&e.flowTitle.textContent==="Source needs attention")
+ await e.flowNext.click();assert(!e.codePane.hidden&&e.fileSource.value==="MANUAL EDIT")
+ assert.equal(requests.length,firstStep+4)
+ e.clear.click()
+ assert(e.flowBody.hidden&&!e.flowPayload.textContent&&!e.flowConsent.checked&&!e.flowReport.textContent)
+ console.log("Workflow consent, privacy, pause, retry, design approval, local checks and manual edits passed")
  await e.exit.click();assert(e.studio.hidden)
 }
 console.log("Visitor, invitation, consent, chat context, single submission, roadmap, drafts, export, recovery and clearing passed")

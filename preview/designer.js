@@ -1,5 +1,5 @@
 // Model text is rendered with textContent. Navigation uses screen indices only.
-function createDesigner(el, notify, dirty, save, busy) {
+function createDesigner(el, notify, dirty, save, busy, onApproval) {
   const palettes={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
   const layouts=["list","detail","form","success"]
   const fields={Brand:"brand",Direction:"direction",Accent:"accent",Title:"title",Layout:"layout",Description:"description",Action:"action",Items:"items",Next:"next",Note:"note"}
@@ -168,6 +168,7 @@ function createDesigner(el, notify, dirty, save, busy) {
     if(el("confirmDesign").hidden||busy()||el("approveDesign").disabled)return
     approved=true;buttons();el("specPanel").open=true
     notify("Design approved locally. Review the implementation specification below.")
+    onApproval?.()
   }
   el("sample").onclick=()=>{
     if(busy()||design)return

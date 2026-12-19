@@ -39,12 +39,19 @@
   const stages=["Requirements and planning","Design","Coding","Testing","Security and privacy","Deployment"]
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
-  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy)
+  let workflow
+  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval())
   let tester,privacy,delivery
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync()})
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync()})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
   delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover)
+  workflow=createWorkflow(el,{
+    designer,coder,tester,privacy,delivery,open:switchView,refresh:changed,
+    state:()=>({busy:busy||closed,view,plan:!!answer.textContent,docs:documents.length===6,
+      emptyDraft:documents.some(d=>!d.trim()),outdated:source==="changed"||planSource==="changed"}),
+    sendBrief:(action,text)=>ask({action,goal:text,publicConsent:true},true)
+  })
   function showGuide(){
     el("guidance").hidden=documents.length!==6
     el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
@@ -199,6 +206,7 @@
     const {text,count}=context()
     updateLookup()
     designer.lock();coder.sync()
+    el("controls").hidden=workflow.active||!Object.hasOwn(actions,view)
     const n=selectedNotes().length
     el("attachment").hidden=!n
     el("attachment").textContent=n+" temporary reference"+(n===1?"":"s")+" attached"
@@ -223,7 +231,6 @@
     el("securityPane").hidden=mode!=="security"
     el("security").setAttribute("aria-pressed",String(mode==="security"))
     el("researchPane").hidden=mode!=="research"
-    el("controls").hidden=!Object.hasOwn(actions,mode)
     el("testingPane").hidden=mode!=="testing"
     el("testing").setAttribute("aria-pressed",String(mode==="testing"))
     el("codePane").hidden=mode!=="code"
@@ -246,7 +253,7 @@
   el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
-    if(field===goal)designer.resetApproval()
+    if(field===goal){designer.resetApproval();workflow.invalidate()}
     if(field!==turn){if(source)source="changed";if(planSource)planSource="changed"}
     changed()
     if(view==="documents"&&source||view==="plan"&&planSource)userMessage.textContent="Inputs changed. Existing drafts are unchanged."
@@ -284,6 +291,7 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
+    workflow.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
@@ -308,7 +316,7 @@
     title.textContent=who;item.append(title,text);historyBox.append(item)
     historyBox.scrollTop=historyBox.scrollHeight
   }
-  async function ask(body){
+  async function ask(body,guided=false){
     busy=true;sync()
     userMessage.textContent=body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
@@ -352,14 +360,15 @@
         answer.textContent=data.message;answer.hidden=false;planSource="ready"
         userMessage.textContent="Roadmap ready. Review before using it."
       }
-      if(body.action!=="session"){
+      if(!guided&&body.action!=="session"){
         notes.value="";discard("Temporary sources cleared after generation.")
       }
+      return true
     }catch{if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
     finally{busy=false;changed()}
   }
   send.onclick=()=>{
-    if(expire()||!Object.hasOwn(actions,view)||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(workflow.active||expire()||!Object.hasOwn(actions,view)||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
     if(view==="design"&&designer.value&&!confirm("Replace your current design and reset approval if generation succeeds?"))return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return

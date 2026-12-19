@@ -220,6 +220,7 @@ function createTester(el,designer,coder,busy,open){
     if(current)previous=current.rows
     current={rows,version:coder.version,date:new Date().toISOString()}
     run++;render();sync()
+    return rows
   }
   el("testSave").onclick=()=>{
     if(el("testSave").disabled||!current||current.version!==coder.version)return
@@ -231,5 +232,5 @@ function createTester(el,designer,coder,busy,open){
     link.href=url;link.download="AKAI-test-report.txt";link.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  return {sync}
+  return {sync,run:el("testStart").onclick}
 }
