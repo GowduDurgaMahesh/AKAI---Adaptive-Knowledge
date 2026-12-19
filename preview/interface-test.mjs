@@ -1,3 +1,4 @@
+import {catalog} from "../supabase/functions/coordinator/references.ts";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
@@ -15,16 +16,17 @@ for(const scenario of ["visitor","denied","active"]){
  const e=Object.fromEntries(Array.from(html.matchAll(/id="(\w+)"/g),m=>[m[1],new Element()]))
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
  const requests=[]
- let fail=false,approve=true,blob
+ let fail=false,approve=true,blob,timer,now=Date.now()
  await vm.runInNewContext(script,{window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
-  document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},confirm:()=>approve,Blob,
-  URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:()=>{},fetch:async(url,init)=>{
+  document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
+  URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
     if(url.includes("logout"))return Response.json({})
     assert(url.endsWith("/functions/v1/coordinator"))
     const body=JSON.parse(init.body)
-    if(body.action==="session")return Response.json({message:"access"},{status:scenario==="active"?200:403})
+    if(body.action==="session")return Response.json({message:"access",catalog},{status:scenario==="active"?200:403})
     requests.push(body)
+    if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
     if(fail)return Response.json({message:"Unavailable"},{status:502})
     if(body.action==="documents")return Response.json({documents:Array.from({length:6},(_,i)=>"draft "+i)})
     return Response.json({message:"<script>example</script>"})
@@ -39,7 +41,7 @@ for(const scenario of ["visitor","denied","active"]){
  await Promise.all([e.send.click(),e.send.click()])
  assert.deepEqual(requests,[{action:"chat",goal:outgoing,publicConsent:true}])
  assert.equal(e.history.children[1].children[1],"<script>example</script>")
- assert(!e.consent.checked)
+ assert(!e.consent.checked);assert(!e.notes.value)
  input(e.turn,"Only one user");consent();await e.send.click()
  assert(requests[1].goal.includes("New message\nOnly one user"))
  assert(requests[1].goal.includes("AKAI\n<script>"))
@@ -58,6 +60,35 @@ for(const scenario of ["visitor","denied","active"]){
  e.forget.click();assert(!e.history.children.length&&!e.review.textContent.includes("Public fixture"))
  approve=false;e.clear.click();assert(e.goal.value)
  approve=true;e.clear.click();assert(!e.goal.value&&!e.draft.value&&e.editor.hidden&&!e.answer.textContent)
+ const restore=async(text,name="AKAI-project-handover.txt")=>{
+   e.handover.files=[{name,size:text.length,arrayBuffer:async()=>new TextEncoder().encode(text).buffer}]
+   e.handover.onchange();await e.restore.click()
+ }
+ const fixture=process.argv[2]?readFileSync(process.argv[2],"utf8"):file
+ const before=requests.length
+ await restore(fixture.replace("[ ] Design","[x] Design").replaceAll("\n","\r\n"))
+ assert(!e.editor.hidden);assert(e.steps.children[1].children[0].children[0].checked)
+ const first=e.draft.value;assert(first.length);assert(!e.review.textContent.includes(first))
+ assert(!e.goal.value&&!e.consent.checked)
+ for(const bad of ["junk",fixture.replace("01 ·","03 ·"),fixture.replace("Workspace checklist",""),"x".repeat(524289)]){
+   await restore(bad);assert.equal(e.draft.value,first);assert(e.message.textContent.startsWith("Invalid")||e.message.textContent.startsWith("Choose"))
+ }
+ input(e.draft,"PRIVATE EDIT");approve=false;await restore(fixture);assert.equal(e.draft.value,"PRIVATE EDIT")
+ approve=true;assert.equal(requests.length,before)
+ input(e.goal,"localStorage library demo")
+ e.research.click();e.suggest.click();await e.lookup.click()
+ assert.deepEqual(requests.at(-1),{action:"research",ids:["storage"]})
+ const attach=()=>{const b=e.facts.children[0].children.at(-1).children[0];b.checked=true;b.onchange()}
+ assert(!e.review.textContent.includes("temporary source fixture"));attach()
+ assert(e.review.textContent.includes("temporary source fixture"));assert(!e.consent.checked)
+ e.chat.click();consent();now+=900001;timer()
+ assert(!e.consent.checked&&!e.facts.children.length&&!e.review.textContent.includes("temporary source fixture"))
+ e.research.click();e.suggest.click();await e.lookup.click();attach();e.chat.click();consent()
+ fail=true;await e.send.click();assert(e.facts.children.length)
+ fail=false;consent();await e.send.click()
+ assert(!requests.at(-1).goal.includes("PRIVATE EDIT"))
+ assert(requests.at(-1).goal.includes("temporary source fixture"))
+ assert(!e.facts.children.length&&!e.review.textContent.includes("temporary source fixture"))
  await e.exit.click();assert(e.studio.hidden)
 }
 console.log("Visitor, invitation, consent, chat context, single submission, roadmap, drafts, export, recovery and clearing passed")

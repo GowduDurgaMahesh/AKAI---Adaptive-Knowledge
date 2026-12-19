@@ -58,9 +58,115 @@
     doc.add(new Option("0"+(i+1)+" · "+titles[i],String(i)))
     return box
   })
+  let catalog=[],choices=[],facts=[],expiry=0,timer=null
+  const file=el("handover"),status=el("researchStatus")
+  function parseHandover(raw){
+    const text=raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trimEnd()
+    if(!text.startsWith("AKAI · Project handover\n\n")||text.includes("\0"))throw Error()
+    const blocks=text.split(/\n\n(?=0[1-6] · |Workspace checklist\n)/)
+    if(blocks.length!==8||blocks.shift()!=="AKAI · Project handover")throw Error()
+    const [heading,...rows]=blocks.pop().split("\n")
+    if(heading!=="Workspace checklist"||rows.length!==6)throw Error()
+    const checks=rows.map((row,i)=>{
+      if(row!=="[ ] "+stages[i]&&row!=="[x] "+stages[i])throw Error()
+      return row.startsWith("[x]")
+    })
+    const docs=blocks.map((block,i)=>{
+      const title="0"+(i+1)+" · "+titles[i]+"\n"
+      if(!block.startsWith(title)||!block.slice(title.length).trim())throw Error()
+      return block.slice(title.length)
+    })
+    return {docs,checks}
+  }
+  file.onchange=()=>{el("restore").disabled=busy||!file.files?.length}
+  el("restore").onclick=async()=>{
+    const selected=file.files?.[0]
+    if(!selected||closed||busy)return
+    if(selected.size>524288||!selected.name.toLowerCase().endsWith(".txt")){
+      userMessage.textContent="Choose an AKAI .txt file up to 512 KiB.";return
+    }
+    busy=true;changed()
+    try{
+      const imported=parseHandover(new TextDecoder("utf-8",{fatal:true}).decode(await selected.arrayBuffer()))
+      if(closed)return
+      if(dirty()&&!confirm("Replace this tab’s project, including unsaved drafts and conversation, with the selected handover?"))return
+      clear()
+      documents=imported.docs
+      steps.forEach((step,i)=>step.checked=imported.checks[i])
+      doc.value="0";doc.onchange();editor.hidden=false;switchView("documents")
+      userMessage.textContent="Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
+    }catch{if(!closed)userMessage.textContent="Invalid AKAI handover. Existing work is unchanged."}
+    finally{busy=false;file.value="";changed()}
+  }
+  function updateLookup(){
+    const n=choices.filter(c=>c.box.checked).length
+    for(const {box} of choices)box.disabled=busy||(!box.checked&&n>=3)
+    el("lookup").disabled=busy||n===0||n>3
+    el("lookup").textContent=n?"Check selected sources ("+n+")":"Check sources"
+  }
+  function rank(auto){
+    const query=(goal.value+" "+turn.value).toLowerCase()
+    const score=ref=>ref.terms.split("|").reduce((n,t)=>n+(query.includes(t)?t.length:0),0)
+    const sorted=catalog.map(ref=>({ref,score:score(ref)})).sort((a,b)=>b.score-a.score)
+    el("sources").replaceChildren()
+    choices=sorted.map(({ref,score},i)=>{
+      const row=document.createElement("label"),box=document.createElement("input")
+      box.type="checkbox";box.checked=Boolean(auto&&score&&i<3);box.onchange=updateLookup
+      row.append(box,ref.title+" · "+ref.url.split("/")[2]);el("sources").append(row)
+      return {ref,box}
+    })
+    if(auto)status.textContent=sorted[0]?.score?"Suggested sources selected. Adjust them before checking.":"No matching topic. Select a guide manually."
+    updateLookup()
+  }
+  function discard(text=""){
+    if(timer!==null)clearTimeout(timer)
+    timer=null;expiry=0;facts=[];el("facts").replaceChildren()
+    for(const {box} of choices)box.checked=false
+    status.textContent=text
+    updateLookup()
+  }
+  function expire(){
+    if(expiry&&Date.now()>=expiry){
+      discard("Reference notes expired. Check sources again if needed.");changed()
+      return true
+    }
+    return false
+  }
+  function showSources(results){
+    discard()
+    for(const result of results){
+      const ref=catalog.find(c=>c.id===result.id)
+      if(!ref)continue
+      const item=document.createElement("section"),link=document.createElement("a"),info=document.createElement("small")
+      link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=ref.title+" ↗"
+      item.append(link,info)
+      if(result.status==="matched"&&typeof result.note==="string"){
+        const label=document.createElement("label"),box=document.createElement("input"),note=document.createElement("p")
+        note.textContent=result.note;box.type="checkbox";box.onchange=changed
+        info.textContent="Phrase matched · "+new Date(result.checked).toLocaleString()
+        label.append(box,"Use in next AI request");item.append(note,label)
+        facts.push({box,text:ref.title+" — "+result.note+" ("+ref.url+")"})
+      }else info.textContent=result.status==="unmatched"?"Expected phrase missing. Note withheld.":"Source unavailable. Note withheld."
+      el("facts").append(item)
+    }
+    expiry=Date.now()+900000;timer=setTimeout(expire,900000)
+    status.textContent=facts.length+" of "+results.length+" matched. Select notes below, then open Chat, Roadmap or Documents."
+  }
+  el("suggest").onclick=()=>rank(true)
+  el("drop").onclick=()=>{discard("Sources cleared.");changed()}
+  el("lookup").onclick=()=>{
+    const ids=choices.filter(c=>c.box.checked).map(c=>c.ref.id)
+    if(!busy&&!closed&&ids.length&&ids.length<=3)return ask({action:"research",ids})
+  }
+
+  function selectedNotes(){
+    return facts.filter(f=>f.box.checked).map(f=>f.text)
+  }
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
     if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
+    const refs=selectedNotes()
+    if(refs.length)parts.push("Reviewed sources\n"+refs.join("\n"))
     let room=8000-parts.join("\n\n").length-2
     const current=view==="chat"&&turn.value.trim()?"New message\n"+turn.value.trim():""
     room-=current.length+2
@@ -75,6 +181,14 @@
   }
   function sync(){
     const {text,count}=context()
+    updateLookup()
+    const n=selectedNotes().length
+    el("attachment").hidden=!n
+    el("attachment").textContent=n+" temporary reference"+(n===1?"":"s")+" attached"
+    el("restore").disabled=busy||!file.files?.length
+    for(const {box} of facts)box.disabled=busy
+    for(const item of steps)item.disabled=busy
+    for(const field of [file,el("research"),el("suggest"),el("drop")])field.disabled=busy
     el("pending").hidden=view==="chat"||!turn.value.trim()
     el("review").textContent=text
     el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
@@ -86,16 +200,22 @@
   function changed(){consent.checked=false;sync()}
   function switchView(mode){
     view=mode
+    el("researchPane").hidden=mode!=="research"
+    el("controls").hidden=mode==="research"
+    el("research").setAttribute("aria-pressed",String(mode==="research"))
+    if(mode==="research"&&!facts.length&&!choices.some(c=>c.box.checked))rank(false)
     for(const name of Object.keys(actions)){
       el(name+"Pane").hidden=name!==view
       el(name).setAttribute("aria-pressed",String(name===view))
     }
     changed()
     const previous=view==="documents"?source:view==="plan"?planSource:""
-    userMessage.textContent=previous&&previous!==context().text?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
+    userMessage.textContent=previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
   }
+  el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
+    if(field!==turn){if(source)source="changed";if(planSource)planSource="changed"}
     changed()
     if(view==="documents"&&source||view==="plan"&&planSource)userMessage.textContent="Inputs changed. Existing drafts are unchanged."
   }
@@ -106,13 +226,17 @@
     if(el("download").disabled)return
     const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
       "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")
+    try{
+      if(new Blob([text]).size>524288)throw Error()
+      parseHandover(text)
+    }catch{userMessage.textContent="Shorten drafts to 512 KiB and remove duplicate section headings before exporting.";return}
     const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}))
     const a=document.createElement("a")
     a.href=url;a.download="AKAI-project-handover.txt";a.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
-    notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
+    discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
   el("forget").onclick=()=>{
@@ -120,11 +244,11 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
+    file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
-    forget();switchView("chat")
+    forget();rank(false);switchView("chat")
   }
   el("clear").onclick=()=>{
     if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover first if needed."))return
@@ -148,7 +272,7 @@
   }
   async function ask(body){
     busy=true;sync()
-    userMessage.textContent=body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
+    userMessage.textContent=body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
       const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(65000)})
       const data=await res.json()
@@ -158,27 +282,37 @@
         userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
         return
       }
+      if(body.action==="research"){
+        if(!Array.isArray(data.results))throw Error()
+        showSources(data.results)
+        userMessage.textContent="Source check complete. No AI request was made."
+        return
+      }
       if(body.action!=="documents"&&typeof data.message!=="string")throw Error()
       if(body.action==="session"){
-        el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
+        catalog=data.catalog||[];rank(false);el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
       }else if(body.action==="documents"){
         if(!Array.isArray(data.documents)||data.documents.length!==6||!data.documents.every(d=>typeof d==="string"&&d.trim()))throw Error()
-        documents=data.documents;source=body.goal;doc.value="0";doc.onchange();editor.hidden=false
+        documents=data.documents;source="ready";doc.value="0";doc.onchange();editor.hidden=false
         userMessage.textContent="Six drafts ready. Review each before exporting."
       }else if(body.action==="chat"){
         const user=turn.value.trim()||"Review the current project brief and ask what is missing."
         bubble("You",turn.value.trim()||goal.value.trim());bubble("AKAI",data.message)
+        if(source)source="changed";if(planSource)planSource="changed"
         messages.push({user,reply:data.message})
         turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
       }else{
-        answer.textContent=data.message;answer.hidden=false;planSource=body.goal
+        answer.textContent=data.message;answer.hidden=false;planSource="ready"
         userMessage.textContent="Roadmap ready. Review before using it."
+      }
+      if(body.action!=="session"){
+        notes.value="";discard("Temporary sources cleared after generation.")
       }
     }catch{if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
     finally{busy=false;changed()}
   }
   send.onclick=()=>{
-    if(send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(expire()||view==="research"||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return
     return ask({action:view,goal:context().text,publicConsent:true})
