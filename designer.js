@@ -35,6 +35,7 @@ function createDesigner(el, notify, dirty, save, busy) {
     return reachable.size===design.screens.length?"":"Some screens are unreachable from the first screen. Adjust button destinations."
   }
   function buttons(){
+    el("confirmDesign").hidden=true
     const error=validate(design)
     const issue=error||routeError()
     el("revision").textContent=(approved?"Approved":"Draft")+" · v"+revision
@@ -161,7 +162,10 @@ function createDesigner(el, notify, dirty, save, busy) {
   }
   el("approveDesign").onclick=()=>{
     if(!design||busy()||validate(design)||routeError()||seen.size!==design.screens.length)return
-    if(!confirm("Approve this design revision for code preparation? This does not build or deploy anything."))return
+    el("confirmDesign").hidden=false
+  }
+  el("confirmDesign").onclick=()=>{
+    if(el("confirmDesign").hidden||busy()||el("approveDesign").disabled)return
     approved=true;buttons();el("specPanel").open=true
     notify("Design approved locally. Review the implementation specification below.")
   }
@@ -178,6 +182,7 @@ function createDesigner(el, notify, dirty, save, busy) {
   el("saveDesign").onclick=save
   return {
     mount,validate,resetApproval,
+    get approved(){return approved},get revision(){return revision},
     get value(){return design},
     lock(){el("editFields").disabled=busy();el("sample").disabled=busy();if(design)buttons()},
     clear(){
