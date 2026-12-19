@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -57,3 +57,13 @@ Open Testing after approving a design. Run checks to find missing files, broken 
 The template has 22 baseline checks. Missing files and syntax errors skip dependent checks. JavaScript is parsed as ECMAScript 2023 classic scripts. The decision table matches simple boolean guards on action and active with literal allowed and message fields. It compares the six combinations against AKAI defaults. Unsupported logic requires manual review. Page and CSS checks use template patterns and cannot establish full standards compliance. No scripts, markup or styles from the project are executed or injected. Testing does not certify runtime behavior, business logic, accessibility or security.
 
 Run node preview/testing-test.mjs and node preview/interface-test.mjs. To check the sample archive, pass the fictional design handover followed by the trusted Phase 18 ZIP as arguments to testing-test.mjs. The browser reads only the current editor drafts. The parser is a local minified distribution of Acorn 8.19.0 from Node.js 24.24.0 with its MIT notice included. Phase 19 requires no backend deployment or additional service.
+
+## Phase 20 · Security and privacy
+
+Approve a design, generate the four files and open Security. Run local review reads only the four fixed filenames in the editor. It checks common credential and email formats, template policy changes, form fields, resource references, storage, device permissions, console logging and selected JavaScript APIs. It uses the existing local parser. No project code runs and no source is sent to a service. A reference does not establish that data was transmitted. Unavailable files or parse failures result in incomplete coverage.
+
+Reports show the first line per category in each file and fixed guidance. They exclude snippets, personal details, matched values and project names. Open the source locally to inspect the finding. Any edit invalidates the report. This lightweight review can miss unsupported patterns and cannot certify runtime protections, backend access or compliance.
+
+The checkout template supports device storage for demo copy IDs or memory only until reload. The switch is available only for the unedited generated app.js. It regenerates that template, refreshes the review and invalidates earlier testing results. Save a fresh ZIP to keep the change. Existing device data is never deleted. Re-enabling device storage can make previous loan records visible again. Other templates omit this storage adapter entirely.
+
+Run node preview/privacy-test.mjs, node preview/builder-test.mjs and node preview/interface-test.mjs alongside the existing suites. The privacy test can also take a fictional checkout handover and trusted Phase 18 ZIP as positional arguments. Only the Pages files need publishing.

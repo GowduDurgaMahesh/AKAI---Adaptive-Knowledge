@@ -40,9 +40,10 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy)
-  let tester
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>tester?.sync())
+  let tester,privacy
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync()})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
+  privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
   function showGuide(){
     el("guidance").hidden=documents.length!==6
     el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
@@ -52,12 +53,13 @@
     box.type="checkbox"
     label.append(box,name)
     const link=document.createElement("button")
-    link.textContent=["Brief","Design","Open code","Open tests","Schema","Deployment plan"][i]
+    link.textContent=["Brief","Design","Open code","Open tests","Open security","Deployment plan"][i]
     link.className="stageLink"
     link.onclick=()=>{
       if(busy)return
       if(i===0){switchView("chat");goal.focus();return}
       if(i===1){switchView("design");return}
+      if(i===4){switchView("security");return}
       if(i===3){switchView("testing");return}
       if(i===2){switchView("code");return}
       switchView("documents")
@@ -219,8 +221,10 @@
   function switchView(mode){
     view=mode
     if(view==="design")showGuide()
+    el("securityPane").hidden=mode!=="security"
+    el("security").setAttribute("aria-pressed",String(mode==="security"))
     el("researchPane").hidden=mode!=="research"
-    el("controls").hidden=mode==="research"||mode==="code"||mode==="testing"
+    el("controls").hidden=!Object.hasOwn(actions,mode)
     el("testingPane").hidden=mode!=="testing"
     el("testing").setAttribute("aria-pressed",String(mode==="testing"))
     el("codePane").hidden=mode!=="code"
@@ -234,8 +238,9 @@
     }
     changed()
     const previous=view==="documents"?source:view==="plan"?planSource:""
-    userMessage.textContent=mode==="testing"?"Testing stays in this tab. No model request.":previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
+    userMessage.textContent=mode==="security"?"Local review only. No source is sent.":mode==="testing"?"Testing stays in this tab. No model request.":previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
   }
+  el("security").onclick=()=>switchView("security")
   el("testing").onclick=()=>switchView("testing")
   el("code").onclick=()=>switchView("code")
   el("research").onclick=()=>switchView("research")
@@ -350,7 +355,7 @@
     finally{busy=false;changed()}
   }
   send.onclick=()=>{
-    if(expire()||view==="testing"||view==="code"||view==="research"||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(expire()||!Object.hasOwn(actions,view)||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
     if(view==="design"&&designer.value&&!confirm("Replace your current design and reset approval if generation succeeds?"))return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return

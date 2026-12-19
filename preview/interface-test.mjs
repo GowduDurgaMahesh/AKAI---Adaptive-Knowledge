@@ -3,7 +3,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -102,6 +102,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert(e.approveDesign.disabled)
  e.advance.click();e.advance.click();e.advance.click()
  assert(!e.approveDesign.disabled)
+ e.security.click();assert(e.privacyStart.disabled&&e.privacySave.disabled)
  e.testing.click();assert(e.testStart.disabled&&e.testSave.disabled)
  e.code.click();assert(e.workbench.hidden&&e.zip.disabled);e.toDesign.click();e.approveDesign.click();assert(!e.spec.value)
  approve=true;e.confirmDesign.click();assert.equal(JSON.parse(e.spec.value).screens.length,4)
@@ -134,9 +135,25 @@ for(const scenario of ["visitor","denied","active"]){
  assert.equal(e.fileLabel.textContent,"app.js");assert.equal(e.fileSource.selection[0],11)
  input(e.fileSource,original);assert(e.testSave.disabled)
  e.testing.click();e.testStart.click();assert(e.testState.textContent.includes("22 passed")&&e.testDelta.textContent.includes("1 failed"))
+ e.security.click();assert(e.controls.hidden&&!e.securityPane.hidden)
+ e.privacyStart.click();assert(e.privacyState.textContent.includes("4 of 4")&&e.storageChoice.hidden)
+ e.privacyGo.click()
+ input(e.fileSource,original+'\nconst apiKey="demoValueForTestOnly";')
+ assert(e.privacyResults.hidden&&e.privacySave.disabled)
+ e.security.click();e.privacyStart.click()
+ assert(e.privacyState.textContent.includes("1 flagged for action"))
+ e.privacySave.click()
+ const summary=await blob.text()
+ assert(summary.includes("Possible credential")&&!summary.includes("demoValueForTestOnly")&&!summary.includes("PRIVATE EDIT"))
+ e.privacyRows.children[0].children[2].click()
+ assert(!e.codePane.hidden&&e.fileLabel.textContent==="app.js")
+ input(e.fileSource,original)
+ e.security.click();e.privacyStart.click()
+ assert(e.privacyPrior.textContent.includes("1 flagged for action")&&e.privacyState.textContent.includes("0 flagged for action"))
  assert.equal(requests.length,callsBefore)
  e.design.click();approve=true
  input(e.dNote,"LOCAL REVIEW")
+ assert(e.privacyResults.hidden&&e.privacySave.disabled&&!e.privacyPrior.textContent)
  assert(e.workbench.hidden&&e.zip.disabled&&e.testResults.hidden&&e.testSave.disabled&&!e.testDelta.textContent)
  assert(!e.spec.value&&e.approveDesign.disabled)
  e.addScreen.click();assert.equal(e.strip.children.length,5)
