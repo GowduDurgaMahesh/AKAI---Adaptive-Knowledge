@@ -40,10 +40,11 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy)
-  let tester,privacy
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync()})
+  let tester,privacy,delivery
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync()})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
+  delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover)
   function showGuide(){
     el("guidance").hidden=documents.length!==6
     el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
@@ -53,18 +54,12 @@
     box.type="checkbox"
     label.append(box,name)
     const link=document.createElement("button")
-    link.textContent=["Brief","Design","Open code","Open tests","Open security","Deployment plan"][i]
+    link.textContent=["Brief","Design","Open code","Open tests","Open security","Open delivery"][i]
     link.className="stageLink"
     link.onclick=()=>{
       if(busy)return
-      if(i===0){switchView("chat");goal.focus();return}
-      if(i===1){switchView("design");return}
-      if(i===4){switchView("security");return}
-      if(i===3){switchView("testing");return}
-      if(i===2){switchView("code");return}
-      switchView("documents")
-      if(documents.length){doc.value=String([0,3,1,5,4,5][i]);doc.onchange();draft.focus()}
-      else{userMessage.textContent="Draft the six documents to open this section.";send.scrollIntoView({block:"center"})}
+      switchView(["chat","design","code","testing","security","delivery"][i])
+      if(i===0)goal.focus()
     }
     li.append(label,link)
     el("steps").append(li)
@@ -74,7 +69,7 @@
   let catalog=[],choices=[],facts=[],expiry=0,timer=null
   const file=el("handover"),status=el("researchStatus")
   function parseHandover(raw){
-    const text=raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trimEnd()
+    const {handover:text,files}=unpackProject(raw)
     if(!text.startsWith("AKAI · Project handover\n\n")||text.includes("\0"))throw Error()
     const pieces=text.split("\n\nAKAI screen design v1\n")
     if(pieces.length>2)throw Error()
@@ -93,14 +88,15 @@
       if(!block.startsWith(title)||!block.slice(title.length).trim())throw Error()
       return block.slice(title.length)
     })
-    return {docs,checks,design}
+    if(files&&!design)throw Error()
+    return {docs,checks,design,files}
   }
   file.onchange=()=>{el("restore").disabled=busy||!file.files?.length}
   el("restore").onclick=async()=>{
     const selected=file.files?.[0]
     if(!selected||closed||busy)return
-    if(selected.size>524288||!selected.name.toLowerCase().endsWith(".txt")){
-      userMessage.textContent="Choose an AKAI .txt file up to 512 KiB.";return
+    if(selected.size>privateLimit||!selected.name.toLowerCase().endsWith(".txt")){
+      userMessage.textContent="Choose a standard handover up to 512 KiB or a private AKAI .txt up to 3 MiB.";return
     }
     busy=true;changed()
     try{
@@ -112,8 +108,9 @@
       steps.forEach((step,i)=>step.checked=imported.checks[i])
       doc.value="0";doc.onchange();editor.hidden=!documents.length
       if(imported.design)designer.mount(imported.design)
+      if(imported.files)coder.restore(imported.files)
       switchView(imported.design?"design":"documents")
-      userMessage.textContent=imported.design?"Design restored locally. Review again to approve.":"Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
+      userMessage.textContent=imported.files?"Private project restored locally. Approve the design again to view the source.":imported.design?"Design restored locally. Review again to approve.":"Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
     }catch{if(!closed)userMessage.textContent="Invalid AKAI handover. Existing work is unchanged."}
     finally{busy=false;file.value="";changed()}
   }
@@ -221,6 +218,8 @@
   function switchView(mode){
     view=mode
     if(view==="design")showGuide()
+    el("deliveryPane").hidden=mode!=="delivery"
+    el("delivery").setAttribute("aria-pressed",String(mode==="delivery"))
     el("securityPane").hidden=mode!=="security"
     el("security").setAttribute("aria-pressed",String(mode==="security"))
     el("researchPane").hidden=mode!=="research"
@@ -238,8 +237,9 @@
     }
     changed()
     const previous=view==="documents"?source:view==="plan"?planSource:""
-    userMessage.textContent=mode==="security"?"Local review only. No source is sent.":mode==="testing"?"Testing stays in this tab. No model request.":previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
+    userMessage.textContent=mode==="delivery"?"Local packaging only. Nothing is published.":mode==="security"?"Local review only. No source is sent.":mode==="testing"?"Testing stays in this tab. No model request.":previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
   }
+  el("delivery").onclick=()=>switchView("delivery")
   el("security").onclick=()=>switchView("security")
   el("testing").onclick=()=>switchView("testing")
   el("code").onclick=()=>switchView("code")
@@ -254,15 +254,19 @@
   consent.onchange=sync
   doc.onchange=()=>{draft.value=documents[Number(doc.value)]||""}
   draft.oninput=()=>{documents[Number(doc.value)]=draft.value;designer.resetApproval();sync()}
+  function makeHandover(){
+    const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
+      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")+(designer.value?"\n\nAKAI screen design v1\n"+JSON.stringify(designer.value,null,2):"")
+    parseHandover(text)
+    return text
+  }
   el("download").onclick=()=>{
     if(busy||closed||(!documents.length&&!designer.value))return
     if(documents.some(d=>!d.trim())){userMessage.textContent="Complete all six drafts before downloading.";return}
     if(designer.value&&designer.validate(designer.value)){userMessage.textContent="Fix incomplete design fields before downloading.";return}
-    const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
-      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")+(designer.value?"\n\nAKAI screen design v1\n"+JSON.stringify(designer.value,null,2):"")
+    let text
     try{
-      if(new Blob([text]).size>524288)throw Error()
-      parseHandover(text)
+      text=makeHandover()
     }catch{userMessage.textContent="Shorten drafts to 512 KiB and remove duplicate section headings before exporting.";return}
     const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}))
     const a=document.createElement("a")

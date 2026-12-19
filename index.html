@@ -84,6 +84,7 @@ nav{flex-wrap:wrap}
 .testSummary{background:var(--soft)}.finding{border-left:4px solid #c28522}.finding.failed{border-left-color:#ce5147}
 .finding p{font-size:.94rem;margin:6px 0 12px}.finding button{max-width:100%}
 #testPasses>div{padding:7px 0;border-bottom:1px solid var(--line)}
+#deliveryTotals{white-space:pre-line;overflow-wrap:anywhere}#deliveryPane li{margin-bottom:10px}#deliveryPane ol{padding-left:22px}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -97,7 +98,7 @@ nav{flex-wrap:wrap}
 <section class="panel stack">
 <div class="row"><h2>Project brief</h2><span class="tag">₹0 only</span></div>
 <details><summary>Import a handover</summary>
-<small>Restore documents, designs and checklist items from an AKAI text file up to 512 KiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
+<small>Restore a standard handover up to 512 KiB or a private project with source up to 3 MiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
 <label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,text/plain"></label>
 <button id="restore" disabled>Restore in this tab</button></details>
 <label>Public project description<textarea id="goal" rows="6" maxlength="2000" placeholder="What are you building, who is it for and what must it do?"></textarea></label>
@@ -111,7 +112,7 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button></nav>
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -133,7 +134,7 @@ nav{flex-wrap:wrap}
 <h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Your edits stay in this tab and are never added to an AI request.</p>
 <div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
 <label>Editable draft<textarea id="draft" rows="12"></textarea></label>
-<button id="download">Download one handover (.txt)</button></div></div>
+<button id="download">Download handover without code</button></div></div>
 <div id="designPane" class="stack" hidden>
 <div class="row"><h2>Design workspace</h2><span class="tag" id="revision">No design</span></div>
 <p class="sub">Generate screens from the reviewed public brief below, or start locally. Edits, imported documents and review notes stay out of AI requests.</p>
@@ -166,11 +167,46 @@ nav{flex-wrap:wrap}
 </fieldset></details>
 <p id="direction" class="output"></p>
 <p id="reviewState" role="status"></p>
-<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="confirmDesign" hidden>Confirm approval for this revision</button><button id="saveDesign">Download handover</button></div>
+<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="confirmDesign" hidden>Confirm approval for this revision</button><button id="saveDesign">Download design handover</button></div>
 <details id="specPanel" hidden><summary>Implementation specification</summary>
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
 </div></div>
+<section id="deliveryPane" class="stack" hidden>
+<div class="row"><h2>Deployment and delivery</h2><span class="tag">Local · ₹0</span></div>
+<p class="sub">Prepare a static site for GitHub Pages. AKAI does not run the site, upload files or publish it for you.</p>
+<div class="stack testSummary">
+<strong id="deliveryStatus" role="status"></strong>
+<div class="row"><button class="primary" id="deliveryCheck">Check release</button><button id="deliveryGo">Open editor</button></div>
+</div>
+<div id="deliveryResults" class="stack" hidden>
+<strong id="deliveryTotals"></strong>
+<div class="row"><button id="deliveryTests">View testing workspace</button><button id="deliveryPrivacy">View security workspace</button></div>
+<div class="stack" id="deliveryIssues"></div>
+<div class="stack panel">
+<h3>Site files</h3>
+<small>index.html · style.css · app.js · rules.js · .nojekyll</small>
+<p class="sub">Screen text and any values you wrote in these files will be visible on a public site. Static checks can miss issues.</p>
+<label><input id="deliveryConsent" type="checkbox"> I reviewed the files and any warnings. Prepare the site ZIP on this device only.</label>
+<button class="primary" id="deliveryZip" disabled>Download site ZIP</button>
+</div>
+<div class="stack panel">
+<h3>Private project handover</h3>
+<p class="sub">One plain text file with the source, design, notes from the design editor, checklist and any drafted documents. No chat or temporary research. Store privately. Restore from Import a handover and approve the design again.</p>
+<button id="deliveryBackup" disabled>Download private project</button>
+</div>
+</div>
+<details><summary>Publish manually on GitHub Pages</summary>
+<ol>
+<li>Review and test the extracted site in an appropriate isolated environment. Keep the last working ZIP for rollback.</li>
+<li>Only if you want a public site, use a separate public repository on GitHub Free. Never upload the private handover or replace AKAI itself.</li>
+<li>Commit the five extracted site files at the root of the publishing branch. Include the hidden .nojekyll file.</li>
+<li>In Settings → Pages, select Deploy from a branch, choose the branch and /(root), then save.</li>
+<li>Wait for a successful deployment. Check the Pages link, navigation and storage behavior. To roll back, revert the release commit and verify the previous version.</li>
+</ol>
+<small>AKAI’s invitation controls do not transfer to exported sites.</small>
+</details>
+</section>
 <section id="securityPane" class="stack" hidden>
 <div class="row"><h2>Security and privacy</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Review possible credentials, external requests, browser storage and data collection. Source stays in this tab. No project code runs during review.</p>
@@ -215,7 +251,7 @@ nav{flex-wrap:wrap}
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
 <div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download ZIP</button></div>
-<p class="sub">Build a static browser prototype in this tab. The handover excludes code. Download your source before leaving. Review every file before running it.</p>
+<p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
 <label>Build mode<select id="buildMode"><option value="manual">Manual · one file at a time</option><option value="auto">Automatic · fill missing files locally</option></select></label>
 <nav id="fileTabs" aria-label="Source files"></nav>
 <div class="row"><button class="primary" id="generate">Generate file</button><button id="saveFile">Save file as text</button></div>
@@ -236,4 +272,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=3"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./privacy.js?v=1"></script><script src="./check.js?v=8"></script></body></html>
+</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=4"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./privacy.js?v=1"></script><script src="./delivery.js?v=1"></script><script src="./check.js?v=9"></script></body></html>
