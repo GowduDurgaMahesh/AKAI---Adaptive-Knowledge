@@ -51,3 +51,19 @@ for(const [opt,pattern] of [
  assert.equal(r.calls.length,3);
 }
 console.log("19 coordinator scenarios passed");
+const markers=["PRD","TRD","FLOW","DESIGN","SCHEMA","BUILD"];
+const answer=markers.map(m=>"["+m+"]\n"+m+" details ".repeat(10)).join("\n");
+const doc={...payload,action:"documents"};
+const valid=await check(doc,{answer});
+assert.equal(valid.status,200);
+assert.deepEqual(valid.response.documents.map(s=>s.split(" ")[0]),markers);
+for(const wrong of [answer.replace("[PRD]",""),answer.replace("[TRD]","[PRD]"),answer.slice(0,-70),answer+ "\n[BUILD]\nagain"]){
+ assert.equal((await check(doc,{answer:wrong})).status,502);
+}
+for(const action of ["chat","documents","plan"]){
+ assert.equal((await check({action,goal:"public",publicConsent:false})).calls.length,1);
+ assert.equal((await check({action,goal:"x".repeat(8001),publicConsent:true})).status,400);
+ assert.equal((await check({action,goal:"public",publicConsent:true},{free:false})).calls.length,2);
+}
+assert.equal((await check({...payload,action:"chat"})).status,200);
+console.log("Document ordering, missing sections, chat and consent checks passed");

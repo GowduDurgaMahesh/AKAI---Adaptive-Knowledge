@@ -1,16 +1,86 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-
-<title>AKAI · Software coordinator</title>
+<title>AKAI · Project coordinator</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui;background:#f3f7fa;color:#132e48}main{margin:5vh auto;width:min(94%,720px);padding:16px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}strong{letter-spacing:.16em;color:#006b64}h1{font-size:clamp(1.9rem,6vw,2.7rem);line-height:1.12;letter-spacing:-.045em}section,article{background:white;border:1px solid #d3e1e5;border-radius:18px;padding:clamp(16px,4vw,32px);margin:22px 0}button,textarea{font:inherit;border-radius:9px;padding:12px 16px}button{cursor:pointer;background:#006b64;color:white;border:none;font-weight:600}button:disabled{opacity:.55;cursor:default}textarea{width:100%;background:transparent;color:inherit;border:1px solid #769298;resize:vertical;margin:10px 0}label{display:block;margin-bottom:18px}input{height:18px;width:18px;vertical-align:middle}small,footer{font-size:.9rem}#answer{white-space:pre-wrap;overflow-wrap:anywhere}#exit,#clear{color:inherit;background:transparent;text-decoration:underline}button:focus-visible,textarea:focus-visible{outline:3px solid #008c82;outline-offset:3px}[hidden]{display:none}footer{border-top:1px solid #79949b;padding-top:16px}body.dark{color:#e5f6fb;background:#0b1c2b}.dark section,.dark article{background:#112b3f;border-color:#39546a}.dark strong{color:#65dad0}.dark button:not(#exit,#clear){background:#66ded1;color:#0b1c2b}
+*{box-sizing:border-box}
+body{--ink:#112d49;--muted:#49627b;--panel:#fff;--line:#cedde5;--accent:#006e66;--soft:#dff5ee;--bg:#f3f7fa;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+body.dark{--ink:#edf7fb;--muted:#b6cad7;--panel:#12293e;--bg:#091b2d;--accent:#76e4cf;--soft:#183f43;--line:#36536b;color-scheme:dark}
+[hidden]{display:none!important}
+main{width:min(1100px,94%);margin:auto;padding-bottom:32px}
+header,.row,nav,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;letter-spacing:.16em;font-size:20px}
+.logo{display:grid;place-items:center;background:#006e66;color:white;width:37px;height:37px;border-radius:11px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.1;letter-spacing:-.045em;margin:16px 0}
+h2{font-size:1.22rem;letter-spacing:-.025em}h3{font-size:1rem}
+small,footer,.sub,summary,label{color:var(--muted);font-size:.9rem}summary{cursor:pointer;padding:10px 0;font-weight:600}
+button,input,textarea,select{font:inherit;color:inherit}button,select{border-radius:9px;border:1px solid var(--line);background:var(--panel);min-height:44px;padding:9px 15px;cursor:pointer;font-weight:600;font-size:.92rem}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{cursor:default;opacity:.55}
+.primary{background:var(--accent);color:var(--panel);border-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#intro{max-width:720px;margin:10vh auto 26px}#intro p{font-size:1.08rem;max-width:58ch;margin-bottom:24px}
+.tag{display:inline-block;font-size:.78rem;letter-spacing:.05em;font-weight:700;color:var(--accent);background:var(--soft);border-radius:6px;padding:5px 9px}
+#message{margin:16px 0;font-size:.94rem;color:var(--accent);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(260px, .85fr) minmax(0,1.65fr);gap:18px;align-items:start}
+.panel{border-radius:15px;background:var(--panel);border:1px solid var(--line);padding:clamp(16px,2.3vw,26px);min-width:0}
+.stack{display:grid;gap:14px;min-width:0}.stack>*{min-width:0}
+textarea,select{display:block;width:100%;background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:9px;color:var(--ink)}
+textarea{resize:vertical;margin-top:7px;font-size:16px;line-height:1.5}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent);vertical-align:middle;margin:0 6px 3px 0}
+nav{justify-content:flex-start;gap:5px;border-bottom:1px solid var(--line);padding-bottom:12px}
+nav button{background:none;border:none;padding:8px 11px}
+nav button[aria-pressed=true],.mine{background:var(--soft);color:var(--accent)}
+#history{max-height:42vh;overflow:auto;display:grid;gap:12px}
+#history:empty{display:none}
+.bubble,.output{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:var(--bg);border-radius:10px}
+.bubble.mine{background:var(--soft);margin-left:9%}
+.bubble b{display:block;font-size:.8rem;margin-bottom:5px}
+#review{max-height:180px;overflow:auto;font-size:.9rem}
+#steps{padding-left:22px;margin:0}#steps li{margin:8px 0}
+.stageLink{display:block;border:0;color:var(--accent);padding:5px 0;margin-left:26px;text-decoration:underline;font-size:.85rem}
+footer{margin:26px 0;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}header button{padding:8px;font-size:.83rem}.brand{font-size:16px}nav button{padding:7px 9px}#goal{height:115px}.row>button{flex:auto}#intro{margin-top:7vh}}
 </style></head>
-<body><main><header><strong>AKAI</strong><div><button id="exit" hidden>Sign out</button> <button id="theme">Dark mode</button></div></header>
-<h1>Plan a software project</h1><p>Turn a public idea into a six-part roadmap, from requirements to deployment.</p>
-<p role="status" id="message">Checking your session…</p><button id="start" hidden>Continue with GitHub</button>
-<section id="studio" hidden><label for="goal"><b>Public project description</b></label><textarea id="goal" rows="5" maxlength="1500" placeholder="Example: A library website that tracks borrowed books."></textarea>
-<label><input type="checkbox" id="consent"> I’ve reviewed this text and agree to send it to OpenRouter and NVIDIA. NVIDIA may log it. I’ve left out private data and credentials.</label>
-<div class="row"><button disabled id="send">Generate roadmap</button><button id="clear">Clear</button></div></section>
-<article hidden id="result"><h2>Suggested roadmap</h2><div id="answer"></div></article>
-<footer>Invitation-only preview · Nemotron 3.5 Lightning · Free requests only. AKAI keeps this draft in the open tab. Refreshing clears it. No files are changed or deployed.</footer></main><script src="./check.js?v=2"></script></body></html>
+<body><main>
+<header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
+<div id="intro"><span class="tag">INVITATION ONLY</span>
+<h1>Plan a software project</h1>
+<p>Discuss your idea, map the work and edit six project documents. Download one handover to keep your decisions together.</p>
+<button class="primary" id="start" hidden>Continue with GitHub</button></div>
+<p role="status" id="message">Checking your session…</p>
+<div id="studio" hidden class="grid">
+<aside class="stack">
+<section class="panel stack">
+<div class="row"><h2>Project brief</h2><span class="tag">₹0 only</span></div>
+<label>Public project description<textarea id="goal" rows="6" maxlength="2000" placeholder="What are you building, who is it for and what must it do?"></textarea></label>
+<details><summary>Temporary reference notes</summary>
+<label>Public facts or constraints<textarea id="notes" rows="4" maxlength="1200" placeholder="Paste public excerpts or decisions. Links are not fetched."></textarea></label>
+<button id="forget">Forget notes</button></details>
+<small>Drafts last until refresh or sign-out. Export before leaving.</small>
+<button id="clear">Clear project</button></section>
+<details class="panel"><summary>Workspace checklist</summary>
+<small>Track your own progress. Ticking a step runs no code.</small>
+<ol id="steps"></ol></details>
+</aside>
+<section class="panel stack">
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button></nav>
+<div id="chatPane" class="stack">
+<h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
+<div id="history" role="log" aria-label="Conversation"></div>
+<label>Message to AKAI<textarea id="turn" rows="3" maxlength="1200" placeholder="What should we decide first?"></textarea></label>
+</div>
+<div id="planPane" class="stack" hidden><h2>Six-part roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
+<div class="output" id="answer" hidden></div></div>
+<div id="documentsPane" class="stack" hidden>
+<h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Your edits stay in this tab and are never added to an AI request.</p>
+<div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
+<label>Editable draft<textarea id="draft" rows="12"></textarea></label>
+<button id="download">Download one handover (.txt)</button></div></div>
+<div class="stack" id="controls"><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
+<details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
+<label><input type="checkbox" id="consent">I reviewed the public brief, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
+<button id="send" class="primary" disabled>Send to coordinator</button>
+</div></section></div>
+<footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
+</main><script src="./check.js?v=3"></script></body></html>
