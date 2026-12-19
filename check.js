@@ -32,43 +32,156 @@
   if(!access_token)throw Error()
   headers.Authorization='Bearer '+access_token
 
-  const studio=el("studio"),exit=el("exit"),goal=el("goal"),consent=el("consent"),send=el("send"),answer=el("answer"),result=el("result")
-  let busy=false,closed=false
-  const sync=()=>{send.disabled=busy||!consent.checked||!goal.value.trim(); goal.disabled=busy;consent.disabled=busy;el("clear").disabled=busy}
-  const clear=()=>{goal.value="";consent.checked=false;answer.textContent="";result.hidden=true;sync()}
-  el("clear").onclick=()=>{clear();userMessage.textContent="Draft cleared."}
-  goal.oninput=()=>{consent.checked=false;sync()}
+  const studio=el("studio"),exit=el("exit"),goal=el("goal"),consent=el("consent"),send=el("send")
+  const turn=el("turn"),notes=el("notes"),historyBox=el("history"),answer=el("answer")
+  const doc=el("doc"),draft=el("draft"),editor=el("editor")
+  const titles=["Product Requirements Document","Technical Requirements Document","App Flow","UI/UX Design Brief","Backend Schema","Implementation Plan"]
+  const stages=["Requirements and planning","Design","Coding","Testing","Security and privacy","Deployment"]
+  const actions={chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
+  let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
+  const steps=stages.map((name,i)=>{
+    const li=document.createElement("li"),label=document.createElement("label"),box=document.createElement("input")
+    box.type="checkbox"
+    label.append(box,name)
+    const link=document.createElement("button")
+    link.textContent=["Brief","Design","Technical plan","Build plan","Schema","Deployment plan"][i]
+    link.className="stageLink"
+    link.onclick=()=>{
+      if(busy)return
+      if(i===0){switchView("chat");goal.focus();return}
+      switchView("documents")
+      if(documents.length){doc.value=String([0,3,1,5,4,5][i]);doc.onchange();draft.focus()}
+      else{userMessage.textContent="Draft the six documents to open this section.";send.scrollIntoView({block:"center"})}
+    }
+    li.append(label,link)
+    el("steps").append(li)
+    doc.add(new Option("0"+(i+1)+" · "+titles[i],String(i)))
+    return box
+  })
+  function context(){
+    const parts=["Project brief\n"+goal.value.trim()]
+    if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
+    let room=8000-parts.join("\n\n").length-2
+    const current=view==="chat"&&turn.value.trim()?"New message\n"+turn.value.trim():""
+    room-=current.length+2
+    const recent=[]
+    for(const m of messages.slice(-4).reverse()){
+      const pair="User\n"+m.user+"\nAKAI\n"+m.reply
+      if(pair.length+2>room)break
+      recent.unshift(pair)
+      room-=pair.length+2
+    }
+    return {text:[...parts,...recent,current].filter(Boolean).join("\n\n"),count:recent.length}
+  }
+  function sync(){
+    const {text,count}=context()
+    el("pending").hidden=view==="chat"||!turn.value.trim()
+    el("review").textContent=text
+    el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
+    send.textContent=busy?"Working…":view==="documents"&&documents.length?"Regenerate six documents":actions[view]
+    send.disabled=busy||closed||!consent.checked||!goal.value.trim()||text.length>8000
+    for(const field of [goal,notes,turn,consent,draft,doc,el("forget"),el("clear"),...Object.keys(actions).map(el)])field.disabled=busy
+    el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
+  }
+  function changed(){consent.checked=false;sync()}
+  function switchView(mode){
+    view=mode
+    for(const name of Object.keys(actions)){
+      el(name+"Pane").hidden=name!==view
+      el(name).setAttribute("aria-pressed",String(name===view))
+    }
+    changed()
+    const previous=view==="documents"?source:view==="plan"?planSource:""
+    userMessage.textContent=previous&&previous!==context().text?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
+  }
+  for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
+  for(const field of [goal,turn,notes])field.oninput=()=>{
+    changed()
+    if(view==="documents"&&source||view==="plan"&&planSource)userMessage.textContent="Inputs changed. Existing drafts are unchanged."
+  }
   consent.onchange=sync
+  doc.onchange=()=>{draft.value=documents[Number(doc.value)]||""}
+  draft.oninput=()=>{documents[Number(doc.value)]=draft.value;sync()}
+  el("download").onclick=()=>{
+    if(el("download").disabled)return
+    const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
+      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")
+    const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}))
+    const a=document.createElement("a")
+    a.href=url;a.download="AKAI-project-handover.txt";a.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+  function forget(){
+    notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
+    changed()
+  }
+  el("forget").onclick=()=>{
+    if(messages.length&&!confirm("Clear notes and conversation? Generated drafts may still contain information from them."))return
+    forget()
+    userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
+  }
+  const dirty=()=>Boolean(goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  function clear(){
+    goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
+    documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
+    forget();switchView("chat")
+  }
+  el("clear").onclick=()=>{
+    if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover first if needed."))return
+    clear();userMessage.textContent="Project cleared."
+  }
   exit.hidden=false
   exit.onclick=async()=>{
-    closed=true;clear();studio.hidden=true;exit.hidden=true
+    if(dirty()&&!confirm("Sign out and discard all drafts in this tab?"))return
+    closed=true;clear();studio.hidden=true;exit.hidden=true;el("intro").hidden=false
     userMessage.textContent="Signing out…"
     const end=await fetch(origin+'/auth/v1/logout?scope=local',{method:'POST',headers,redirect:'error'}).catch(()=>null)
     delete headers.Authorization
-    userMessage.textContent=end?.ok?"Signed out.":"Draft cleared. Server sign-out could not be verified."
+    userMessage.textContent=end?.ok?"Signed out.":"Drafts cleared. Server sign-out could not be verified."
     start.hidden=false
   }
-  const ask=async body=>{
-   busy=true;sync()
-   userMessage.textContent=body.action==="plan"?"Checking free access and preparing your roadmap…":"Verifying your invitation…"
-   try{
-    const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(60000)})
-    const data=await res.json()
-    if(closed)return
-    if(!res.ok){
-      if([401,403].includes(res.status)){clear();studio.hidden=true}
-      userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
-      return
-    }
-    if(body.action==="session"){studio.hidden=false;userMessage.textContent=data.message}
-    else{answer.textContent=data.message;result.hidden=false;userMessage.textContent="Roadmap ready. Review the suggestions before using them.";result.scrollIntoView()}
-   }catch{if(!closed)userMessage.textContent="Connection interrupted. The request was not retried."}
-   finally{busy=false;consent.checked=false;sync()}
+  function bubble(who,text){
+    const item=document.createElement("div"),title=document.createElement("b")
+    item.className=who==="You"?"bubble mine":"bubble"
+    title.textContent=who;item.append(title,text);historyBox.append(item)
+    historyBox.scrollTop=historyBox.scrollHeight
+  }
+  async function ask(body){
+    busy=true;sync()
+    userMessage.textContent=body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
+    try{
+      const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(65000)})
+      const data=await res.json()
+      if(closed)return
+      if(!res.ok){
+        if([401,403].includes(res.status)){clear();studio.hidden=true}
+        userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
+        return
+      }
+      if(body.action!=="documents"&&typeof data.message!=="string")throw Error()
+      if(body.action==="session"){
+        el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
+      }else if(body.action==="documents"){
+        if(!Array.isArray(data.documents)||data.documents.length!==6||!data.documents.every(d=>typeof d==="string"&&d.trim()))throw Error()
+        documents=data.documents;source=body.goal;doc.value="0";doc.onchange();editor.hidden=false
+        userMessage.textContent="Six drafts ready. Review each before exporting."
+      }else if(body.action==="chat"){
+        const user=turn.value.trim()||"Review the current project brief and ask what is missing."
+        bubble("You",turn.value.trim()||goal.value.trim());bubble("AKAI",data.message)
+        messages.push({user,reply:data.message})
+        turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
+      }else{
+        answer.textContent=data.message;answer.hidden=false;planSource=body.goal
+        userMessage.textContent="Roadmap ready. Review before using it."
+      }
+    }catch{if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
+    finally{busy=false;changed()}
   }
   send.onclick=()=>{
-    if(busy||closed||!consent.checked||!goal.value.trim())return
-    result.hidden=true;answer.textContent=""
-    ask({action:"plan",goal:goal.value,publicConsent:true})
+    if(send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
+    if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return
+    return ask({action:view,goal:context().text,publicConsent:true})
   }
   await ask({action:"session"})
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
