@@ -3,9 +3,11 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
+  focus(){}
+  setSelectionRange(start,end){this.selection=[start,end]}
   setAttribute(k,v){this[k]=v}
   add(o){this.children.push(o)}
   append(...o){this.children.push(...o)}
@@ -17,7 +19,7 @@ for(const scenario of ["visitor","denied","active"]){
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
  const requests=[]
  let fail=false,approve=true,blob,timer,now=Date.now()
- await vm.runInNewContext(script,{window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
+ await vm.runInNewContext(script,{getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
   document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextEncoder,TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
@@ -100,6 +102,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert(e.approveDesign.disabled)
  e.advance.click();e.advance.click();e.advance.click()
  assert(!e.approveDesign.disabled)
+ e.testing.click();assert(e.testStart.disabled&&e.testSave.disabled)
  e.code.click();assert(e.workbench.hidden&&e.zip.disabled);e.toDesign.click();e.approveDesign.click();assert(!e.spec.value)
  approve=true;e.confirmDesign.click();assert.equal(JSON.parse(e.spec.value).screens.length,4)
  e.code.click();assert(!e.workbench.hidden&&e.zip.disabled)
@@ -113,9 +116,28 @@ for(const scenario of ["visitor","denied","active"]){
  e.buildMode.value="auto";e.buildMode.onchange();e.generate.click()
  assert(!e.zip.disabled);e.zip.click();assert.equal(blob.type,"application/zip")
  e.fileTabs.children[0].click();assert.equal(e.fileSource.value,"private source")
+ const callsBefore=requests.length
+ e.testing.click();assert(!e.testingPane.hidden&&e.controls.hidden)
+ e.testStart.click();assert(!e.testSave.disabled&&e.testFindings.children.length>0)
+ e.testSave.click();const report=await blob.text();assert(!report.includes("private source")&&!report.includes("PRIVATE EDIT"))
+ e.testFindings.children[0].children[2].click();assert(!e.codePane.hidden&&e.fileLabel.textContent==="index.html")
+ approve=true;e.buildMode.value="manual";e.buildMode.onchange();e.generate.click()
+ assert(e.testSave.disabled&&e.testResults.hidden)
+ e.fileTabs.children[3].click();e.generate.click()
+ e.testing.click();e.testStart.click();assert(e.testState.textContent.includes("22 passed")&&e.testDelta.textContent.includes("Previous run"))
+ e.testGo.click();e.fileTabs.children[2].click()
+ const original=e.fileSource.value
+ input(e.fileSource,"// example\nlet = ;")
+ e.testing.click();e.testStart.click()
+ assert(e.testState.textContent.includes("1 failed"))
+ e.testFindings.children[0].children[2].click()
+ assert.equal(e.fileLabel.textContent,"app.js");assert.equal(e.fileSource.selection[0],11)
+ input(e.fileSource,original);assert(e.testSave.disabled)
+ e.testing.click();e.testStart.click();assert(e.testState.textContent.includes("22 passed")&&e.testDelta.textContent.includes("1 failed"))
+ assert.equal(requests.length,callsBefore)
  e.design.click();approve=true
  input(e.dNote,"LOCAL REVIEW")
- assert(e.workbench.hidden&&e.zip.disabled)
+ assert(e.workbench.hidden&&e.zip.disabled&&e.testResults.hidden&&e.testSave.disabled&&!e.testDelta.textContent)
  assert(!e.spec.value&&e.approveDesign.disabled)
  e.addScreen.click();assert.equal(e.strip.children.length,5)
  e.removeScreen.click();assert.equal(e.strip.children.length,4)

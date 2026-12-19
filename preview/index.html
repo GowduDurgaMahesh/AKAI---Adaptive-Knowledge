@@ -80,12 +80,16 @@ nav{flex-wrap:wrap}
 @container (min-width:440px){.cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.duo{grid-template-columns:1fr}#stage{padding:8px 4px}#mockBody{padding:16px}.mockTop{padding:8px 12px}}
 #fileSource,#candidate{font:14px/1.55 ui-monospace,monospace;tab-size:2}#fileTabs button{font-size:14px}#workbench{min-width:0}
+.testSummary,.finding{border:1px solid var(--line);padding:16px;border-radius:12px;overflow-wrap:anywhere}
+.testSummary{background:var(--soft)}.finding{border-left:4px solid #c28522}.finding.failed{border-left-color:#ce5147}
+.finding p{font-size:.94rem;margin:6px 0 12px}.finding button{max-width:100%}
+#testPasses>div{padding:7px 0;border-bottom:1px solid var(--line)}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
 <div id="intro"><span class="tag">INVITATION ONLY</span>
 <h1>Plan a software project</h1>
-<p>Discuss your idea, map the work and edit six project documents. Preview connected screens and download one project handover.</p>
+<p>Discuss your idea, map the work and edit six project documents. Design screens, generate a static prototype and check its source locally.</p>
 <button class="primary" id="start" hidden>Continue with GitHub</button></div>
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
@@ -107,7 +111,7 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button></nav>
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -167,6 +171,21 @@ nav{flex-wrap:wrap}
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
 </div></div>
+<section id="testingPane" class="stack" hidden>
+<div class="row"><h2>Testing workspace</h2><span class="tag">Local · ₹0</span></div>
+<p class="sub">Check the four source files for missing links, screen flow, CSS delimiters, JavaScript syntax and simple decision rules. These checks never upload or run your code.</p>
+<div class="stack testSummary">
+<strong id="testState" role="status"></strong>
+<small id="testDelta"></small>
+<div class="row"><button class="primary" id="testStart">Run checks</button><button id="testGo">Open coding workspace</button></div>
+</div>
+<div id="testResults" class="stack" hidden>
+<div class="row"><h3>Results</h3><button id="testSave">Download report</button></div>
+<div id="testFindings" class="stack"></div>
+<details><summary>Passed checks</summary><div class="sub" id="testPasses"></div></details>
+<small>Review flags need a human check. Results cover the current files only. Real browser behavior, visual quality and security still need separate verification.</small>
+</div>
+</section>
 <section class="stack" id="codePane" hidden>
 <h2>Coding workspace</h2>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
@@ -193,4 +212,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=1"></script><script src="./check.js?v=6"></script></body></html>
+</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=2"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./check.js?v=7"></script></body></html>

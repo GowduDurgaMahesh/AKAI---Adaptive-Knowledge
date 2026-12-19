@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html and check.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -38,7 +38,7 @@ Review the prototype in normal mode, including every screen. Each screen needs a
 
 An AKAI text handover can contain six documents, a design, or both. The optional design section includes local review notes and the linked screen definitions. Check contents before sharing. On import approval is reset. Open files from earlier phases are supported. The handover is the only project memory. Source downloads are separate.
 
-Deploy design.ts and coding.ts alongside handler.ts, references.ts and index.ts. Publish index.html, builder.js, designer.js and check.js together on gh-pages. The previous Pages commit was 10feeeeffd28237f84468ff5198ce07e477297a4. Run the test commands above before updating the preview. Include --allowImportingTsExtensions when type checking the Edge Function without emitting.
+Deploy design.ts and coding.ts alongside handler.ts, references.ts and index.ts. Publish all preview assets listed above together on gh-pages. The previous Pages commit was 10feeeeffd28237f84468ff5198ce07e477297a4. Run the test commands above before updating the preview. Include --allowImportingTsExtensions when type checking the Edge Function without emitting.
 
 ## Phase 18 · Coding workspace
 
@@ -49,3 +49,11 @@ The four files form a static HTML, CSS and JavaScript prototype. The list → de
 Optional AI requests propose one replacement for style.css, app.js or rules.js from a standalone public instruction. Each requires separate consent. No source or design is attached. The server checks invitation, free quota, zero pricing, reported cost and basic response format. Review proposed files as untrusted text. Format checks cannot guarantee safe or correct behavior. AKAI never runs or deploys this source.
 
 Run node preview/builder-test.mjs, node preview/interface-test.mjs, node preview/test.mjs and node preview/research-test.mjs from the repository root. The builder test accepts an optional fictional three-screen checkout handover path. It exercises the local template using a simulated DOM and checks archive integrity without executing any model proposal.
+
+## Phase 19 · Local testing
+
+Open Testing after approving a design. Run checks to find missing files, broken page wiring, unreachable screens, mismatched design data, CSS delimiter issues and JavaScript parse errors. Open a finding to select the relevant line in Code. Fix it and rerun to compare totals. Source edits expire the previous report. Changing the design clears the run history. Download report saves a local text summary without source, chat, filenames outside the fixed template or design contents.
+
+The template has 22 baseline checks. Missing files and syntax errors skip dependent checks. JavaScript is parsed as ECMAScript 2023 classic scripts. The decision table matches simple boolean guards on action and active with literal allowed and message fields. It compares the six combinations against AKAI defaults. Unsupported logic requires manual review. Page and CSS checks use template patterns and cannot establish full standards compliance. No scripts, markup or styles from the project are executed or injected. Testing does not certify runtime behavior, business logic, accessibility or security.
+
+Run node preview/testing-test.mjs and node preview/interface-test.mjs. To check the sample archive, pass the fictional design handover followed by the trusted Phase 18 ZIP as arguments to testing-test.mjs. The browser reads only the current editor drafts. The parser is a local minified distribution of Acorn 8.19.0 from Node.js 24.24.0 with its MIT notice included. Phase 19 requires no backend deployment or additional service.
