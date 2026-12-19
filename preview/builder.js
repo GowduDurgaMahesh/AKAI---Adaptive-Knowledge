@@ -190,15 +190,16 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
 }
 
 // Store fixed UTF-8 project files in a ZIP without compression or remote libraries.
-function projectArchive(files) {
+function projectArchive(files,site=false) {
+  const names=site?[...projectFiles,".nojekyll"]:projectFiles
   const enc=new TextEncoder(),records=[],directory=[]
   let offset=0
   function header(size){
     const data=new Uint8Array(size),view=new DataView(data.buffer)
     return {data,u16:(i,n)=>view.setUint16(i,n,true),u32:(i,n)=>view.setUint32(i,n,true)}
   }
-  for(const name of projectFiles){
-    const path=enc.encode(name),bytes=enc.encode(files[name])
+  for(const name of names){
+    const path=enc.encode(name),bytes=enc.encode(name===".nojekyll"?"":files[name])
     let crc=0xffffffff
     for(const b of bytes){
       crc^=b
@@ -214,7 +215,7 @@ function projectArchive(files) {
     records.push(local.data,path,bytes);directory.push(central.data,path)
   }
   const end=header(22)
-  end.u32(0,0x06054b50);end.u16(8,projectFiles.length);end.u16(10,projectFiles.length)
+  end.u32(0,0x06054b50);end.u16(8,names.length);end.u16(10,names.length)
   end.u32(12,directory.reduce((n,b)=>n+b.length,0));end.u32(16,offset)
   return new Blob([...records,...directory,end.data],{type:"application/zip"})
 }
@@ -325,6 +326,12 @@ function createCoder(el, designer, busy, ask, review, onSync) {
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
     snapshot:()=>({...files}),
+    restore(source){
+      files={...source}
+      revision=designer.revision
+      temporary=files["app.js"]===projectSource(designer.value,true)["app.js"]&&files["app.js"]!==projectSource(designer.value)["app.js"]
+      version++;show()
+    },
     storageMode(){
       if(!designer.approved||stale()||candidate.value||!files["app.js"])return null
       const normal=projectSource(designer.value)["app.js"]

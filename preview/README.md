@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -42,7 +42,7 @@ Deploy design.ts and coding.ts alongside handler.ts, references.ts and index.ts.
 
 ## Phase 18 · Coding workspace
 
-Approve the current design and open Code. Manual mode generates one selected file. Automatic mode fills missing files and preserves nonempty drafts. Both work in the browser without a model call. Edits stay in the tab. A changed design requires renewed approval and a confirmed rebuild. Save old edits individually as text before rebuilding. Download the ZIP separately before closing, signing out or importing another project.
+Approve the current design and open Code. Manual mode generates one selected file. Automatic mode fills missing files and preserves nonempty drafts. Both work in the browser without a model call. Edits stay in the tab. A changed design requires renewed approval and a confirmed rebuild. Save old edits individually as text before rebuilding. Download the ZIP or a private Delivery handover before closing, signing out or importing another project.
 
 The four files form a static HTML, CSS and JavaScript prototype. The list → detail → success → list checkout pattern uses demo copy IDs in browser storage, with an in-memory fallback. It provides no shared inventory, production database or access control.
 
@@ -67,3 +67,13 @@ Reports show the first line per category in each file and fixed guidance. They e
 The checkout template supports device storage for demo copy IDs or memory only until reload. The switch is available only for the unedited generated app.js. It regenerates that template, refreshes the review and invalidates earlier testing results. Save a fresh ZIP to keep the change. Existing device data is never deleted. Re-enabling device storage can make previous loan records visible again. Other templates omit this storage adapter entirely.
 
 Run node preview/privacy-test.mjs, node preview/builder-test.mjs and node preview/interface-test.mjs alongside the existing suites. The privacy test can also take a fictional checkout handover and trusted Phase 18 ZIP as positional arguments. Only the Pages files need publishing.
+
+## Phase 21 · Delivery
+
+Open Delivery after approving the design and generating your source. Check release reruns the static and privacy checks against the current four files. Fix failed checks, incomplete coverage and action items. Inspect the remaining review items. A change to source or design, a pending file proposal or a new release check clears the packaging confirmation. Checklist boxes do not grant approval. Code still allows separate draft downloads.
+
+The site ZIP contains index.html, style.css, app.js, rules.js and a blank .nojekyll at the root. Review every file before sharing. Anything embedded in the site, including screen content, can be public. No hosting account is provisioned and no site is published. The manual guide targets a separate public GitHub Pages repository. See [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+
+The private project is an unencrypted local text file. It carries the existing handover (up to 512 KiB) plus the four source files (up to 100,000 characters each), with a 3 MiB total limit. It includes the design and its notes, checklist and any six drafted documents. Keep it out of public repositories. It excludes chat, pending proposals, reference selections, approval and test results. Import through the existing handover picker, approve the screens again and rerun checks. Imported source remains untrusted text. Design and Documents still export the old format without code.
+
+Run node preview/interface-test.mjs for invalidation, archive separation, malformed imports, fresh approval and source recovery. You can also supply a standard six-document fixture followed by a private three-screen memory-only checkout fixture. No new backend service or credentials are needed.
