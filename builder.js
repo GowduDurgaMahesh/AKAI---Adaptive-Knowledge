@@ -220,7 +220,7 @@ function projectArchive(files,site=false) {
   return new Blob([...records,...directory,end.data],{type:"application/zip"})
 }
 
-function createCoder(el, designer, busy, ask, review, onSync) {
+function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   const source=el("fileSource"), prompt=el("codePrompt"), consent=el("codeConsent")
   const candidate=el("candidate"), mode=el("buildMode")
   let temporary=false,version=0,files={}, revision=null, path=projectFiles[0]
@@ -321,11 +321,29 @@ function createCoder(el, designer, busy, ask, review, onSync) {
   }
   el("acceptFile").onclick=()=>{
     if(el("acceptFile").disabled||files[path]&&!confirm("Replace your current "+path+" with this proposal?"))return
+    const previous=files[path]||"",memory=temporary
+    if(path==="app.js"){
+      if(candidate.value===projectSource(designer.value,true)[path])temporary=true
+      else if(candidate.value===projectSource(designer.value,false)[path])temporary=false
+    }
     write(candidate.value)
+    onApplied?.(path,previous,memory)
   }
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
     snapshot:()=>({...files}),
+    get selected(){return path},
+    get memoryOnly(){return temporary},
+    proposal:()=>({path,value:candidate.value}),
+    preview(name,value){
+      if(busy()||!designer.approved||stale()||candidate.value||!projectFiles.includes(name))return
+      path=name;consent.checked=false;candidate.value=value;show()
+      el("proposal").scrollIntoView?.({block:"center"})
+    },
+    replace(name,value,memory){
+      if(busy()||!designer.approved||stale()||candidate.value||!projectFiles.includes(name))return
+      path=name;temporary=memory;write(value)
+    },
     fillMissing(){
       if(busy()||!designer.approved||stale()||candidate.value)throw Error()
       const missing=projectFiles.filter(name=>!files[name]?.trim())
@@ -371,6 +389,7 @@ function createCoder(el, designer, busy, ask, review, onSync) {
     receive(data){
       if(data.path!==path||typeof data.content!=="string"||!data.content.trim()||stale()||!designer.approved)throw Error()
       candidate.value=data.content
+      consent.checked=false
       prompt.value=""
     },
     get dirty(){return !!(revision!==null||candidate.value||prompt.value)},

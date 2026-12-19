@@ -41,11 +41,13 @@
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval())
-  let tester,privacy,delivery
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync()})
+  let tester,privacy,delivery,repair
+  const requirements=()=>({brief:goal.value.trim(),docs:documents})
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
-  delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover)
+  delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements)
+  repair=createRepair(el,designer,coder,()=>busy||closed,requirements,switchView,()=>{tester.run();privacy.run();delivery.run()})
   workflow=createWorkflow(el,{
     designer,coder,tester,privacy,delivery,open:switchView,refresh:changed,
     state:()=>({busy:busy||closed,view,plan:!!answer.textContent,docs:documents.length===6,
@@ -291,7 +293,7 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    workflow.reset()
+    workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
