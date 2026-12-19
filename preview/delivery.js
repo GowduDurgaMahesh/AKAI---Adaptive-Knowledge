@@ -27,11 +27,12 @@ function unpackProject(raw){
   return {handover:parts[0],files:combined?validateDeliveryFiles(JSON.parse(parts[1])):null}
 }
 
-function deliveryChecks(files,design){
+function deliveryChecks(files,design,requirements){
   const tests=inspectProject(files,design)
   const privacy=privacyReview(files)
   const passed=tests.filter(r=>r.state==="Pass").length
   const issues=[
+    ...(requirements?requirementIssues(files,design,requirements,privacy):[]),
     ...tests.filter(r=>r.state!=="Pass").map(r=>({file:r.file,line:r.line,title:r.name,hint:r.hint,block:r.state==="Fail"})),
     ...privacy.rows.map(r=>({file:r.file,line:r.line,title:r.title,hint:r.hint,block:r.kind!=="Review"}))
   ].sort((a,b)=>Number(b.block)-Number(a.block))
@@ -39,7 +40,7 @@ function deliveryChecks(files,design){
   return {passed,total:tests.length,privacy:privacySummary(privacy),issues,blocks}
 }
 
-function createDelivery(el,designer,coder,busy,open,makeHandover){
+function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
   const review=el("deliveryConsent"),status=el("deliveryStatus"),panel=el("deliveryResults")
   let checked=null,changed=false
   function reason(){
@@ -88,7 +89,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover){
     checked=null
     sync()
     try{
-      const result=deliveryChecks(files,designer.value)
+      const result=deliveryChecks(files,designer.value,requirements?.())
       checked={...result,version:coder.version}
       el("deliveryTotals").textContent="Static checks · "+result.passed+" of "+result.total+" passed\nPrivacy · "+result.privacy
       for(const row of result.issues){

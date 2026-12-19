@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -85,3 +85,13 @@ Start workflow from a public description. The coordinator requests a roadmap, si
 With an existing design, Start local workflow skips all model requests. After screen approval, the workflow fills only missing files and runs the existing static, privacy and delivery checks. Pending proposals or outdated source require manual resolution. Edits reset results. Review warnings and decide whether to download. No code runs, package downloads, remote publishing or checklist approvals happen automatically. Progress indicators describe the current tab. The private project handover restores the source and design with fresh approval required. It does not store the workflow session.
 
 Use node preview/interface-test.mjs to exercise the workflow with simulated requests. Optional arguments are a legacy six-document handover and the Phase 21 three-screen checkout project. Deploy the updated preview assets together. No backend or account changes are needed.
+
+## Phase 23 · Review and repair
+
+Open Code → Check requirements, or use Review and repair in Code from Delivery. Review compares specific English patterns for screen count, library checkout, offline behavior, memory-only state and document filenames. Private documents stay local. When a public brief is absent, the storage and offline checks can use the six local drafts. The review can miss issues and flag unused references. A matched storage or network API that conflicts with an explicit requirement blocks the delivery check. Inspect the code and adjust the requirement or source.
+
+Select a file to preview the generator template. For an unchanged checkout template with a memory-only conflict, use Preview memory-only fix. For JS and CSS, Draft instruction from public brief prepares a complete replacement request using the public description and fixed advice. Review or edit the instruction before sending. If the brief does not fit, the draft contains only advice. No project code, prior conversation, handover text, generated design or diagnostic excerpts are attached. The backend and the single-request free-only consent control are unchanged.
+
+Each proposal runs against a temporary copy of the four files. The comparison shows the changed line range and static findings. An identical proposal, new blocking finding or unresolved blocking finding in the target file disables Apply. Review custom rules and behavior separately. Applying or undoing reruns static tests, privacy and delivery locally. Undo is limited to the last proposal until another source edit or design change. The Code ZIP remains a draft export. Nothing here executes or publishes a generated project.
+
+Run node preview/repair-test.mjs and node preview/interface-test.mjs. To additionally verify a restored project, pass the legacy handover and the Phase 22 private BookNest file to the interface test. These tests use simulated model responses.

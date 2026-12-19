@@ -93,6 +93,7 @@ nav{flex-wrap:wrap}
 #flowStages span{background:var(--panel);border-radius:8px;padding:7px 10px;font-size:.8rem;overflow-wrap:anywhere}
 #flowStages b{display:block;color:var(--accent)}
 @media(max-width:430px){#flowStages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#repairFindings .finding{background:var(--panel)}#repairFindings button{margin:4px 6px 0 0}#comparison{max-height:260px;overflow:auto}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -212,6 +213,7 @@ nav{flex-wrap:wrap}
 <div id="deliveryResults" class="stack" hidden>
 <strong id="deliveryTotals"></strong>
 <div class="row"><button id="deliveryTests">View testing workspace</button><button id="deliveryPrivacy">View security workspace</button></div>
+<button id="repairDelivery">Review and repair in Code</button>
 <div class="stack" id="deliveryIssues"></div>
 <div class="stack panel">
 <h3>Site files</h3>
@@ -282,24 +284,37 @@ nav{flex-wrap:wrap}
 <div id="workbench" class="stack" hidden>
 <div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download ZIP</button></div>
 <p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
+<div class="stack testSummary">
+<div class="row"><h3>Review and repair</h3><button id="repairRun">Check requirements</button></div>
+<small>Compare screen count, library checkout, storage, offline requirements and filenames with the brief and drafts. Pattern checks can miss issues. No source is sent or executed.</small>
+<strong id="repairSummary" role="status"></strong>
+<button id="repairUndo" hidden>Undo last proposal</button>
+<div class="stack" id="repairFindings"></div>
+</div>
 <label>Build mode<select id="buildMode"><option value="manual">Manual · one file at a time</option><option value="auto">Automatic · fill missing files locally</option></select></label>
 <nav id="fileTabs" aria-label="Source files"></nav>
 <div class="row"><button class="primary" id="generate">Generate file</button><button id="saveFile">Save file as text</button></div>
 <label><span id="fileLabel"></span><textarea id="fileSource" spellcheck="false" rows="12" maxlength="100000" placeholder="Generate a file or type your own source. Changes stay in this tab."></textarea></label>
+<button id="repairDefault">Preview original template for this file</button>
 <small>HTML contains your screen data. Select CSS, app logic or rules for optional AI help.</small>
 <div id="aiFile" class="stack" hidden>
 <strong id="targetFile"></strong>
+<button id="prepareAI">Draft instruction from public brief</button>
+<small>Edit the public instruction for this file. It excludes source, chat and private drafts. Ask for a complete replacement.</small>
 <label>Public coding instruction<textarea id="codePrompt" maxlength="1500" rows="3" placeholder="Describe the complete behavior or style you want."></textarea></label>
 <label><input id="codeConsent" type="checkbox"> Send only this public instruction and file choice to Nemotron via OpenRouter. No project files, handover or chat will be included.</label>
 <button id="askCode">Propose file · ₹0 only</button>
+</div>
 <div class="stack" id="proposal" hidden>
+<h3>Before and after</h3>
+<div class="output" role="status" id="comparison"></div>
 <label>Proposed source · untested<textarea id="candidate" readonly spellcheck="false" rows="10"></textarea></label>
 <div class="row"><button id="acceptFile" class="primary">Apply proposal</button><button id="rejectFile">Discard proposal</button></div>
-</div></div></div></section>
+</div></div></section>
 <div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
 <label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=5"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=2"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=3"></script><script src="./workflow.js?v=1"></script><script src="./check.js?v=10"></script></body></html>
+</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=6"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=2"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./check.js?v=11"></script></body></html>

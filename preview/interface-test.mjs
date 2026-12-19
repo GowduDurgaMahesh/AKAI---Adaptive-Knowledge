@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -19,7 +19,7 @@ for(const scenario of ["visitor","denied","active"]){
  const e=Object.fromEntries(Array.from(html.matchAll(/id="(\w+)"/g),m=>[m[1],new Element()]))
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
  const requests=[]
- let fail=false,approve=true,blob,timer,now=Date.now()
+ let proposal="function decide(input){return {allowed:true,message:''}}",fail=false,approve=true,blob,timer,now=Date.now()
  await vm.runInNewContext(script,{getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
   document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextEncoder,TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
@@ -31,7 +31,7 @@ for(const scenario of ["visitor","denied","active"]){
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
     if(fail)return Response.json({message:"Unavailable"},{status:502})
-    if(body.action==="code")return Response.json({path:body.path,content:"mock proposal"})
+    if(body.action==="code")return Response.json({path:body.path,content:proposal})
     if(body.action==="design")return Response.json({design:{brand:"BookNest",accent:"teal",direction:"Readable",screens:["List","Book","Return"].map((title,i)=>({title,description:"View a book",action:"Next",layout:"list",items:["A","B"],next:(i+1)%3}))}})
     if(body.action==="documents")return Response.json({documents:Array.from({length:6},(_,i)=>"draft "+i)})
     return Response.json({message:"<script>example</script>"})
@@ -115,8 +115,14 @@ for(const scenario of ["visitor","denied","active"]){
  e.fileTabs.children[3].click();input(e.codePrompt,"fictional")
  assert(e.askCode.disabled);e.codeConsent.checked=true;e.codeConsent.onchange()
  await e.askCode.click();assert.deepEqual(requests.at(-1),{path:"rules.js",action:"code",goal:"fictional",publicConsent:true})
- assert(!e.codeConsent.checked&&e.fileTabs.children[0].disabled);e.acceptFile.click()
- assert.equal(e.fileSource.value,"mock proposal")
+ assert(!e.codeConsent.checked&&e.fileTabs.children[0].disabled)
+ assert(e.acceptFile.disabled&&e.comparison.textContent.includes("Blocked"))
+ e.acceptFile.click();assert.equal(e.fileSource.value,"")
+ e.rejectFile.click()
+ proposal="function decide(input){if(input.action==='checkout'&&input.active)return {allowed:false,message:'Already borrowed'};if(input.action==='return'&&!input.active)return {allowed:false,message:'Available'};return {allowed:true,message:''}}"
+ input(e.codePrompt,"fictional");e.codeConsent.checked=true;e.codeConsent.onchange()
+ await e.askCode.click();assert(!e.acceptFile.disabled);e.acceptFile.click()
+ assert.equal(e.fileSource.value,proposal)
  e.buildMode.value="auto";e.buildMode.onchange();e.generate.click()
  assert(!e.zip.disabled);e.zip.click();assert.equal(blob.type,"application/zip")
  e.fileTabs.children[0].click();assert.equal(e.fileSource.value,"private source")
@@ -157,7 +163,7 @@ for(const scenario of ["visitor","denied","active"]){
  e.delivery.click();assert(!e.deliveryPane.hidden&&e.controls.hidden)
  e.deliveryCheck.click()
  assert(!e.deliveryResults.hidden&&e.deliveryZip.disabled&&!e.deliveryBackup.disabled)
- assert(e.deliveryTotals.textContent.includes("22 of 22")&&e.deliveryIssues.children.length===1)
+ assert(e.deliveryTotals.textContent.includes("22 of 22")&&e.deliveryIssues.children.some(c=>c.children[0].textContent.includes("Form data")))
  e.deliveryConsent.checked=true;e.deliveryConsent.onchange()
  assert(!e.deliveryZip.disabled)
  e.deliveryGo.click();input(e.fileSource,original+"\n// saved edit")
@@ -224,7 +230,24 @@ for(const scenario of ["visitor","denied","active"]){
    e.delivery.click();e.deliveryCheck.click()
    assert(e.deliveryTotals.textContent.includes("22 of 22")&&!e.deliveryConsent.disabled)
    assert(!e.deliveryIssues.children.length&&requests.length===count)
-   console.log("Private three-screen handover restored, reapproved and checked locally")
+   e.repairDelivery.click();e.fileTabs.children[3].click();e.prepareAI.click()
+   assert(!e.codePrompt.value.includes("BookNest")&&!e.codePrompt.value.includes("Lantern Bay"))
+   assert(!e.codeConsent.checked&&e.askCode.disabled)
+   e.security.click();e.privacyStart.click();e.privacyChange.click()
+   e.delivery.click();e.deliveryCheck.click()
+   assert(e.deliveryZip.disabled&&e.deliveryConsent.disabled)
+   e.repairDelivery.click()
+   const memoryFix=()=>e.repairFindings.children.find(c=>c.children[0].textContent.includes("Memory-only requirement")).children[3].click()
+   memoryFix()
+   assert(e.comparison.textContent.includes("1 → 0")&&!e.acceptFile.disabled)
+   assert(e.fileSource.value.includes("localStorage")&&!e.candidate.value.includes("localStorage"))
+   approve=false;e.acceptFile.click();assert(e.candidate.value)
+   approve=true;e.acceptFile.click();assert(!e.fileSource.value.includes("localStorage")&&!e.repairUndo.hidden)
+   assert(!e.deliveryConsent.disabled&&!e.testResults.hidden&&!e.privacyResults.hidden)
+   e.repairUndo.click();assert(e.fileSource.value.includes("localStorage")&&e.deliveryConsent.disabled)
+   memoryFix();e.acceptFile.click();assert(!e.fileSource.value.includes("localStorage"))
+   assert.equal(requests.length,count)
+   console.log("Restored private project, local memory repair, confirmation, undo and validation passed")
  }
  // Restored work must use only local steps, without replacing edited files.
  const localStart=requests.length
@@ -271,7 +294,9 @@ for(const scenario of ["visitor","denied","active"]){
  assert.equal(e.flowStage3.textContent,"Passed")
  assert(!e.testResults.hidden&&!e.privacyResults.hidden&&e.deliveryTotals.textContent.includes("22 of 22"))
  assert.equal(e.draft.value,"Private draft edit")
- e.code.click();input(e.fileSource,"MANUAL EDIT")
+ e.code.click();e.fileTabs.children[3].click();e.prepareAI.click()
+ assert(e.codePrompt.value.startsWith("BookNest demo")&&!e.codePrompt.value.includes("Private draft edit")&&!e.codePrompt.value.includes("DO NOT")&&!e.codeConsent.checked)
+ e.fileTabs.children[0].click();input(e.fileSource,"MANUAL EDIT")
  assert(e.flowReport.hidden&&e.deliveryResults.hidden)
  await e.flowNext.click()
  assert.equal(e.fileSource.value,"MANUAL EDIT")
