@@ -9,12 +9,20 @@ function decide(input) {
   return {allowed:true, message:""}
 }
 
-function runProject() {
+function loanStorage(brand) {
+  const key = "akai-demo:" + brand + ":v1"
+  return {
+    read:()=>JSON.parse(localStorage.getItem(key) || "[]"),
+    save:loans=>localStorage.setItem(key,JSON.stringify(loans))
+  }
+}
+
+function runProject(storageFactory) {
   "use strict"
   const project = JSON.parse(document.getElementById("design-data").textContent)
   const root = document.getElementById("app")
   const live = document.getElementById("status")
-  const storageKey = "akai-demo:" + project.brand + ":v1"
+  const store = project.library && storageFactory ? storageFactory(project.brand) : null
   const screens = project.screens
   let index = 0, selected = "", selectedId = "", trail = [], loans = [], memoryOnly = false
   const fields = new Map()
@@ -31,9 +39,9 @@ function runProject() {
     return b
   }
   function loadLoans() {
-    if (memoryOnly) return
+    if (!store || memoryOnly) return
     try {
-      const stored = JSON.parse(localStorage.getItem(storageKey) || "[]")
+      const stored = store.read()
       if (!Array.isArray(stored) || stored.some(id => typeof id !== "string")) throw Error()
       loans = stored
     } catch { memoryOnly = true }
@@ -58,8 +66,8 @@ function runProject() {
         return
       }
       loans = active ? loans.filter(id => id !== selectedId) : [...loans,selectedId]
-      if (!memoryOnly) {
-        try {localStorage.setItem(storageKey,JSON.stringify(loans))}
+      if (store && !memoryOnly) {
+        try {store.save(loans)}
         catch {memoryOnly=true}
       }
     }
@@ -119,19 +127,20 @@ function runProject() {
       actions.append(button(label,()=>apply(action,s.next),"primary"))
     }
     root.append(actions)
-    live.textContent = [message, memoryOnly?"Storage unavailable. Changes last in this tab only.":""].filter(Boolean).join(" ")
+    live.textContent = [message, memoryOnly?"Storage unavailable. Changes reset on reload.":project.library&&!store?"Changes reset on reload.":""].filter(Boolean).join(" ")
     title.focus()
   }
   render()
 }
 
 const projectFiles = ["index.html","style.css","app.js","rules.js"]
-function projectSource(design) {
+function projectSource(design, temporary=false) {
   const {brand,screens,accent}=design
   const colors={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
   const library=screens.length===3 && screens[0].layout==="list" && screens[0].next===1 &&
     screens[1].layout==="detail" && screens[1].next===2 && screens[2].layout==="success" &&
     screens[2].next===0 && /check[ -]?out|borrow/i.test(screens[1].action)
+  const persist=library&&!temporary
   const data={brand,library,screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
   const json=JSON.stringify(data,null,2).replaceAll("<","\\u003c")
   const name=brand.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
@@ -175,7 +184,7 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
 .actions:not(:empty) { margin-top:20px }
 @media(max-width:420px) { main { margin-top:12px } .actions button { width:100% } }
 `,
-    "app.js":runProject.toString()+"\nrunProject()\n",
+    "app.js":(persist?loanStorage.toString()+"\n":"")+runProject.toString()+"\nrunProject("+(persist?"loanStorage":"null")+")\n",
     "rules.js":decide.toString()+"\n"
   }
 }
@@ -213,7 +222,7 @@ function projectArchive(files) {
 function createCoder(el, designer, busy, ask, review, onSync) {
   const source=el("fileSource"), prompt=el("codePrompt"), consent=el("codeConsent")
   const candidate=el("candidate"), mode=el("buildMode")
-  let version=0,files={}, revision=null, path=projectFiles[0]
+  let temporary=false,version=0,files={}, revision=null, path=projectFiles[0]
   const stale=()=>revision!==null&&revision!==designer.revision
   const tabs=projectFiles.map(name=>{
     const b=document.createElement("button")
@@ -283,7 +292,7 @@ function createCoder(el, designer, busy, ask, review, onSync) {
   }
   el("generate").onclick=()=>{
     if(el("generate").disabled)return
-    const defaults=projectSource(designer.value)
+    const defaults=projectSource(designer.value,temporary)
     if(stale()){
       if(!confirm("Replace all four files and any local edits with the new design?"))return
       files=defaults
@@ -316,6 +325,22 @@ function createCoder(el, designer, busy, ask, review, onSync) {
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
     snapshot:()=>({...files}),
+    storageMode(){
+      if(!designer.approved||stale()||candidate.value||!files["app.js"])return null
+      const normal=projectSource(designer.value)["app.js"]
+      const ephemeral=projectSource(designer.value,true)["app.js"]
+      if(normal===ephemeral)return null
+      if(files["app.js"]===normal)return "device"
+      if(files["app.js"]===ephemeral)return "memory"
+      return null
+    },
+    switchStorage(){
+      const mode=this.storageMode()
+      if(busy()||!mode)return
+      temporary=mode==="device"
+      files["app.js"]=projectSource(designer.value,temporary)["app.js"]
+      version++;show()
+    },
     get version(){return version},
     get stale(){return stale()},
     get pending(){return !!candidate.value},
@@ -335,7 +360,7 @@ function createCoder(el, designer, busy, ask, review, onSync) {
     },
     get dirty(){return !!(revision!==null||candidate.value||prompt.value)},
     clear(){
-      revision=null;files={};path=projectFiles[0];mode.value="manual"
+      temporary=false;revision=null;files={};path=projectFiles[0];mode.value="manual"
       candidate.value=prompt.value="";consent.checked=false;show()
     }
   }

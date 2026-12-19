@@ -111,7 +111,7 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button></nav>
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -171,6 +171,30 @@ nav{flex-wrap:wrap}
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
 </div></div>
+<section id="securityPane" class="stack" hidden>
+<div class="row"><h2>Security and privacy</h2><span class="tag">Local · ₹0</span></div>
+<p class="sub">Review possible credentials, external requests, browser storage and data collection. Source stays in this tab. No project code runs during review.</p>
+<div class="stack testSummary">
+<strong id="privacyState" role="status"></strong>
+<small id="privacyPrior"></small>
+<div class="row"><button class="primary" id="privacyStart">Run local review</button><button id="privacyGo">Open code editor</button></div>
+</div>
+<div id="privacyResults" class="stack" hidden>
+<div class="row"><h3>Findings</h3><button id="privacySave">Download privacy report</button></div>
+<small>One location per category per file. Reports omit source and matched values. Check for other occurrences before sharing.</small>
+<div class="stack" id="privacyRows"></div>
+<div id="storageChoice" class="stack panel" hidden>
+<strong>Checkout storage</strong>
+<p class="sub" id="storageNote"></p>
+<button id="privacyChange"></button>
+<small>This updates the original app.js template and repeats the review. Download a new ZIP to keep the change.</small>
+</div>
+</div>
+<details><summary>Before sharing a project</summary>
+<p>Verify what people enter, what gets saved and how they can remove it. Confirm any external recipients and permissions. Check your handover separately.</p>
+<p>These pattern checks can miss issues or flag unused code. They do not verify runtime behavior, backend permissions or legal compliance.</p>
+</details>
+</section>
 <section id="testingPane" class="stack" hidden>
 <div class="row"><h2>Testing workspace</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Check the four source files for missing links, screen flow, CSS delimiters, JavaScript syntax and simple decision rules. These checks never upload or run your code.</p>
@@ -212,4 +236,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=2"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./check.js?v=7"></script></body></html>
+</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=3"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./privacy.js?v=1"></script><script src="./check.js?v=8"></script></body></html>
