@@ -9,7 +9,7 @@ async function check(body,options={},overrides={}){
    calls.push({url,init});
    if(url.includes("akai_access")) return Response.json({status:options.status??"active",projects:[{name:"PRIVATE"}]});
    if(url.endsWith("/key"))return Response.json({data:{is_free_tier:options.free??true,free_model_daily_requests:{remaining:options.left??1}}});
-   return Response.json({usage:{cost:options.cost??0},choices:[{message:{content:options.answer??"Plan"}}]});
+   return Response.json({usage:options.missing?{}:{cost:options.cost??0},choices:[{finish_reason:options.finish??"stop",message:{content:options.answer??"Plan"}}]});
  });
  return {status:res.status,calls,response:await res.json()};
 }
@@ -37,4 +37,17 @@ for(const [data,opt,h,status,count] of [
  assert.equal(b.messages[1].content,payload.goal);
  }
 }
-console.log("13 coordinator scenarios passed");
+for(const [opt,pattern] of [
+ [{missing:true},/omitted cost/],
+ [{cost:"0"},/did not report zero/],
+ [{answer:""},/no roadmap text/],
+ [{finish:"length",answer:"Partial"},/output limit/],
+ [{finish:"error"},/provider returned an error/],
+ [{finish:"content_filter"},/safety checks/]
+]){
+ const r=await check(payload,opt);
+ assert.equal(r.status,502);
+ assert.match(r.response.message,pattern);
+ assert.equal(r.calls.length,3);
+}
+console.log("19 coordinator scenarios passed");

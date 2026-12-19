@@ -32,12 +32,24 @@ export async function handle(req:Request,key?:string,send:typeof fetch=fetch){
  const left=data?.free_model_daily_requests?.remaining;
  if(data?.is_free_tier!==true||!Number.isSafeInteger(left)||left<1)return reply(429,"Free access or daily quota unavailable. No prompt sent.");
  const res=await send("https://openrouter.ai/api/v1/chat/completions",{...opts,method:"POST",headers:{...auth,"Content-Type":"application/json"},signal:AbortSignal.timeout(40000),body:JSON.stringify({
- model,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}},stream:false,max_tokens:1200,
- messages:[{role:"system",content:"You are AKAI, a software planning coordinator. For a public software idea, give a concise, numbered six-part roadmap covering requirements and questions, design, coding, testing, security and deployment. Use free tools only. Identify assumptions. Do not claim actions were performed."},{role:"user",content:goal}]})});
+ model,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}},stream:false,max_tokens:4096,reasoning:{enabled:false},
+ messages:[{role:"system",content:"You are AKAI, a software planning coordinator. For a public software idea, give a concise, numbered six-part roadmap covering requirements and questions, design, coding, testing, security and deployment. Use plain text, with one numbered heading per section. Use free tools only. Identify assumptions. Do not claim actions were performed."},{role:"user",content:goal}]})});
  if(!res.ok)return reply(res.status===429?429:502,"Free model unavailable. No fallback or automatic retry.");
  const result=await res.json();
- const answer=result.choices?.[0]?.message?.content;
- if(result.usage?.cost!==0||typeof answer!=="string"||!answer.trim()||answer.includes(key)||answer.length>20000)return reply(502,"No verified zero-cost answer received.");
+ const choice=result.choices?.[0];
+ if(result.error || choice?.finish_reason==="error")
+   return reply(502,"The free provider returned an error. No automatic retry.");
+ if(result.usage?.cost==null)
+   return reply(502,"The provider omitted cost information. Answer withheld.");
+ if(result.usage.cost!==0)
+   return reply(502,"The provider did not report zero cost. Stop and review account activity.");
+ if(choice?.finish_reason==="length")
+   return reply(502,"Generation hit the output limit before completing the roadmap.");
+ const answer=choice?.message?.content;
+ if(typeof answer!=="string"||!answer.trim())
+   return reply(502,"The model returned no roadmap text.");
+ if(choice.finish_reason!=="stop"||answer.includes(key)||answer.length>20000)
+   return reply(502,"The response was incomplete or failed the safety checks.");
  return reply(200,answer);
  }catch{return reply(503,"Request could not be confirmed. No automatic retry.");}
 }
