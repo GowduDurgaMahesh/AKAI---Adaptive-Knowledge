@@ -157,7 +157,7 @@ function createRepair(el,designer,coder,busy,requirements,open,recheck){
     const issues=deliveryChecks(coder.snapshot(),designer.value,{brief,docs:[]}).issues
     prompt.value=repairInstruction(coder.selected,brief,issues)
     prompt.oninput()
-    summary.textContent=brief&&!prompt.value.startsWith(brief)?"The brief was too long. Add a short public description before sending.":"Review the editable instruction. Nothing has been sent."
+    summary.textContent=brief&&!prompt.value.startsWith(brief)?"The brief was too long. Add a short public description before sending.":"Draft prepared from public information. Each request requires your consent."
     prompt.focus()
   }
   function checked(note){
@@ -168,10 +168,12 @@ function createRepair(el,designer,coder,busy,requirements,open,recheck){
     if(locked()||undo?.version!==coder.version||!confirm("Restore the previous file and rerun checks?"))return
     const saved=undo;undo=null
     coder.replace(saved.path,saved.value,saved.memory)
+    el("message").textContent="Previous file restored locally."
     checked("Previous file restored. ")
   }
   return {sync,reset,applied(path,value,memory){
     undo={path,value,memory,version:coder.version}
+    el("message").textContent="Proposal applied locally. No code was run."
     sync();checked("Proposal applied. ")
   }}
 }
