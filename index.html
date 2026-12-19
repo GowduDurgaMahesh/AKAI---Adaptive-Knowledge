@@ -52,12 +52,39 @@ footer{margin:26px 0;border-top:1px solid var(--line);padding-top:16px}
 #researchPane .row button{flex:auto}
 #attachment{padding:10px;border-radius:8px;background:var(--soft);color:var(--accent)}
 nav{flex-wrap:wrap}
+#stage{padding:20px 10px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/14px 14px,var(--bg);border:1px solid var(--line);border-radius:15px}
+#surface{--tone:#00685e;--wash:#dcf4ec;background:#fff;color:#14293b;border:1px solid #cfdae2;border-radius:20px;box-shadow:0 8px 22px #102f4612;overflow:hidden;margin:auto;overflow-wrap:anywhere;container-type:inline-size;color-scheme:light}
+#surface.phone{max-width:354px}
+#surface[data-accent=indigo]{--tone:#5038ad;--wash:#ece9ff}
+#surface[data-accent=blue]{--tone:#155398;--wash:#e2f0ff}
+#surface[data-accent=rust]{--tone:#933a20;--wash:#ffebe0}
+.mockTop{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:10px 16px;background:var(--tone);color:white}
+#counter{font-size:.8rem;font-variant-numeric:tabular-nums}
+#backScreen{background:transparent;border:none;color:white;font-size:1.35rem;padding:0}
+#mockBody{padding:20px;min-height:240px}#mockBody h3{font-size:1.5rem;line-height:1.18;letter-spacing:-.04em}
+#mockBody p{margin:9px 0 16px;color:#40566c;font-size:.96rem}
+.cells{display:grid;gap:9px}
+.cell{display:flex;align-items:center;text-align:left;background:#f5f8fa;gap:12px;border:1px solid #e3ebef;border-radius:12px;padding:13px;color:#183550;font-weight:550;min-width:0;font-size:.94rem}
+#mockBody button.cell:hover{border-color:var(--tone)}
+.badge{display:grid;place-items:center;background:var(--wash);color:var(--tone);width:34px;height:34px;flex:none;border-radius:10px;font-weight:bold}
+#mockBody .tick{width:54px;height:54px;border-radius:50%;font-size:1.6rem;margin-bottom:16px}
+#advance{width:calc(100% - 40px);margin:0 20px 20px;color:white;background:var(--tone);border:none;overflow-wrap:anywhere}
+#mockBody label{color:#354a61}
+#editFields{padding:5px 0;border:0;margin:0;min-width:0}
+#editFields input,#mockBody input{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;display:block;font-size:16px;padding:11px;margin-top:6px;color:var(--ink)}
+#mockBody input{background:white;color:#14293b;border-color:#8594a4}
+#strip{justify-content:flex-start}#strip button{font-size:.84rem;overflow-wrap:anywhere;max-width:100%}
+#strip button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+#route,#direction,#reviewState{overflow-wrap:anywhere}#reviewState{font-size:.92rem;color:var(--muted)}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container (min-width:440px){.cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.duo{grid-template-columns:1fr}#stage{padding:8px 4px}#mockBody{padding:16px}.mockTop{padding:8px 12px}}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
 <div id="intro"><span class="tag">INVITATION ONLY</span>
 <h1>Plan a software project</h1>
-<p>Discuss your idea, map the work and edit six project documents. Download one handover to keep your decisions together.</p>
+<p>Discuss your idea, map the work and edit six project documents. Preview connected screens and download one project handover.</p>
 <button class="primary" id="start" hidden>Continue with GitHub</button></div>
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
@@ -65,7 +92,7 @@ nav{flex-wrap:wrap}
 <section class="panel stack">
 <div class="row"><h2>Project brief</h2><span class="tag">₹0 only</span></div>
 <details><summary>Import a handover</summary>
-<small>Restore six drafts and the checklist from an AKAI text file up to 512 KiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
+<small>Restore documents, designs and checklist items from an AKAI text file up to 512 KiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
 <label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,text/plain"></label>
 <button id="restore" disabled>Restore in this tab</button></details>
 <label>Public project description<textarea id="goal" rows="6" maxlength="2000" placeholder="What are you building, who is it for and what must it do?"></textarea></label>
@@ -79,7 +106,7 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button></nav>
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -102,10 +129,47 @@ nav{flex-wrap:wrap}
 <div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
 <label>Editable draft<textarea id="draft" rows="12"></textarea></label>
 <button id="download">Download one handover (.txt)</button></div></div>
+<div id="designPane" class="stack" hidden>
+<div class="row"><h2>Design workspace</h2><span class="tag" id="revision">No design</span></div>
+<p class="sub">Generate screens from the reviewed public brief below, or start locally. Edits, imported documents and review notes stay out of AI requests.</p>
+<button id="sample">Start with a local example</button>
+<details id="guidance" hidden><summary>Compare with your saved app flow and design brief</summary><div class="output" id="guide"></div></details>
+<div id="canvas" class="stack" hidden>
+<div class="row"><label>Viewport<select id="device"><option value="phone">Phone</option><option value="wide">Wide</option></select></label>
+<label>Preview state<select id="variant"><option value="normal">Normal</option><option value="empty">Empty</option><option value="loading">Loading</option><option value="error">Error</option></select></label></div>
+<div id="stage">
+<div id="surface" class="phone">
+<div class="mockTop"><button id="backScreen" aria-label="Previous preview screen">←</button><b id="mockBrand"></b><span id="counter"></span></div>
+<div id="mockBody" aria-live="polite"></div>
+<button id="advance"></button>
+</div></div>
+<small id="route"></small>
+<div id="strip" class="row" role="group" aria-label="Select a screen"></div>
+<p class="sub">This prototype simulates navigation only. Use fictional text. Form values are discarded on navigation.</p>
+<details id="editPanel"><summary>Edit screens and visual style</summary>
+<fieldset class="stack" id="editFields">
+<div class="duo"><label>App name<input id="dBrand" maxlength="40"></label>
+<label>Accent<select id="dAccent"><option value="teal">Teal</option><option value="blue">Blue</option><option value="indigo">Indigo</option><option value="rust">Rust</option></select></label></div>
+<label>Design direction<textarea id="dDirection" maxlength="400" rows="3"></textarea></label>
+<div class="duo"><label>Screen title<input id="dTitle" maxlength="56"></label>
+<label>Layout<select id="dLayout"><option value="list">List</option><option value="detail">Details</option><option value="form">Form</option><option value="success">Confirmation</option></select></label></div>
+<label>Screen description<textarea id="dDescription" rows="2" maxlength="220"></textarea></label>
+<label>Items or field labels · 2–4 lines, up to 80 characters each<textarea id="dItems" rows="4" maxlength="323"></textarea></label>
+<div class="duo"><label>Button label<input id="dAction" maxlength="42"></label><label>Button destination<select id="dNext"></select></label></div>
+<label>Review notes · local only<textarea id="dNote" rows="2" maxlength="400"></textarea></label>
+<div class="row"><button id="addScreen">Add screen</button><button id="removeScreen">Remove screen</button></div>
+</fieldset></details>
+<p id="direction" class="output"></p>
+<p id="reviewState" role="status"></p>
+<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="saveDesign">Download handover</button></div>
+<details id="specPanel" hidden><summary>Implementation specification</summary>
+<small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
+<textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
+</div></div>
 <div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
 <label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./check.js?v=4"></script></body></html>
+</main><script src="./designer.js?v=1"></script><script src="./check.js?v=5"></script></body></html>
