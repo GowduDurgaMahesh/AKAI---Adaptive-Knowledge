@@ -67,3 +67,16 @@ for(const action of ["chat","documents","plan"]){
 }
 assert.equal((await check({...payload,action:"chat"})).status,200);
 console.log("Document ordering, missing sections, chat and consent checks passed");
+const designTask={...payload,action:"design"}
+const sampleDesign={brand:"Books",direction:"Clean",accent:"teal",screens:["Home","View","Done"].map(title=>({title,layout:"detail",description:"Read book",action:"Next",items:["One","Two"],html:"discard"}))}
+const validDesign=await check(designTask,{answer:JSON.stringify(sampleDesign)})
+assert.equal(validDesign.status,200)
+assert.equal(validDesign.response.design.screens[2].next,0)
+assert(!JSON.stringify(validDesign.response.design).includes("discard"))
+for(const patch of [{screens:[]},{brand:"<script>"},{accent:"red"},{screens:Array(4).fill(sampleDesign.screens[1])},{direction:"x".repeat(401)}]){
+  assert.equal((await check(designTask,{answer:JSON.stringify({...sampleDesign,...patch})})).status,502)
+}
+assert.equal((await check({...designTask,publicConsent:false})).calls.length,1)
+assert.equal((await check(designTask,{left:0})).calls.length,2)
+assert.equal((await check(designTask,{cost:1,answer:JSON.stringify(sampleDesign)})).status,502)
+console.log("Design validation and zero-only checks passed")

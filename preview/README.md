@@ -27,3 +27,15 @@ Research results expire after 15 minutes and are checked again on send. A succes
 Import a handover accepts the plain UTF-8 text exported by Phase 15 or later with six ordered sections and six checklist items. The 512 KiB limit is enforced on import and export. The file is parsed locally. Only confirmed imports replace work in progress. The imported content never populates the public brief or AI context. Type a separate public brief if more work is needed.
 
 Run node preview/research-test.mjs, node preview/test.mjs and node preview/interface-test.mjs. Supply a previous handover as an optional file argument to the interface test. The previous Pages commit is ab5291095296e9e71dc81486c237a3bb4d803fbc.
+
+## Phase 17 · Design workspace
+
+The Design view can start with a local sample without a model request. AI generation sends the same explicitly reviewed public context as Chat, excluding unsent messages, private handovers, design edits and review notes. If you have documents, compare App Flow and UI/UX Design Brief inside the local editor. Changing the public brief, editing documents, or modifying a design invalidates local approval.
+
+The backend accepts a constrained JSON screen description and returns only recognized fields. Supported layouts are list, detail, form and success. The renderer constructs text nodes and fixed controls. Its buttons navigate by screen index. No generated script, HTML, URL, credential collection or project deployment is supported. Sample inputs are temporary. Wide mode fills the available preview column. The phone frame is capped at 354 CSS pixels.
+
+Review the prototype in normal mode, including every screen. Each screen needs a distinct title and a button destination. Every screen must be reachable from the first. Approval reveals a read-only JSON implementation specification for the current revision. This is a local review signal. It cannot authorize production builds or releases. Checklist marks are independent.
+
+An AKAI text handover can contain six documents, a design, or both. The optional design section includes local review notes and the linked screen definitions. Check contents before sharing. On import approval is reset. Open files from earlier phases are supported. The local handover file is the only durable output.
+
+Deploy design.ts alongside handler.ts, references.ts and index.ts. Publish index.html, designer.js and check.js together on gh-pages. The previous Pages commit was 10feeeeffd28237f84468ff5198ce07e477297a4. Run the test commands above before updating the preview. Include --allowImportingTsExtensions when type checking the Edge Function without emitting.

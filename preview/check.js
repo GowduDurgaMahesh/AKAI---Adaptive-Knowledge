@@ -37,8 +37,13 @@
   const doc=el("doc"),draft=el("draft"),editor=el("editor")
   const titles=["Product Requirements Document","Technical Requirements Document","App Flow","UI/UX Design Brief","Backend Schema","Implementation Plan"]
   const stages=["Requirements and planning","Design","Coding","Testing","Security and privacy","Deployment"]
-  const actions={chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
+  const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
+  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy)
+  function showGuide(){
+    el("guidance").hidden=documents.length!==6
+    el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
+  }
   const steps=stages.map((name,i)=>{
     const li=document.createElement("li"),label=document.createElement("label"),box=document.createElement("input")
     box.type="checkbox"
@@ -49,6 +54,7 @@
     link.onclick=()=>{
       if(busy)return
       if(i===0){switchView("chat");goal.focus();return}
+      if(i===1){switchView("design");return}
       switchView("documents")
       if(documents.length){doc.value=String([0,3,1,5,4,5][i]);doc.onchange();draft.focus()}
       else{userMessage.textContent="Draft the six documents to open this section.";send.scrollIntoView({block:"center"})}
@@ -63,8 +69,12 @@
   function parseHandover(raw){
     const text=raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trimEnd()
     if(!text.startsWith("AKAI · Project handover\n\n")||text.includes("\0"))throw Error()
-    const blocks=text.split(/\n\n(?=0[1-6] · |Workspace checklist\n)/)
-    if(blocks.length!==8||blocks.shift()!=="AKAI · Project handover")throw Error()
+    const pieces=text.split("\n\nAKAI screen design v1\n")
+    if(pieces.length>2)throw Error()
+    const design=pieces.length===2?JSON.parse(pieces[1]):null
+    if(pieces.length===2&&designer.validate(design))throw Error()
+    const blocks=pieces[0].split(/\n\n(?=0[1-6] · |Workspace checklist\n)/)
+    if((blocks.length!==8&&!(design&&blocks.length===2))||blocks.shift()!=="AKAI · Project handover")throw Error()
     const [heading,...rows]=blocks.pop().split("\n")
     if(heading!=="Workspace checklist"||rows.length!==6)throw Error()
     const checks=rows.map((row,i)=>{
@@ -76,7 +86,7 @@
       if(!block.startsWith(title)||!block.slice(title.length).trim())throw Error()
       return block.slice(title.length)
     })
-    return {docs,checks}
+    return {docs,checks,design}
   }
   file.onchange=()=>{el("restore").disabled=busy||!file.files?.length}
   el("restore").onclick=async()=>{
@@ -93,8 +103,10 @@
       clear()
       documents=imported.docs
       steps.forEach((step,i)=>step.checked=imported.checks[i])
-      doc.value="0";doc.onchange();editor.hidden=false;switchView("documents")
-      userMessage.textContent="Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
+      doc.value="0";doc.onchange();editor.hidden=!documents.length
+      if(imported.design)designer.mount(imported.design)
+      switchView(imported.design?"design":"documents")
+      userMessage.textContent=imported.design?"Design restored locally. Review again to approve.":"Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
     }catch{if(!closed)userMessage.textContent="Invalid AKAI handover. Existing work is unchanged."}
     finally{busy=false;file.value="";changed()}
   }
@@ -182,6 +194,7 @@
   function sync(){
     const {text,count}=context()
     updateLookup()
+    designer.lock()
     const n=selectedNotes().length
     el("attachment").hidden=!n
     el("attachment").textContent=n+" temporary reference"+(n===1?"":"s")+" attached"
@@ -200,6 +213,7 @@
   function changed(){consent.checked=false;sync()}
   function switchView(mode){
     view=mode
+    if(view==="design")showGuide()
     el("researchPane").hidden=mode!=="research"
     el("controls").hidden=mode==="research"
     el("research").setAttribute("aria-pressed",String(mode==="research"))
@@ -215,17 +229,20 @@
   el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
+    if(field===goal)designer.resetApproval()
     if(field!==turn){if(source)source="changed";if(planSource)planSource="changed"}
     changed()
     if(view==="documents"&&source||view==="plan"&&planSource)userMessage.textContent="Inputs changed. Existing drafts are unchanged."
   }
   consent.onchange=sync
   doc.onchange=()=>{draft.value=documents[Number(doc.value)]||""}
-  draft.oninput=()=>{documents[Number(doc.value)]=draft.value;sync()}
+  draft.oninput=()=>{documents[Number(doc.value)]=draft.value;designer.resetApproval();sync()}
   el("download").onclick=()=>{
-    if(el("download").disabled)return
+    if(busy||closed||(!documents.length&&!designer.value))return
+    if(documents.some(d=>!d.trim())){userMessage.textContent="Complete all six drafts before downloading.";return}
+    if(designer.value&&designer.validate(designer.value)){userMessage.textContent="Fix incomplete design fields before downloading.";return}
     const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
-      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")
+      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")+(designer.value?"\n\nAKAI screen design v1\n"+JSON.stringify(designer.value,null,2):"")
     try{
       if(new Blob([text]).size>524288)throw Error()
       parseHandover(text)
@@ -244,10 +261,10 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
-    documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
+    designer.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
   }
   el("clear").onclick=()=>{
@@ -288,10 +305,14 @@
         userMessage.textContent="Source check complete. No AI request was made."
         return
       }
-      if(body.action!=="documents"&&typeof data.message!=="string")throw Error()
+      if(!["documents","design"].includes(body.action)&&typeof data.message!=="string")throw Error()
       if(body.action==="session"){
         catalog=data.catalog||[];rank(false);el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
+      }else if(body.action==="design"){
+        designer.mount(data.design)
+        userMessage.textContent="Screen plan ready. Follow the buttons and review each screen."
       }else if(body.action==="documents"){
+        designer.resetApproval()
         if(!Array.isArray(data.documents)||data.documents.length!==6||!data.documents.every(d=>typeof d==="string"&&d.trim()))throw Error()
         documents=data.documents;source="ready";doc.value="0";doc.onchange();editor.hidden=false
         userMessage.textContent="Six drafts ready. Review each before exporting."
@@ -313,6 +334,7 @@
   }
   send.onclick=()=>{
     if(expire()||view==="research"||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(view==="design"&&designer.value&&!confirm("Replace your current design and reset approval if generation succeeds?"))return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return
     return ask({action:view,goal:context().text,publicConsent:true})
