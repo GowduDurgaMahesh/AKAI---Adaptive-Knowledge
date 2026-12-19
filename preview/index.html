@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+
+<title>AKAI · Software coordinator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui;background:#f3f7fa;color:#132e48}main{margin:5vh auto;width:min(94%,720px);padding:16px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}strong{letter-spacing:.16em;color:#006b64}h1{font-size:clamp(1.9rem,6vw,2.7rem);line-height:1.12;letter-spacing:-.045em}section,article{background:white;border:1px solid #d3e1e5;border-radius:18px;padding:clamp(16px,4vw,32px);margin:22px 0}button,textarea{font:inherit;border-radius:9px;padding:12px 16px}button{cursor:pointer;background:#006b64;color:white;border:none;font-weight:600}button:disabled{opacity:.55;cursor:default}textarea{width:100%;background:transparent;color:inherit;border:1px solid #769298;resize:vertical;margin:10px 0}label{display:block;margin-bottom:18px}input{height:18px;width:18px;vertical-align:middle}small,footer{font-size:.9rem}#answer{white-space:pre-wrap;overflow-wrap:anywhere}#exit,#clear{color:inherit;background:transparent;text-decoration:underline}button:focus-visible,textarea:focus-visible{outline:3px solid #008c82;outline-offset:3px}[hidden]{display:none}footer{border-top:1px solid #79949b;padding-top:16px}body.dark{color:#e5f6fb;background:#0b1c2b}.dark section,.dark article{background:#112b3f;border-color:#39546a}.dark strong{color:#65dad0}.dark button:not(#exit,#clear){background:#66ded1;color:#0b1c2b}
+</style></head>
+<body><main><header><strong>AKAI</strong><div><button id="exit" hidden>Sign out</button> <button id="theme">Dark mode</button></div></header>
+<h1>Plan a software project</h1><p>Turn a public idea into a six-part roadmap, from requirements to deployment.</p>
+<p role="status" id="message">Checking your session…</p><button id="start" hidden>Continue with GitHub</button>
+<section id="studio" hidden><label for="goal"><b>Public project description</b></label><textarea id="goal" rows="5" maxlength="1500" placeholder="Example: A library website that tracks borrowed books."></textarea>
+<label><input type="checkbox" id="consent"> I’ve reviewed this text and agree to send it to OpenRouter and NVIDIA. NVIDIA may log it. I’ve left out private data and credentials.</label>
+<div class="row"><button disabled id="send">Generate roadmap</button><button id="clear">Clear</button></div></section>
+<article hidden id="result"><h2>Suggested roadmap</h2><div id="answer"></div></article>
+<footer>Invitation-only preview · Nemotron 3.5 Lightning · Free requests only. AKAI keeps this draft in the open tab. Refreshing clears it. No files are changed or deployed.</footer></main><script src="./check.js?v=2"></script></body></html>

@@ -1,0 +1,40 @@
+import {handle} from "../supabase/functions/coordinator/handler.ts";
+import assert from "node:assert/strict";
+const key="sk-or-fixture",origin="https://gowdudurgamahesh.github.io",authorization="Bearer fixture";
+const payload={action:"plan",goal:"public books",publicConsent:true};
+async function check(body,options={},overrides={}){
+ const calls=[];
+ const req=new Request("https://example.invalid",{method:"POST",headers:{"Content-Type":"application/json",origin,authorization,...overrides},body:JSON.stringify(body)});
+ const res=await handle(req,options.key??key,async(url,init)=>{
+   calls.push({url,init});
+   if(url.includes("akai_access")) return Response.json({status:options.status??"active",projects:[{name:"PRIVATE"}]});
+   if(url.endsWith("/key"))return Response.json({data:{is_free_tier:options.free??true,free_model_daily_requests:{remaining:options.left??1}}});
+   return Response.json({usage:{cost:options.cost??0},choices:[{message:{content:options.answer??"Plan"}}]});
+ });
+ return {status:res.status,calls,response:await res.json()};
+}
+for(const [data,opt,h,status,count] of [
+ [payload,{}, {origin:"https://example.org"},403,0],
+ [payload,{}, {authorization:""},401,0],
+ [payload,{status:"denied"},{},403,1],
+ [payload,{key:""},{},503,1],
+ [{action:"session"},{},{},200,1],
+ [{...payload,publicConsent:false},{},{},400,1],
+ [{...payload,goal:"sk-or-private"},{},{},400,1],
+ [{...payload,project:"id"},{},{},400,1],
+ [payload,{free:false},{},429,2],[payload,{left:0},{},429,2],
+ [payload,{cost:1},{},502,3],[payload,{answer:key},{},502,3],
+ [payload,{},{},200,3]]){
+ const r=await check(data,opt,h);
+ assert.equal(r.status,status);assert.equal(r.calls.length,count);
+ assert(!JSON.stringify(r.response).includes(key));
+ if(count===3){
+ const post=r.calls[2].init;
+ assert(!post.body.includes("PRIVATE"));assert(!JSON.stringify(post).includes(authorization));
+ const b=JSON.parse(post.body);
+ assert.deepEqual(b.provider,{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}});
+ assert.equal(b.model,"nvidia/nemotron-3.5-lightning:free");
+ assert.equal(b.messages[1].content,payload.goal);
+ }
+}
+console.log("13 coordinator scenarios passed");
