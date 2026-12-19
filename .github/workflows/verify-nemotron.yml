@@ -1,0 +1,52 @@
+name: AKAI free Nemotron verification
+on:
+  push:
+    branches: [checks/nemotron-20261219]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository_id == '1502044095' && github.event.repository.private == false && github.event.before == 'dc704ed81a379e6e782a672d91c8c53d035ad689' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Prepare reviewed public source without credentials
+        run: |
+          git init -q
+          git fetch -q --depth=1 https://github.com/GowduDurgaMahesh/AKAI---Adaptive-Knowledge.git dc704ed81a379e6e782a672d91c8c53d035ad689
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^{tree})" = b5b527cd70715b8fea0e35308e9b9e96622ac4c5
+          npm ci --ignore-scripts --no-fund --no-audit
+          for exe in "$RUNNER_TOOL_CACHE"/node/{24,22}.*/x64/bin/node "$(command -v node)"; do
+            if test -x "$exe" && "$exe" --experimental-strip-types -e 'process.exit(0)' 2>/dev/null; then
+              echo "$exe" > "$RUNNER_TEMP/akai-node"
+              break
+            fi
+          done
+          test -s "$RUNNER_TEMP/akai-node"
+      - name: Verify free account and send one fictional prompt
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          "$(cat "$RUNNER_TEMP/akai-node")" --experimental-strip-types --input-type=module <<'JS'
+          const send = globalThis.fetch
+          let sent = false
+          globalThis.fetch = async (url, init) => {
+            const check = url === "https://openrouter.ai/api/v1/key" && init.method === "GET"
+            if (sent) throw Error()
+            if (!check) {
+              if (url !== "https://openrouter.ai/api/v1/chat/completions" || init.method !== "POST") throw Error()
+              sent = true
+              console.log("Sending one fictional prompt")
+            }
+            const res = await send(url, init)
+            console.log(check ? "Account HTTP" : "Completion HTTP", res.status)
+            if (!check && res.ok) {
+              const data = await res.clone().json()
+              console.log("Reported zero cost", data.usage?.cost === 0)
+              console.log("Text received", Boolean(data.choices?.[0]?.message?.content))
+            }
+            return res
+          }
+          process.argv[2] = "--send-fictional"
+          await import("./ops/test-nemotron.mjs")
+          JS
