@@ -3,7 +3,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   setAttribute(k,v){this[k]=v}
@@ -18,7 +18,7 @@ for(const scenario of ["visitor","denied","active"]){
  const requests=[]
  let fail=false,approve=true,blob,timer,now=Date.now()
  await vm.runInNewContext(script,{window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
-  document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
+  document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextEncoder,TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
     if(url.includes("logout"))return Response.json({})
@@ -28,6 +28,7 @@ for(const scenario of ["visitor","denied","active"]){
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
     if(fail)return Response.json({message:"Unavailable"},{status:502})
+    if(body.action==="code")return Response.json({path:body.path,content:"mock proposal"})
     if(body.action==="design")return Response.json({design:{brand:"BookNest",accent:"teal",direction:"Readable",screens:["List","Book","Return"].map((title,i)=>({title,description:"View a book",action:"Next",layout:"list",items:["A","B"],next:(i+1)%3}))}})
     if(body.action==="documents")return Response.json({documents:Array.from({length:6},(_,i)=>"draft "+i)})
     return Response.json({message:"<script>example</script>"})
@@ -99,9 +100,22 @@ for(const scenario of ["visitor","denied","active"]){
  assert(e.approveDesign.disabled)
  e.advance.click();e.advance.click();e.advance.click()
  assert(!e.approveDesign.disabled)
- approve=false;e.approveDesign.click();assert(!e.spec.value)
- approve=true;e.approveDesign.click();assert.equal(JSON.parse(e.spec.value).screens.length,4)
+ e.code.click();assert(e.workbench.hidden&&e.zip.disabled);e.toDesign.click();e.approveDesign.click();assert(!e.spec.value)
+ approve=true;e.confirmDesign.click();assert.equal(JSON.parse(e.spec.value).screens.length,4)
+ e.code.click();assert(!e.workbench.hidden&&e.zip.disabled)
+ e.generate.click();assert(e.fileSource.value.includes("Field Notes"))
+ input(e.fileSource,"private source");approve=false;e.generate.click();assert.equal(e.fileSource.value,"private source")
+ e.fileTabs.children[3].click();input(e.codePrompt,"fictional")
+ assert(e.askCode.disabled);e.codeConsent.checked=true;e.codeConsent.onchange()
+ await e.askCode.click();assert.deepEqual(requests.at(-1),{path:"rules.js",action:"code",goal:"fictional",publicConsent:true})
+ assert(!e.codeConsent.checked&&e.fileTabs.children[0].disabled);e.acceptFile.click()
+ assert.equal(e.fileSource.value,"mock proposal")
+ e.buildMode.value="auto";e.buildMode.onchange();e.generate.click()
+ assert(!e.zip.disabled);e.zip.click();assert.equal(blob.type,"application/zip")
+ e.fileTabs.children[0].click();assert.equal(e.fileSource.value,"private source")
+ e.design.click();approve=true
  input(e.dNote,"LOCAL REVIEW")
+ assert(e.workbench.hidden&&e.zip.disabled)
  assert(!e.spec.value&&e.approveDesign.disabled)
  e.addScreen.click();assert.equal(e.strip.children.length,5)
  e.removeScreen.click();assert.equal(e.strip.children.length,4)

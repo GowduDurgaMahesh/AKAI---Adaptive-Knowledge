@@ -40,7 +40,7 @@ for(const [data,opt,h,status,count] of [
 for(const [opt,pattern] of [
  [{missing:true},/omitted cost/],
  [{cost:"0"},/did not report zero/],
- [{answer:""},/no roadmap text/],
+ [{answer:""},/no text/],
  [{finish:"length",answer:"Partial"},/output limit/],
  [{finish:"error"},/provider returned an error/],
  [{finish:"content_filter"},/safety checks/]
@@ -80,3 +80,17 @@ assert.equal((await check({...designTask,publicConsent:false})).calls.length,1)
 assert.equal((await check(designTask,{left:0})).calls.length,2)
 assert.equal((await check(designTask,{cost:1,answer:JSON.stringify(sampleDesign)})).status,502)
 console.log("Design validation and zero-only checks passed")
+const coding={...payload,action:"code",path:"rules.js"}
+const rule='function decide(input) { return {allowed: false, message: "Review"}; }'
+for(const [path,answer] of [["rules.js",rule],["style.css","body {color:black}"],["app.js","decide(JSON.parse(document.getElementById('design-data').textContent))"]]){
+ const r=await check({...coding,path},{answer})
+ assert.equal(r.status,200)
+ assert.equal(r.response.content,answer+"\n")
+ assert.equal(r.response.path,path)
+}
+for(const patch of [{path:"../other.js"},{path:"index.html"},{publicConsent:false},{source:"private"},{goal:"x".repeat(1501)}]){
+ const r=await check({...coding,...patch});assert.equal(r.calls.length,1);assert.equal(r.status,400)
+}
+for(const options of [{cost:1,answer:rule},{missing:true,answer:rule},{answer:rule+"fetch('test')"},{answer:"invalid"}])assert.equal((await check(coding,options)).status,502)
+assert.equal((await check(coding,{free:false})).calls.length,2)
+console.log("AI file validation, consent and price checks passed")

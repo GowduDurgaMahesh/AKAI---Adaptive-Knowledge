@@ -40,6 +40,7 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy)
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"))
   function showGuide(){
     el("guidance").hidden=documents.length!==6
     el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
@@ -49,12 +50,13 @@
     box.type="checkbox"
     label.append(box,name)
     const link=document.createElement("button")
-    link.textContent=["Brief","Design","Technical plan","Build plan","Schema","Deployment plan"][i]
+    link.textContent=["Brief","Design","Open code","Build plan","Schema","Deployment plan"][i]
     link.className="stageLink"
     link.onclick=()=>{
       if(busy)return
       if(i===0){switchView("chat");goal.focus();return}
       if(i===1){switchView("design");return}
+      if(i===2){switchView("code");return}
       switchView("documents")
       if(documents.length){doc.value=String([0,3,1,5,4,5][i]);doc.onchange();draft.focus()}
       else{userMessage.textContent="Draft the six documents to open this section.";send.scrollIntoView({block:"center"})}
@@ -194,7 +196,7 @@
   function sync(){
     const {text,count}=context()
     updateLookup()
-    designer.lock()
+    designer.lock();coder.sync()
     const n=selectedNotes().length
     el("attachment").hidden=!n
     el("attachment").textContent=n+" temporary reference"+(n===1?"":"s")+" attached"
@@ -215,7 +217,10 @@
     view=mode
     if(view==="design")showGuide()
     el("researchPane").hidden=mode!=="research"
-    el("controls").hidden=mode==="research"
+    el("controls").hidden=mode==="research"||mode==="code"
+    el("codePane").hidden=mode!=="code"
+    el("code").setAttribute("aria-pressed",String(mode==="code"))
+    el("codeConsent").checked=false
     el("research").setAttribute("aria-pressed",String(mode==="research"))
     if(mode==="research"&&!facts.length&&!choices.some(c=>c.box.checked))rank(false)
     for(const name of Object.keys(actions)){
@@ -226,6 +231,7 @@
     const previous=view==="documents"?source:view==="plan"?planSource:""
     userMessage.textContent=previous==="changed"?"Inputs changed since this draft. Review before using it.":"Only reviewed public text is sent."
   }
+  el("code").onclick=()=>switchView("code")
   el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
@@ -261,14 +267,14 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
-    designer.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
+    designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
   }
   el("clear").onclick=()=>{
-    if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover first if needed."))return
+    if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover and source ZIP first if needed."))return
     clear();userMessage.textContent="Project cleared."
   }
   exit.hidden=false
@@ -297,6 +303,11 @@
       if(!res.ok){
         if([401,403].includes(res.status)){clear();studio.hidden=true}
         userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
+        return
+      }
+      if(body.action==="code"){
+        coder.receive(data)
+        userMessage.textContent="Review the proposal before applying it. No code was run."
         return
       }
       if(body.action==="research"){
@@ -333,7 +344,7 @@
     finally{busy=false;changed()}
   }
   send.onclick=()=>{
-    if(expire()||view==="research"||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
+    if(expire()||view==="code"||view==="research"||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
     if(view==="design"&&designer.value&&!confirm("Replace your current design and reset approval if generation succeeds?"))return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return

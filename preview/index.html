@@ -79,6 +79,7 @@ nav{flex-wrap:wrap}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @container (min-width:440px){.cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.duo{grid-template-columns:1fr}#stage{padding:8px 4px}#mockBody{padding:16px}.mockTop{padding:8px 12px}}
+#fileSource,#candidate{font:14px/1.55 ui-monospace,monospace;tab-size:2}#fileTabs button{font-size:14px}#workbench{min-width:0}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -106,7 +107,7 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button></nav>
+<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -161,15 +162,35 @@ nav{flex-wrap:wrap}
 </fieldset></details>
 <p id="direction" class="output"></p>
 <p id="reviewState" role="status"></p>
-<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="saveDesign">Download handover</button></div>
+<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="confirmDesign" hidden>Confirm approval for this revision</button><button id="saveDesign">Download handover</button></div>
 <details id="specPanel" hidden><summary>Implementation specification</summary>
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
 </div></div>
+<section class="stack" id="codePane" hidden>
+<h2>Coding workspace</h2>
+<div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
+<div id="workbench" class="stack" hidden>
+<div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download ZIP</button></div>
+<p class="sub">Build a static browser prototype in this tab. The handover excludes code. Download your source before leaving. Review every file before running it.</p>
+<label>Build mode<select id="buildMode"><option value="manual">Manual · one file at a time</option><option value="auto">Automatic · fill missing files locally</option></select></label>
+<nav id="fileTabs" aria-label="Source files"></nav>
+<div class="row"><button class="primary" id="generate">Generate file</button><button id="saveFile">Save file as text</button></div>
+<label><span id="fileLabel"></span><textarea id="fileSource" spellcheck="false" rows="12" maxlength="100000" placeholder="Generate a file or type your own source. Changes stay in this tab."></textarea></label>
+<small>HTML contains your screen data. Select CSS, app logic or rules for optional AI help.</small>
+<div id="aiFile" class="stack" hidden>
+<strong id="targetFile"></strong>
+<label>Public coding instruction<textarea id="codePrompt" maxlength="1500" rows="3" placeholder="Describe the complete behavior or style you want."></textarea></label>
+<label><input id="codeConsent" type="checkbox"> Send only this public instruction and file choice to Nemotron via OpenRouter. No project files, handover or chat will be included.</label>
+<button id="askCode">Propose file · ₹0 only</button>
+<div class="stack" id="proposal" hidden>
+<label>Proposed source · untested<textarea id="candidate" readonly spellcheck="false" rows="10"></textarea></label>
+<div class="row"><button id="acceptFile" class="primary">Apply proposal</button><button id="rejectFile">Discard proposal</button></div>
+</div></div></div></section>
 <div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
 <label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=1"></script><script src="./check.js?v=5"></script></body></html>
+</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=1"></script><script src="./check.js?v=6"></script></body></html>

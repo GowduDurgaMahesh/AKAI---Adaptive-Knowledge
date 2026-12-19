@@ -36,6 +36,16 @@ The backend accepts a constrained JSON screen description and returns only recog
 
 Review the prototype in normal mode, including every screen. Each screen needs a distinct title and a button destination. Every screen must be reachable from the first. Approval reveals a read-only JSON implementation specification for the current revision. This is a local review signal. It cannot authorize production builds or releases. Checklist marks are independent.
 
-An AKAI text handover can contain six documents, a design, or both. The optional design section includes local review notes and the linked screen definitions. Check contents before sharing. On import approval is reset. Open files from earlier phases are supported. The local handover file is the only durable output.
+An AKAI text handover can contain six documents, a design, or both. The optional design section includes local review notes and the linked screen definitions. Check contents before sharing. On import approval is reset. Open files from earlier phases are supported. The handover is the only project memory. Source downloads are separate.
 
-Deploy design.ts alongside handler.ts, references.ts and index.ts. Publish index.html, designer.js and check.js together on gh-pages. The previous Pages commit was 10feeeeffd28237f84468ff5198ce07e477297a4. Run the test commands above before updating the preview. Include --allowImportingTsExtensions when type checking the Edge Function without emitting.
+Deploy design.ts and coding.ts alongside handler.ts, references.ts and index.ts. Publish index.html, builder.js, designer.js and check.js together on gh-pages. The previous Pages commit was 10feeeeffd28237f84468ff5198ce07e477297a4. Run the test commands above before updating the preview. Include --allowImportingTsExtensions when type checking the Edge Function without emitting.
+
+## Phase 18 · Coding workspace
+
+Approve the current design and open Code. Manual mode generates one selected file. Automatic mode fills missing files and preserves nonempty drafts. Both work in the browser without a model call. Edits stay in the tab. A changed design requires renewed approval and a confirmed rebuild. Save old edits individually as text before rebuilding. Download the ZIP separately before closing, signing out or importing another project.
+
+The four files form a static HTML, CSS and JavaScript prototype. The list → detail → success → list checkout pattern uses demo copy IDs in browser storage, with an in-memory fallback. It provides no shared inventory, production database or access control.
+
+Optional AI requests propose one replacement for style.css, app.js or rules.js from a standalone public instruction. Each requires separate consent. No source or design is attached. The server checks invitation, free quota, zero pricing, reported cost and basic response format. Review proposed files as untrusted text. Format checks cannot guarantee safe or correct behavior. AKAI never runs or deploys this source.
+
+Run node preview/builder-test.mjs, node preview/interface-test.mjs, node preview/test.mjs and node preview/research-test.mjs from the repository root. The builder test accepts an optional fictional three-screen checkout handover path. It exercises the local template using a simulated DOM and checks archive integrity without executing any model proposal.
