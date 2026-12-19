@@ -326,6 +326,14 @@ function createCoder(el, designer, busy, ask, review, onSync) {
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
     snapshot:()=>({...files}),
+    fillMissing(){
+      if(busy()||!designer.approved||stale()||candidate.value)throw Error()
+      const missing=projectFiles.filter(name=>!files[name]?.trim())
+      if(!missing.length)return
+      const defaults=projectSource(designer.value,temporary)
+      for(const name of missing)files[name]=defaults[name]
+      version++;show()
+    },
     restore(source){
       files={...source}
       revision=designer.revision

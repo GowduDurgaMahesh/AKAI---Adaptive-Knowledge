@@ -144,6 +144,7 @@ function createPrivacy(el,designer,coder,busy,open){
     if(result)previous=privacySummary(result)
     result={...privacyReview(coder.snapshot()),version:coder.version,date:new Date().toISOString()}
     render();sync()
+    return result
   }
   el("privacyStart").onclick=scan
   el("privacyChange").onclick=()=>{
@@ -158,5 +159,5 @@ function createPrivacy(el,designer,coder,busy,open){
     a.href=url;a.download="AKAI-privacy-review.txt";a.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  return {sync}
+  return {sync,run:scan}
 }

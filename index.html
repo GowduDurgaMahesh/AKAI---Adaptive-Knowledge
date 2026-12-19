@@ -85,6 +85,14 @@ nav{flex-wrap:wrap}
 .finding p{font-size:.94rem;margin:6px 0 12px}.finding button{max-width:100%}
 #testPasses>div{padding:7px 0;border-bottom:1px solid var(--line)}
 #deliveryTotals{white-space:pre-line;overflow-wrap:anywhere}#deliveryPane li{margin-bottom:10px}#deliveryPane ol{padding-left:22px}
+#workflow{padding:16px;border-radius:12px;background:var(--soft)}
+#workflow .output{max-height:170px;overflow:auto;background:var(--panel)}
+#flowError{background:var(--panel);padding:10px;border-left:4px solid #c85545;overflow-wrap:anywhere}
+#flowReport{font-size:.93rem}
+#flowStages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#flowStages span{background:var(--panel);border-radius:8px;padding:7px 10px;font-size:.8rem;overflow-wrap:anywhere}
+#flowStages b{display:block;color:var(--accent)}
+@media(max-width:430px){#flowStages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -112,6 +120,28 @@ nav{flex-wrap:wrap}
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack">
+<section class="stack" id="workflow" aria-label="Project workflow">
+<div class="row"><h2>Project workflow</h2><button id="flowStart" class="primary">Start workflow</button><button id="flowPause" hidden>Pause workflow</button></div>
+<p class="sub" id="flowIntro"></p>
+<div class="stack" id="flowBody" hidden>
+<div id="flowStages" aria-label="Workflow progress">
+<span>01 · Planning<b id="flowStage0"></b></span><span>02 · Design<b id="flowStage1"></b></span><span>03 · Code<b id="flowStage2"></b></span>
+<span>04 · Testing<b id="flowStage3"></b></span><span>05 · Privacy<b id="flowStage4"></b></span><span>06 · Delivery<b id="flowStage5"></b></span>
+</div>
+<div class="row"><strong id="flowTitle"></strong><span class="tag">No paid fallback</span></div>
+<p class="sub" id="flowStatus" role="status"></p>
+<strong id="flowReport" hidden></strong>
+<div class="stack" id="flowRequest" hidden>
+<small>Only this public brief goes to Nemotron via OpenRouter. Chat, notes, documents and code are excluded.</small>
+<div class="output" id="flowPayload"></div>
+<label><input id="flowConsent" type="checkbox"> Send this public brief once for the step shown. The provider may log it.</label>
+</div>
+<strong role="alert" id="flowError" hidden></strong>
+<button id="flowFallback" hidden>View local sample option</button>
+<button class="primary" id="flowNext" disabled>Continue</button>
+<small>Pause to use the manual AI controls. Download your private project before leaving.</small>
+</div>
+</section>
 <nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
@@ -272,4 +302,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=2"></script><script src="./builder.js?v=4"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=1"></script><script src="./privacy.js?v=1"></script><script src="./delivery.js?v=1"></script><script src="./check.js?v=9"></script></body></html>
+</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=5"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=2"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=2"></script><script src="./workflow.js?v=1"></script><script src="./check.js?v=10"></script></body></html>
