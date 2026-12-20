@@ -56,6 +56,9 @@ const answer=markers.map(m=>"["+m+"]\n"+m+" details ".repeat(10)).join("\n");
 const doc={...payload,action:"documents"};
 const valid=await check(doc,{answer});
 assert.equal(valid.status,200);
+const documentSystem=JSON.parse(valid.calls[2].init.body).messages[0].content
+for(const asset of ["index.html","style.css","app.js","rules.js"])assert(documentSystem.includes(asset))
+assert(documentSystem.includes("reset-on-refresh"))
 assert.deepEqual(valid.response.documents.map(s=>s.split(" ")[0]),markers);
 for(const wrong of [answer.replace("[PRD]",""),answer.replace("[TRD]","[PRD]"),answer.slice(0,-70),answer+ "\n[BUILD]\nagain"]){
  assert.equal((await check(doc,{answer:wrong})).status,502);
