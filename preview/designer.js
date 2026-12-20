@@ -1,5 +1,5 @@
 // Model text is rendered with textContent. Navigation uses screen indices only.
-function createDesigner(el, notify, dirty, save, busy, onApproval) {
+function createDesigner(el, notify, dirty, save, busy, onApproval, reviewPending=()=>false) {
   const palettes={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
   const layouts=["list","detail","form","success"]
   const fields={Brand:"brand",Direction:"direction",Accent:"accent",Title:"title",Layout:"layout",Description:"description",Action:"action",Items:"items",Next:"next",Note:"note"}
@@ -39,9 +39,9 @@ function createDesigner(el, notify, dirty, save, busy, onApproval) {
     const error=validate(design)
     const issue=error||routeError()
     el("revision").textContent=(approved?"Approved":"Draft")+" · v"+revision
-    el("reviewState").textContent=issue||(approved?"Approved for code preparation. Editing resets approval.":
+    el("reviewState").textContent=issue||(reviewPending()?"Review the six current documents before approval.":"")||(approved?"Approved for code preparation. Editing resets approval.":
       seen.size+" of "+design.screens.length+" screens reviewed. Visit each screen in Normal state before approving.")
-    el("approveDesign").disabled=busy()||approved||Boolean(issue)||seen.size!==design.screens.length
+    el("approveDesign").disabled=busy()||reviewPending()||approved||Boolean(issue)||seen.size!==design.screens.length
     el("saveDesign").disabled=busy()||Boolean(error)
     el("specPanel").hidden=!approved
     el("spec").value=approved?JSON.stringify({
@@ -161,7 +161,7 @@ function createDesigner(el, notify, dirty, save, busy, onApproval) {
     trail=[];resetApproval();goto(0,false)
   }
   el("approveDesign").onclick=()=>{
-    if(!design||busy()||validate(design)||routeError()||seen.size!==design.screens.length)return
+    if(!design||busy()||reviewPending()||validate(design)||routeError()||seen.size!==design.screens.length)return
     el("confirmDesign").hidden=false
   }
   el("confirmDesign").onclick=()=>{

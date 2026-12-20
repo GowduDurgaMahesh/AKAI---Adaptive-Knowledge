@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js, coordination.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -136,3 +136,13 @@ Explicit saves include six documents if present, checklist, design without scree
 Opening a saved project resets approvals. Updates and deletion compare the loaded revision atomically. Preserve unsaved edits locally before reopening a newer copy. Clear this tab and sign-out do not delete saved handovers. Delete cloud copy removes the active saved row and retains the working tab. The app checks permissions on every request and rechecks active memory on focus and every minute in a visible tab. Network loss delays revocation detection. Previously exported copies cannot be recalled.
 
 Run node preview/interface-test.mjs with optional standard and BookNest private handovers to exercise the simulated lifecycle. For live verification use only a fresh fictional project. Confirm a second account cannot read or write, a stale update fails, a reopened copy needs approval and cleanup removes only the test project.
+
+## Phase 27 · Coordinator and workspace credentials
+
+Deploy the coordinator before the browser update. The server selects a route from the action. Chat, plan and documents use AKAI_W1_OPENROUTER_KEY, design uses AKAI_W2_OPENROUTER_KEY and code uses AKAI_W3_OPENROUTER_KEY when configured in Edge Function secrets. An absent override selects OPENROUTER_API_KEY. Never put a key in the page or the repository. A present but invalid key fails closed. There is no retry with another credential. Workspaces 4–6 remain local. A dedicated credential does not guarantee a separate allowance. No external client keys are issued here.
+
+Workspace keys and quota shows routing metadata after invitation checks. Check free quota sends only a scope to the coordinator and no prompt to the provider. A positive count is a point-in-time reading. Every generation independently requires a free account, remaining daily requests, a fixed free model, zero price ceilings, no fallback and a response reporting zero cost. If any proof is missing, the action stops.
+
+Knowledge links to the fixed public guides selected for the last successful manual request. The receipt records inclusion, not accuracy. Cached guide notes expire at 15 minutes or on successful generation, project changes or manual clearing. Earlier outputs may contain derived information. Receipts and approvals are tab-only. No chat or private draft is attached to the guided brief.
+
+When six documents are present, review each in Documents before design generation or approval. Editing a draft reopens it and later drafts. Changing the brief, regenerating documents or restoring a handover requires a fresh review. Local design-only examples still work. Review state is a UI workflow check, not a server authorization boundary. The tab revision counter is separate from cloud save revisions.

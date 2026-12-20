@@ -10,7 +10,7 @@ async function check(body,options={},overrides={}){
    if(url.includes("akai_access")) return Response.json({status:options.status??"active",projects:[{name:"PRIVATE"}]});
    if(url.endsWith("/key"))return Response.json({data:{is_free_tier:options.free??true,free_model_daily_requests:{remaining:options.left??1}}});
    return Response.json({usage:options.missing?{}:{cost:options.cost??0},choices:[{finish_reason:options.finish??"stop",message:{content:options.answer??"Plan"}}]});
- });
+ },options.routes);
  return {status:res.status,calls,response:await res.json()};
 }
 for(const [data,opt,h,status,count] of [
@@ -94,3 +94,27 @@ for(const patch of [{path:"../other.js"},{path:"index.html"},{publicConsent:fals
 for(const options of [{cost:1,answer:rule},{missing:true,answer:rule},{answer:rule+"fetch('test')"},{answer:"invalid"}])assert.equal((await check(coding,options)).status,502)
 assert.equal((await check(coding,{free:false})).calls.length,2)
 console.log("AI file validation, consent and price checks passed")
+
+const routes={planning:"sk-or-a01",design:"sk-or-b02",coding:"sk-or-c03"}
+const session=await check({action:"session"},{routes})
+assert(session.response.routing.every(r=>r.configured&&r.source==="dedicated"))
+assert(!JSON.stringify(session.response).includes("sk-or-"))
+for(const [scope,credential] of Object.entries(routes)){
+ const q=await check({action:"quota",scope},{routes,left:7})
+ assert.equal(q.calls.length,2)
+ assert.equal(q.calls[1].init.headers.Authorization,"Bearer "+credential)
+ assert.equal(q.calls[1].init.body,undefined)
+ assert.equal(q.response.remaining,7)
+ assert.equal((await check({action:"quota",scope},{routes,left:0})).status,429)
+}
+for(const [task,scope] of [[payload,"planning"],[coding,"coding"],[designTask,"design"]]){
+ const r=await check(task,{routes})
+ for(const call of r.calls.slice(1))assert.equal(call.init.headers.Authorization,"Bearer "+routes[scope])
+ assert.equal((await check(task,{routes:{[scope]:"invalid"}})).calls.length,1)
+ assert.equal((await check(task,{routes,left:0})).calls.length,2)
+}
+assert.equal((await check({action:"quota",scope:"testing"})).status,400)
+assert.equal((await check({action:"quota",scope:"coding",goal:"private"})).status,400)
+assert.equal((await check({...payload,scope:"coding"})).status,400)
+assert.equal((await check(payload,{routes,answer:routes.coding})).status,502)
+console.log("Workspace credentials, private routing, quota checks and no fallback passed")

@@ -136,6 +136,15 @@ nav{flex-wrap:wrap}
 <small>Includes documents, checklist, design and complete source when available. Excludes chat, public brief, temporary research, design notes and approvals. Never save passwords or API keys.</small>
 <button id="memoryNew">Save as new project</button>
 </fieldset></details>
+<details class="panel"><summary>Workspace keys and quota</summary>
+<div class="stack">
+<div id="routeSummary" class="output"></div>
+<small>04 Testing · 05 Privacy · 06 Delivery run locally without keys. The server selects credentials for each model request. No paid fallback.</small>
+<label>Model workspace<select id="quotaScope"><option value="planning">Planning and chat</option><option value="design">Design</option><option value="coding">Coding</option></select></label>
+<button id="checkQuota">Check free quota</button>
+<small>Checks account capacity without sending any project text. Workspaces can share one allowance.</small>
+<strong id="quotaResult" role="status"></strong>
+</div></details>
 <details class="panel"><summary>Workspace checklist</summary>
 <small>Track your own progress. Ticking a step runs no code.</small>
 <ol id="steps"></ol></details>
@@ -177,6 +186,9 @@ nav{flex-wrap:wrap}
 <div class="row"><button id="lookup" class="primary" disabled>Check sources</button><button id="drop">Clear sources</button></div>
 <p id="researchStatus" role="status" class="sub"></p>
 <div class="stack" id="facts"></div>
+<div id="sourceHistory" hidden><h3>Guides included in the last successful model request</h3>
+<small>This tab keeps guide titles, links and check times until you clear them or replace the result. Inclusion does not prove the model used the source.</small>
+<ul id="sourceReceipt"></ul></div>
 <small>A match means the page contains an expected phrase. Review the linked page and select the notes to share. Notes expire in 15 minutes or after the next successful AI request. Generated text can still reflect them.</small>
 </div>
 <div id="planPane" class="stack" hidden><h2>Six-part roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
@@ -184,11 +196,15 @@ nav{flex-wrap:wrap}
 <div id="documentsPane" class="stack" hidden>
 <h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Edits stay local unless you save privately. They are excluded from AI requests.</p>
 <div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
+<strong id="reviewCount" role="status"></strong>
+<small>Review all six before design approval. Changing a section reopens it and later sections. Changing the public brief or restoring a project resets review.</small>
 <label>Editable draft<textarea id="draft" rows="12"></textarea></label>
+<button id="reviewDoc" class="primary">Mark reviewed and continue</button>
 <button id="download">Download handover without code</button></div></div>
 <div id="designPane" class="stack" hidden>
 <div class="row"><h2>Design workspace</h2><span class="tag" id="revision">No design</span></div>
 <p class="sub">Generate screens from the reviewed public brief below, or start locally. Edits, imported documents and review notes stay out of AI requests.</p>
+<button id="reviewNeeded" hidden>Review project documents first</button>
 <button id="sample">Start with a local example</button>
 <details id="guidance" hidden><summary>Compare with your saved app flow and design brief</summary><div class="output" id="guide"></div></details>
 <div id="canvas" class="stack" hidden>
@@ -352,4 +368,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=1"></script><script src="./check.js?v=13"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=2"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=1"></script><script src="./coordination.js?v=1"></script><script src="./check.js?v=14"></script></body></html>

@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","coordination"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -55,7 +55,11 @@ for(const scenario of ["visitor","denied","active"]){
     }
     assert(url.endsWith("/functions/v1/coordinator"))
     const body=JSON.parse(init.body)
-    if(body.action==="session")return Response.json({message:"access",catalog},{status:scenario==="active"?200:403})
+    if(body.action==="session")return Response.json({message:"access",catalog,routing:[{scope:"planning",source:"shared",configured:true}]},{status:scenario==="active"?200:403})
+    if(body.action==="quota"){
+      assert.deepEqual(body,{action:"quota",scope:"planning"})
+      return Response.json({scope:"planning",remaining:3,checked:new Date().toISOString(),message:"Free"})
+    }
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
     if(fail)return Response.json({message:"Unavailable"},{status:502})
@@ -66,6 +70,18 @@ for(const scenario of ["visitor","denied","active"]){
  }})
  if(scenario!=="active"){assert(e.studio.hidden);assert.equal(requests.length,0);continue}
  assert(!e.studio.hidden)
+ e.quotaScope.value="planning";e.quotaScope.onchange()
+ assert(!e.checkQuota.disabled)
+ await e.checkQuota.click()
+ assert(e.quotaResult.textContent.includes("3 free requests"))
+ const reviewAll=()=>{
+   e.documents.click()
+   for(let i=0;i<6;i++){
+     e.doc.value=String(i);e.doc.onchange()
+     if(!e.reviewDoc.disabled)e.reviewDoc.click()
+   }
+   assert(e.reviewCount.textContent.includes("6/6 reviewed"))
+ }
  const consent=()=>{e.consent.checked=true;e.consent.onchange()}
  const input=(field,text)=>{field.value=text;field.oninput()}
  input(e.goal,"Library");e.send.click();assert(!requests.length)
@@ -122,6 +138,12 @@ for(const scenario of ["visitor","denied","active"]){
  assert(!requests.at(-1).goal.includes("PRIVATE EDIT"))
  assert(requests.at(-1).goal.includes("temporary source fixture"))
  assert(!e.facts.children.length&&!e.review.textContent.includes("temporary source fixture"))
+ assert(!e.sourceHistory.hidden&&e.sourceReceipt.children.length===1)
+ e.design.click();assert(!e.reviewNeeded.hidden&&e.send.disabled)
+ reviewAll()
+ e.doc.value="2";e.doc.onchange();input(e.draft,e.draft.value+" updated")
+ assert(e.reviewCount.textContent.includes("2/6 reviewed"))
+ reviewAll()
  e.design.click();assert.equal(e.guidance.hidden,false)
  assert(e.guide.textContent.includes("draft 2")||e.guide.textContent.includes("Screens"))
  const prior=requests.length
@@ -212,6 +234,7 @@ for(const scenario of ["visitor","denied","active"]){
  await restore(backup.replace('"app.js":','"unexpected":'))
  assert(e.message.textContent.includes("Invalid")&&!e.deliveryResults.hidden)
  await restore(backup)
+ assert(!e.reviewNeeded.hidden);reviewAll();e.design.click()
  assert(e.workbench.hidden&&!e.spec.value&&e.deliveryResults.hidden&&e.deliveryZip.disabled)
  assert(!e.review.textContent.includes("saved edit")&&!e.review.textContent.includes("PRIVATE EDIT"))
  e.advance.click();e.advance.click();e.advance.click()
@@ -240,7 +263,7 @@ for(const scenario of ["visitor","denied","active"]){
  await restore(combined);assert(!e.canvas.hidden&&!e.spec.value);assert.equal(e.dTitle.value,"My screen")
  const oldTitle=e.dTitle.value
  await restore(combined.replace('"next": 1','"next": 99'));assert.equal(e.dTitle.value,oldTitle)
- input(e.goal,"Public app");fail=true;consent();await e.send.click()
+ input(e.goal,"Public app");reviewAll();e.design.click();fail=true;consent();await e.send.click()
  assert.equal(e.dTitle.value,oldTitle)
  fail=false;consent();await e.send.click()
  assert.equal(requests.at(-1).action,"design")
@@ -254,7 +277,7 @@ for(const scenario of ["visitor","denied","active"]){
    const count=requests.length
    await restore(readFileSync(process.argv[3],"utf8"))
    assert(e.message.textContent.includes("Private project restored")&&!e.spec.value)
-   e.advance.click();e.advance.click();e.approveDesign.click();e.confirmDesign.click()
+   reviewAll();e.design.click();e.advance.click();e.advance.click();e.approveDesign.click();e.confirmDesign.click()
    e.delivery.click();e.deliveryCheck.click()
    assert(e.deliveryTotals.textContent.includes("22 of 22")&&!e.deliveryConsent.disabled)
    assert(!e.deliveryIssues.children.length&&requests.length===count)
@@ -342,8 +365,12 @@ for(const scenario of ["visitor","denied","active"]){
  e.flowFallback.click();assert(!e.designPane.hidden&&!e.mockBrand.textContent)
  assert(!e.flowError.hidden&&e.flowNext.disabled&&e.flowTitle.textContent==="Six documents")
  fail=false;allow();await e.flowNext.click()
- assert(!e.documentsPane.hidden&&e.flowTitle.textContent==="Screen design")
+ assert(!e.documentsPane.hidden&&e.flowTitle.textContent==="Document review")
+ await e.flowNext.click()
+ assert.equal(requests.length,firstStep+3)
  input(e.draft,"Private draft edit")
+ reviewAll();assert.equal(e.flowTitle.textContent,"Screen design")
+ e.doc.value="0";e.doc.onchange()
  allow();await e.flowNext.click()
  assert.deepEqual(requests.slice(firstStep).map(r=>r.action),["plan","documents","documents","design"])
  assert(requests.slice(firstStep).every(r=>r.goal==="BookNest demo"&&r.publicConsent===true))
@@ -398,7 +425,7 @@ for(const scenario of ["visitor","denied","active"]){
    assert(stored.document.includes("AKAI · Local source files"))
    e.clear.click();await e.memoryRefresh.click();await e.memoryList.children[0].click()
    assert(e.codeLock.hidden===false&&e.workbench.hidden)
-   e.advance.click();e.advance.click();e.approveDesign.click();e.confirmDesign.click()
+   reviewAll();e.design.click();e.advance.click();e.advance.click();e.approveDesign.click();e.confirmDesign.click()
    e.testing.click();e.testStart.click();assert(e.testState.textContent.includes("22 passed"))
    await e.memoryDelete.click()
  }
