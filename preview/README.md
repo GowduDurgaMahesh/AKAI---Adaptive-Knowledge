@@ -146,3 +146,13 @@ Workspace keys and quota shows routing metadata after invitation checks. Check f
 Knowledge links to the fixed public guides selected for the last successful manual request. The receipt records inclusion, not accuracy. Cached guide notes expire at 15 minutes or on successful generation, project changes or manual clearing. Earlier outputs may contain derived information. Receipts and approvals are tab-only. No chat or private draft is attached to the guided brief.
 
 When six documents are present, review each in Documents before design generation or approval. Editing a draft reopens it and later drafts. Changing the brief, regenerating documents or restoring a handover requires a fresh review. Local design-only examples still work. Review state is a UI workflow check, not a server authorization boundary. The tab revision counter is separate from cloud save revisions.
+
+## Phase 28 · Integrations
+
+Open Integrations after signing in. Verify GitHub session checks the current invitation and GitHub-linked AKAI session. It does not request a repository token. Prepare a comparison for two existing branches, then review on GitHub. Changes and pull requests require separate manual actions there. Download approved screens creates a local SVG layout for import into Figma. It omits review notes, source and project documents. Imported SVG is a visual handoff without prototype wiring or guaranteed editable text.
+
+Save or open a private project, issue a status key and copy it within 60 seconds. Keep it in a local secret manager. Never paste it in a prompt, URL, source or command argument. Replacing a key invalidates the previous one. Each key has 20 checks and lasts at most an hour, tied to one revision. Revoke before signing out if no longer needed. A newer save or deletion invalidates access. If issuance times out, reopen the latest save and revoke.
+
+For Node 20+ supply AKAI_REVISION_KEY through the process environment. Run node akai-status.mjs for a single REST check or configure a local MCP host to launch node with the absolute script path and --mcp as separate arguments. The stdio server supports protocol 2025-06-18 and one tool, akai_revision_status, with empty arguments. Allow tool calls only from trusted clients. Each check sends the key to the fixed project RPC over HTTPS. The embedded publishable identifier does not grant project access. The RPC returns status, revision and remaining checks or a denial. No provider key, service role or signed-in session is needed.
+
+Apply the revision_status migration after project_memory. The grant table deliberately denies direct reads and writes. Run node preview/integration-test.mjs from the repository root for mocked client tests.
