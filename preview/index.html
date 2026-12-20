@@ -99,6 +99,15 @@ nav{flex-wrap:wrap}
 #memoryControls input{width:100%;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:9px}
 #memoryList button,#memoryCurrent,#memoryStatus{overflow-wrap:anywhere}
 #memoryDelete{color:var(--ink);border-color:#bb5151}
+iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events:none;opacity:0}
+#studio input:not([type=checkbox]),#studio button{max-width:100%;overflow-wrap:anywhere}
+#studio a{color:var(--accent);overflow-wrap:anywhere}
+#studio .stack,#studio .row>*{min-width:0}
+#studio h1{font-size:1.32rem;margin:0}
+#studio .row button{white-space:normal}
+#skipViews{position:absolute;left:-10000px}
+#skipViews:focus{position:static;display:block;padding:12px}
+@media(max-width:520px){#studio .panel{padding:14px}#studio .testSummary{padding:12px}#studio .stack{gap:12px}}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -109,6 +118,8 @@ nav{flex-wrap:wrap}
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
 <aside class="stack">
+<h1>Project workspace</h1>
+<a id="skipViews" href="#views">Skip to project views</a>
 <section class="panel stack">
 <div class="row"><h2>Project brief</h2><span class="tag">₹0 only</span></div>
 <details><summary>Import a handover</summary>
@@ -199,7 +210,7 @@ nav{flex-wrap:wrap}
 <small>Pause to use the manual AI controls. Download your private project before leaving.</small>
 </div>
 </section>
-<nav aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
+<nav id="views" tabindex="-1" aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -355,6 +366,13 @@ nav{flex-wrap:wrap}
 <small id="testDelta"></small>
 <div class="row"><button class="primary" id="testStart">Run checks</button><button id="testGo">Open coding workspace</button></div>
 </div>
+<details class="testSummary" id="samplePanel"><summary>Phone and desktop sample checks</summary>
+<div class="stack">
+<p>Test a portfolio, an inventory form and a book return at 360 and 1280 pixels. Checks cover navigation, heading focus, labels, control size and page width.</p>
+<small>Fictional templates only. These checks use no AI, saved data or project files. They do not test physical devices, shared stock or your release.</small>
+<div class="row"><button id="sampleChecks">Run six sample journeys</button><button id="stopChecks" hidden>Stop sample checks</button></div>
+<strong id="sampleStatus" role="status"></strong><ol id="sampleResults"></ol>
+</div></details>
 <section id="runtimeBox" class="stack testSummary">
 <h3>Sandboxed flow test</h3>
 <p>Check every list selection, form values after Back and a fresh session. Library tests also verify that returning one copy leaves other loans unchanged. Each run starts with empty temporary storage.</p>
@@ -416,4 +434,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./check.js?v=17"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./check.js?v=18"></script></body></html>

@@ -1,0 +1,20 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f2f6fa; color:#14293b; font:16px/1.55 system-ui,sans-serif; --accent:#00685e }
+main, #status { width:min(94%,640px); margin:6vh auto 0; overflow-wrap:anywhere }
+main { background:#fff; border:1px solid #d4dfe9; border-radius:20px; padding:clamp(16px,4vw,32px); box-shadow:0 16px 40px #14293b0b }
+#status { margin-top:14px; color:var(--accent); font-weight:600 }
+h1 { font-size:clamp(1.6rem,5vw,2.3rem); line-height:1.15; letter-spacing:-.035em }
+h1:focus { outline:none }
+.bar,.actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.bar { color:var(--accent); border-bottom:1px solid #d4dfe9; padding-bottom:16px }
+.rows { display:grid; gap:10px }
+button, input, .item { padding:13px 16px; border-radius:12px; border:1px solid #c6d6e3; background:white; color:inherit; font:inherit; min-height:44px; min-width:0 }
+button { cursor:pointer; font-weight:600; overflow-wrap:anywhere }
+input { width:100%; margin-top:6px }
+.item { text-align:left; background:#f5f9fc }
+button:hover { border-color:var(--accent) }
+button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.primary { background:var(--accent); color:white; flex:1 }
+.selection { color:var(--accent) }
+.actions:not(:empty) { margin-top:20px }
+@media(max-width:420px) { main { margin-top:12px } .actions button { width:100% } }
