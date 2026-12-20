@@ -21,7 +21,7 @@ for(const scenario of ["visitor","denied","active"]){
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
  const requests=[],cloud=[]
  let stored=null,denied=false
- window.addEventListener=(event,handler)=>{if(event==="focus")window.focus=handler}
+ window.addEventListener=(event,handler)=>{if(event==="focus"||event==="pagehide"){const prior=window[event];window[event]=()=>{prior?.();return handler()}}}
  window.setInterval=()=>{}
 
  const channels=[]
@@ -166,6 +166,25 @@ for(const scenario of ["visitor","denied","active"]){
  await e.collectPlan.click()
  assert(gapLabels().includes("Passage found · verify"))
  assert(!e.review.textContent.includes("Public excerpt only"))
+ const beforeSearch=requests.length
+ e.useTask.click()
+ assert(!e.codePane.hidden&&!e.taskMemory.hidden&&e.taskHits.children.length)
+ e.taskQuery.value="unmatchedxyz";e.taskQuery.oninput()
+ assert.equal(e.taskHits.children.length,0)
+ e.taskQuery.value="excerpt";e.taskQuery.oninput()
+ assert(e.taskHits.children.length)
+ e.memoryBack.click()
+ assert(e.taskMemory.hidden&&!e.taskHits.children.length&&!e.taskQuery.value)
+ e.releaseTask.click()
+ assert(!gapLabels().includes("Passage found · verify"))
+ assert.equal(requests.length,beforeSearch)
+ await e.collectPlan.click()
+ assert(gapLabels().includes("Passage found · verify"))
+ e.useTask.click()
+ window.pagehide()
+ assert(e.taskMemory.hidden&&!e.taskHits.children.length&&!gapLabels().includes("Passage found · verify"))
+ e.research.click()
+ await e.collectPlan.click()
  e.clearPlanSources.click()
  assert(!gapLabels().includes("Passage found · verify"))
  const nBefore=requests.length

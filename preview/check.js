@@ -263,7 +263,14 @@
     el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
   }
   function changed(){consent.checked=false;sync()}
+  window.addEventListener("focus",()=>acquisition.expire())
+  window.addEventListener("pagehide",()=>{
+    acquisition.clear()
+    gaps.closeMemory()
+    gaps.render()
+  })
   function switchView(mode){
+    gaps.closeMemory()
     view=mode
     if(view==="design")showGuide()
     el("deliveryPane").hidden=mode!=="delivery"

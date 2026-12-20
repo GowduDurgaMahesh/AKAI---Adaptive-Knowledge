@@ -20,13 +20,16 @@ function resolveGuide(task,item,catalog){
 function researchPlan(tasks,selected,info){
   const queue=new Map()
   for(const task of [...tasks.filter(t=>t.id===selected),...tasks.filter(t=>t.id!==selected)]){
-    if(task.status==="Blocked")continue
+    if(task.status==="Blocked"||task.status==="Recorded")continue
     for(const item of assessTask(task,info)){
       if(item.state==="Checked")continue
-      const ref=resolveGuide(task,item,info.catalog)?.ref
+      const route=resolveGuide(task,item,info.catalog)
+      const ref=route?.ref
       if(!ref)continue
-      if(!queue.has(ref.id))queue.set(ref.id,{ref,uses:new Set()})
-      queue.get(ref.id).uses.add(task.id)
+      if(!queue.has(ref.id))queue.set(ref.id,{ref,uses:new Set(),topics:new Map()})
+      const entry=queue.get(ref.id)
+      entry.uses.add(task.id)
+      entry.topics.set(task.id,{topic:item.topic,question:item.question,fit:route.fit})
     }
   }
   return [...queue.values()]
@@ -36,7 +39,39 @@ function createAcquisition(el,{load,busy,refresh}){
   const run=el("collectPlan"),stop=el("stopPlan"),remove=el("clearPlanSources")
   const status=el("collectStatus"),preview=el("collectPreview")
   let queue=[],records=new Map(),expires=0,timer=null,active=null
-  function pending(){return queue.filter(q=>records.get(q.ref.id)?.status!=="matched")}
+  function pending(){
+    return queue.filter(q=>{
+      const record=records.get(q.ref.id)
+      return record?.status!=="matched"||[...q.uses].some(id=>!record.uses.has(id))
+    })
+  }
+  function prune(keep){
+    for(const [id,r] of records){
+      for(const task of r.uses)if(!keep(id,task))r.uses.delete(task)
+      if(!r.uses.size)records.delete(id)
+    }
+    if(!records.size){clearTimeout(timer);timer=null;expires=0}
+  }
+  function evidence(id,task){
+    const r=records.get(id)
+    if(!task||Date.now()>=expires||!r?.uses.has(task))return
+    return {status:r.status,excerpt:r.excerpt,checked:r.checked}
+  }
+  function retrieve(task,query=""){
+    const terms=[...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[])].slice(0,12)
+    const hits=[]
+    for(const {ref,topics} of queue){
+      const r=evidence(ref.id,task)
+      const item=topics.get(task)
+      if(!item||r?.status!=="matched")continue
+      const title=(ref.title+" "+item.topic).toLowerCase()
+      const body=(item.question+" "+r.excerpt).toLowerCase()
+      const score=terms.reduce((sum,t)=>sum+(title.includes(t)?3:body.includes(t)?1:0),0)
+      if(query.trim()&&!score)continue
+      hits.push({...item,...r,title:ref.title,url:ref.url,score,expires})
+    }
+    return hits.sort((a,b)=>b.score-a.score).slice(0,5)
+  }
   function controls(){
     const remaining=pending()
     run.disabled=!!active||busy()||!remaining.length
@@ -56,7 +91,7 @@ function createAcquisition(el,{load,busy,refresh}){
   }
   function receipt(){
     const hits=[...records.values()].filter(r=>r.status==="matched").length
-    return hits+" passages · "+(records.size-hits)+" without usable evidence · "+(queue.length-records.size)+" unchecked"+(expires?" · clears by "+new Date(expires).toLocaleTimeString():"")
+    return hits+" passages · "+(records.size-hits)+" without usable evidence · "+(queue.length-records.size)+" unchecked · "+pending().length+" guides pending or retryable"+(expires?" · clears by "+new Date(expires).toLocaleTimeString():"")
   }
   stop.onclick=()=>{cancel();status.textContent="Stopped. "+receipt();controls()}
   remove.onclick=()=>{clear("Plan evidence cleared.");refresh()}
@@ -72,6 +107,7 @@ function createAcquisition(el,{load,busy,refresh}){
       for(let i=0;i<ids.length;i+=3){
         const batch=ids.slice(i,i+3)
         status.textContent="Checking guides "+(i+1)+"–"+(i+batch.length)+" of "+ids.length+"…"
+        const scopes=new Map(queue.map(q=>[q.ref.id,new Set(q.uses)]))
         const results=await load(batch,controller.signal)
         if(active!==controller)return
         if(!Array.isArray(results))throw Error()
@@ -80,7 +116,10 @@ function createAcquisition(el,{load,busy,refresh}){
         for(const id of batch){
           const matches=results.filter(r=>r?.id===id),r=matches[0]
           const valid=matches.length===1&&r.status==="matched"&&typeof r.excerpt==="string"&&r.excerpt.trim()&&r.excerpt.length<=300&&Number.isFinite(Date.parse(r.checked))
-          records.set(id,valid?{status:"matched",excerpt:r.excerpt,checked:r.checked}:{status:r?.status==="unmatched"?"unmatched":"unavailable"})
+          const uses=new Set([...(scopes.get(id)||[])].filter(task=>queue.some(q=>q.ref.id===id&&q.uses.has(task))))
+          if(!uses.size)continue
+          if(valid)records.set(id,{uses,status:"matched",excerpt:r.excerpt,checked:r.checked})
+          else if(records.get(id)?.status!=="matched")records.set(id,{uses,status:r?.status==="unmatched"?"unmatched":"unavailable"})
         }
         refresh()
       }
@@ -89,8 +128,19 @@ function createAcquisition(el,{load,busy,refresh}){
     finally{if(active===controller){active=null;controls()}}
   }
   return {
-    clear,controls,expire,
-    plan(next){queue=next;controls()},
-    evidence(id){return Date.now()<expires?records.get(id):undefined}
+    clear,controls,expire,evidence,retrieve,
+    plan(next){
+      queue=next
+      const size=records.size
+      prune((id,task)=>queue.some(q=>q.ref.id===id&&q.uses.has(task)))
+      if(size!==records.size)status.textContent=receipt()
+      controls()
+    },
+    forgetTask(task){
+      cancel()
+      prune((id,owner)=>owner!==task)
+      status.textContent="Released "+task+". "+receipt()
+      controls();refresh()
+    }
   }
 }

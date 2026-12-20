@@ -141,7 +141,7 @@ function createTasks(el,goal,open,busy,gaps){
         b.onclick=()=>{if(!busy()&&source===goal.value)run()}
         actions.append(b)
       }
-      button("Open "+names[t.owner],()=>open(views[t.owner]))
+      button("Open "+names[t.owner],()=>gaps?.workspace?gaps.workspace(t.id):open(views[t.owner]))
       const actual=tasks.find(x=>x.id===t.id)
       if(t.status==="Ready"){
         const input=document.createElement("textarea");input.rows=2;input.maxLength=300

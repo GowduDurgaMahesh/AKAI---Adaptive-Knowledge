@@ -71,16 +71,60 @@ function assessTask(task,{facts=[],checks=[],flow=false}={}){
 
 function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   const picker=el("gapTask"),list=el("gapList"),summary=el("gapSummary"),match=el("gapGuides")
-  let tasks=[],selected="",guides=[]
+  let tasks=[],selected="",guides=[],working=""
+  const views=["documents","design","code","testing","security","delivery"]
+  const panel=el("taskMemory"),query=el("taskQuery"),hits=el("taskHits")
+  const use=el("useTask"),release=el("releaseTask")
+  function closeMemory(){
+    working="";panel.hidden=true;query.value="";hits.replaceChildren()
+    for(const id of ["memoryTaskTitle","memoryCheck","hitCount"])el(id).textContent=""
+  }
+  function renderMemory(){
+    const task=tasks.find(t=>t.id===working)
+    if(!task||!acquisition.retrieve(working).length){closeMemory();return}
+    const found=acquisition.retrieve(working,query.value)
+    panel.hidden=false;hits.replaceChildren()
+    el("memoryTaskTitle").textContent=task.id+" · "+task.title+" · "+task.status
+    el("memoryCheck").textContent=[task.reason,task.check].filter(Boolean).join(" · ")
+    el("hitCount").textContent=found.length?found.length+(found.length===1?" passage":" passages")+" · clears by "+new Date(found[0].expires).toLocaleTimeString():"No matches. Try another word or clear the search."
+    for(const item of found){
+      const card=document.createElement("article");card.className="taskCard stack"
+      const link=document.createElement("a")
+      link.href=item.url;link.target="_blank";link.rel="noopener noreferrer"
+      link.textContent=item.title+" ↗"
+      card.append(link)
+      for(const [tag,text] of [["strong",item.topic],["p",item.question],["p","“"+item.excerpt+"”"],["small",item.fit+" · Checked "+new Date(item.checked).toLocaleString()]]){
+        const n=document.createElement(tag);n.textContent=text;card.append(n)
+      }
+      hits.append(card)
+    }
+  }
+  function workspace(id){
+    const task=tasks.find(t=>t.id===id)
+    if(!task||busy())return
+    acquisition.expire()
+    selected=id;picker.value=id
+    open(views[task.owner])
+    working=id;render()
+    if(!panel.hidden)el("memoryTaskTitle").focus()
+  }
+  query.oninput=()=>{acquisition.expire();renderMemory()}
+  el("memoryBack").onclick=()=>{if(!busy()){open("research");picker.focus()}}
+  use.onclick=()=>workspace(selected)
+  release.onclick=()=>{if(!busy())acquisition.forgetTask(selected)}
   function render(){
-    list.replaceChildren();guides=[];match.hidden=true
+    use.hidden=release.hidden=true;list.replaceChildren();guides=[];match.hidden=true
     const task=tasks.find(t=>t.id===selected)
-    if(!task){acquisition.plan([]);el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
+    if(!task){closeMemory();acquisition.plan([]);el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
     const info=evidence(),items=assessTask(task,info)
     const total=tasks.flatMap(t=>assessTask(t,info))
     const unverified=total.filter(i=>i.state!=="Checked")
     const queue=researchPlan(tasks,selected,info)
     acquisition.plan(queue)
+    renderMemory()
+    const count=acquisition.retrieve(task.id).length
+    use.hidden=release.hidden=!count
+    use.textContent="Open in "+el(views[task.owner]).textContent+" · "+count+(count===1?" passage":" passages")
     el("gapOverview").textContent=tasks.length+" tasks · "+new Set(unverified.map(i=>i.topic)).size+" topics with open questions · "+queue.length+" guides mapped"
 
     guides=[...new Set(items.filter(i=>i.state==="Research"&&resolveGuide(task,i,info.catalog)?.ref?.id===i.guide).map(i=>i.guide))].slice(0,3)
@@ -97,7 +141,7 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
       const card=document.createElement("article");card.className="taskCard stack"
       const route=resolveGuide(task,i,info.catalog)
       const ref=route?.ref
-      const found=ref&&acquisition.evidence(ref.id)
+      const found=ref&&acquisition.evidence(ref.id,task.id)
       const label=found?.status==="matched"?"Passage found · verify":route?.error?"Version or source unresolved":i.state
       line(card,"small",label,"taskMeta")
       line(card,"h3",i.topic)
@@ -130,5 +174,5 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   picker.onchange=()=>{selected=picker.value;render()}
   el("gapBack").onclick=()=>{if(!busy())open("plan")}
   match.onclick=()=>{if(!busy()&&guides.length)selectGuides(guides)}
-  return {set,render,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
+  return {set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
 }

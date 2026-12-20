@@ -246,3 +246,11 @@ The authenticated coordinator accepts only catalog IDs. Documentation hosts rece
 The browser displays collected excerpts as plain text. They never enter model requests, saved handovers or task completion. The manual reference-note workflow remains separate. Clear plan evidence, edit the brief, clear the tab or start a model request to discard excerpts. Results expire together 15 minutes after the first batch. A source match never replaces an execution test.
 
 Run node preview/acquire-test.mjs and node preview/interface-test.mjs from the repository root.
+
+## Phase 38 · Temporary task evidence
+
+After Research plan, open the selected workspace from Knowledge or use a task’s Open button in Roadmap. The workspace shows the task check and up to five linked passages. Search considers up to twelve unique terms. A title or topic match scores three points per term, a question or excerpt match scores one. Search runs entirely in the tab. A waiting task may be researched in advance. Its dependencies still apply.
+
+Release task evidence drops the selected task’s access and stops pending batches. Other eligible tasks retain shared sources until expiry. A new Research plan can reacquire released sources. Blocked or recorded tasks lose access. Changing views clears the search and visible workspace excerpts. Leaving the page clears plan research. The 15-minute limit still starts at the first batch. No new persistent cache, model training or automatic completion is involved.
+
+Run node preview/acquire-test.mjs for scope, expiry and shared-source tests and node preview/interface-test.mjs for navigation, search and cleanup.
