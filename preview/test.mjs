@@ -6,6 +6,7 @@ async function check(body,options={},overrides={}){
  const calls=[];
  const req=new Request("https://example.invalid",{method:"POST",headers:{"Content-Type":"application/json",origin,authorization,...overrides},body:JSON.stringify(body)});
  const res=await handle(req,options.key??key,async(url,init)=>{
+   if(url.endsWith("/endpoints"))return Response.json({data:{architecture:{input_modalities:["text"],output_modalities:["text"]},endpoints:[{model_id:"nvidia/nemotron-3.5-lightning:free",pricing:{prompt:"0",completion:"0"}}]}})
    if(url.endsWith("/models")){
      assert.equal(init.body,undefined)
      assert.equal(init.headers.Authorization,undefined)

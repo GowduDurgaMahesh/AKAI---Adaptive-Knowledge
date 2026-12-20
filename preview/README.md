@@ -199,7 +199,7 @@ Remaining acceptance work includes physical device and assistive technology revi
 
 ## Phase 33 · Model prices, keys and quota
 
-Open the panel and select a workspace. The check sends its scope only. The coordinator verifies invitation and OpenRouter account allowance, then reads the public model catalog without credentials or project content. Only explicit free text variants with zero prompt, completion and request prices and no other advertised nonzero or malformed price enter the list. Metadata expires after 15 seconds or earlier based on upstream age. The displayed snapshot never authorizes inference.
+Open the panel and select a workspace. The check sends its scope only. The coordinator verifies invitation and OpenRouter account allowance, then reads the public model catalog without credentials or project content. Only explicit free text variants with zero prompt and completion prices and no other advertised nonzero or malformed price enter the list. The [OpenRouter free variant contract](https://openrouter.ai/docs/guides/routing/model-variants/free) covers the optional request unit when omitted. Explicit charges are rejected. The approved model also requires matching zero-price endpoint records. Metadata expires after 15 seconds or earlier based on upstream age. The displayed snapshot never authorizes inference.
 
 All five inference actions check again, reserve one slot and send only to the approved Nemotron model with zero price ceilings and fallback disabled. Catalog listings do not certify uptime, future pricing, training costs or access for other services. The server assumes the existing free-only account configuration. No automatic model selection.
 

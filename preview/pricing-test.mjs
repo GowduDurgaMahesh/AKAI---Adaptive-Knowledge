@@ -21,6 +21,11 @@ function fixture(){
  const send=async(url,init)=>{
    if(url.includes("akai_access"))return Response.json({status:"active"})
    if(url.endsWith("/key"))return Response.json({data:{is_free_tier:f.free,free_model_daily_requests:{remaining:f.left}}})
+   if(url.endsWith("/endpoints")){
+     assert.equal(init.body,undefined)
+     assert(!JSON.stringify(init).includes("sk-or-"))
+     return Response.json({data:{architecture:row.architecture,endpoints:f.endpoints??[{model_id:model,pricing:{prompt:"0",completion:"0",discount:0}}]}})
+   }
    if(url.endsWith("/models")){
      assert.equal(init.body,undefined)
      assert(!JSON.stringify(init).includes("sk-or-"))
@@ -35,7 +40,7 @@ function fixture(){
  f.run=async(body=action)=>handle(new Request("https://example.invalid",{method:"POST",headers:{origin:"https://gowdudurgamahesh.github.io",authorization:"Bearer session","content-type":"application/json"},body:JSON.stringify(body)}),"sk-or-example",send,{},guard)
  return f
 }
-for(const patch of [{prompt:"0.000001"},{request:undefined},{completion:null},{request:false},{request:""},{completion:"1e-500"},{internal_reasoning:"1"},{other:null}]){
+for(const patch of [{prompt:"0.000001"},{prompt:undefined},{completion:null},{request:false},{request:""},{completion:"1e-500"},{internal_reasoning:"1"},{other:null}]){
  const f=fixture()
  f.rows=[{...row,pricing:{...row.pricing,...patch}}]
  assert.equal((await f.run()).status,503);assert.equal(f.posts,0)
@@ -43,6 +48,13 @@ for(const patch of [{prompt:"0.000001"},{request:undefined},{completion:null},{r
 for(const patch of [{rows:[]},{rows:[row,row]},{rows:[{...row,architecture:null}]},{age:70},{left:0},{free:false},{locked:true}]){
  const f=Object.assign(fixture(),patch)
  assert(!(await f.run()).ok);assert.equal(f.posts,0)
+}
+const compact=fixture()
+compact.rows=[{...row,pricing:{prompt:"0",completion:"0"}}]
+assert.equal((await compact.run()).status,200)
+for(const endpoints of [[],[{model_id:model,pricing:{prompt:0,completion:0,request:0.01}}],[{model_id:"other",pricing:row.pricing}],[{model_id:model,pricing:{prompt:0}}]]){
+ const test=Object.assign(fixture(),{endpoints})
+ assert.equal((await test.run()).status,503);assert.equal(test.posts,0)
 }
 const f=fixture()
 f.rows.push({...row,id:"example/new:free"},{...row,id:"example/paid"})
