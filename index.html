@@ -136,6 +136,32 @@ nav{flex-wrap:wrap}
 <small>Includes documents, checklist, design and complete source when available. Excludes chat, public brief, temporary research, design notes and approvals. Never save passwords or API keys.</small>
 <button id="memoryNew">Save as new project</button>
 </fieldset></details>
+<details class="panel"><summary>Integrations</summary>
+<div class="stack">
+<h3>GitHub review</h3>
+<small id="oauthState" role="status">GitHub sign-in verified at entry. No repository write access requested.</small>
+<button id="verifyOAuth">Verify GitHub session</button>
+<label>Repository<input id="reviewRepo" placeholder="owner/repository" maxlength="140"></label>
+<label>Base branch<input id="reviewBase" value="main" maxlength="100"></label>
+<label>Review branch<input id="reviewHead" placeholder="feature/design" maxlength="100"></label>
+<button id="reviewLink">Prepare comparison link</button>
+<a id="compare" hidden target="_blank" rel="noopener noreferrer">Review existing branches on GitHub ↗</a>
+<small>No files are pushed. GitHub opens only when you follow the link.</small>
+<h3>Figma handoff</h3>
+<small>Approve the design first. Import the downloaded SVG into Figma. Screen notes and source stay out.</small>
+<button id="svgExport">Download approved screens</button>
+<div role="status" id="handoffState"></div>
+<h3>REST and MCP</h3>
+<small id="boundRevision"></small>
+<small>One key per save. Allows 20 status checks for one hour or until your next save. No project content or write access. Signing out hides the key but does not revoke it.</small>
+<button id="issueKey" disabled>Issue or replace key</button>
+<div id="secretBox" hidden><label>Copy privately within 60 seconds<input readonly autocomplete="off" type="text" spellcheck="false" id="grantValue"></label>
+<button id="hideKey">Hide key now</button></div>
+<button id="revokeKey" disabled>Revoke key</button>
+<small role="status" id="grantState"></small>
+<a download href="./akai-status.mjs">Download Node status client (.mjs)</a>
+<small>Use Node 20+ with AKAI_REVISION_KEY set privately in the environment. Run node akai-status.mjs for REST or add --mcp for local stdio. Never put keys in chat.</small>
+</div></details>
 <details class="panel"><summary>Workspace keys and quota</summary>
 <div class="stack">
 <div id="routeSummary" class="output"></div>
@@ -368,4 +394,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=2"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=1"></script><script src="./coordination.js?v=1"></script><script src="./check.js?v=14"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=2"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./check.js?v=15"></script></body></html>

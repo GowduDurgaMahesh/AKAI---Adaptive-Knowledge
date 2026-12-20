@@ -11,6 +11,7 @@ function createMemory(el,api){
     sync()
   }
   function sync(){
+    api.onChange?.()
     const locked=api.busy()||api.closed()
     el("memoryControls").disabled=locked
     el("memoryActive").hidden=!current
@@ -87,7 +88,7 @@ function createMemory(el,api){
     let doc
     try{doc=api.snapshot()}catch{say("Complete the documents or design. If you started coding, finish all four files and resolve any pending proposal before saving.");return}
     if(new Blob([doc]).size>1048576){say("This handover exceeds 1 MiB. Keep a local export.");return}
-    if(/-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\bBearer\s+[\w.-]{8}|\b(?:sk-(?:or-v1-)?|gh[pousr]_|github_pat_|sb_secret_)[\w-]{12}|\b(?:api[_-]?key|password|client[_-]?secret|access[_-]?token)\b["']?\s*[:=]\s*["']?[^\s"']{5}/i.test((title+"\n"+doc).replaceAll('\\',''))){
+    if(/-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\bBearer\s+[\w.-]{8}|\b(?:sk-(?:or-v1-)?|gh[pousr]_|github_pat_|akai_r_|sb_secret_)[\w-]{12}|\b(?:api[_-]?key|password|client[_-]?secret|access[_-]?token)\b["']?\s*[:=]\s*["']?[^\s"']{5}/i.test((title+"\n"+doc).replaceAll('\\',''))){
       say("Possible credential found. Remove it before saving.");return
     }
     const action=update?"Replace the only saved copy of "+title+" (v"+current.revision+")":"Save "+title
@@ -123,5 +124,5 @@ function createMemory(el,api){
     window.setInterval(check,60000)
   }
   reset()
-  return {sync,reset,check}
+  return {sync,reset,check,get current(){return current&&{...current}}}
 }

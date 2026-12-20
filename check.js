@@ -43,7 +43,7 @@
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
     quota:scope=>ask({action:"quota",scope})})
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
-  let tester,privacy,delivery,repair,runtime,memory
+  let tester,privacy,delivery,repair,runtime,memory,integrations
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
   runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView)
@@ -308,7 +308,7 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    coordination.reset();memory?.reset();workflow.reset();repair.reset()
+    integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
@@ -334,6 +334,7 @@
     historyBox.scrollTop=historyBox.scrollHeight
   }
   async function ask(body,guided=false){
+    if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
     busy=true;sync()
     userMessage.textContent=body.action==="quota"?"Checking free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
@@ -398,7 +399,7 @@
     return ask({action:view,goal:context().text,publicConsent:true})
   }
   memory=createMemory(el,{
-    url:origin+"/rest/v1/rpc/akai_memory",headers,closed:()=>closed,busy:()=>busy,
+    onChange:()=>integrations?.sync(),url:origin+"/rest/v1/rpc/akai_memory",headers,closed:()=>closed,busy:()=>busy,
     lock:value=>{busy=value;changed()},dirty,clear,parse:parseHandover,restore:restoreHandover,
     ready:()=>Boolean(documents.length||designer.value),
     snapshot(){
@@ -409,6 +410,7 @@
       return privateProject(text,files)
     }
   })
+  integrations=createIntegrations(el,{origin,headers,memory,designer,locked:()=>busy||closed})
   await ask({action:"session"})
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
 })()
