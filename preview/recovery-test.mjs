@@ -24,6 +24,8 @@ function parse(raw){
 }
 const first=await release("A"),second=await release("B")
 const verify=(txt,zip)=>ctx.verifyReleasePair(txt,zip,parse)
+await verify(new File([first.backup],"unnamed1"),new File([first.zip],"unnamed2"))
+await assert.rejects(verify(first.zip,first.backup))
 await assert.rejects(verify(first.backup,second.zip),/mismatch/)
 await assert.rejects(verify(first.backup,new File([ctx.projectArchive(first.files)],"source.zip")),/mismatch/)
 await assert.rejects(verify(first.backup,{name:"large.zip",size:2097153}),/selection/)
