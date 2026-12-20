@@ -227,6 +227,14 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <p id="memoryCheck"></p>
 <small>Review these passages before acting. They stay out of model requests and project saves.</small>
 <label>Search this task’s evidence<input type="search" autocomplete="off" spellcheck="false" id="taskQuery" maxlength="120"></label>
+<section class="taskCard stack" id="learningPanel" hidden>
+<div class="row"><h3>Guide routing</h3><span class="tag">Temporary training · ₹0</span></div>
+<strong id="routingScore"></strong>
+<small id="routingDecision"></small>
+<details><summary>Compare sample questions</summary><div class="stack" id="routingExamples"></div></details>
+<small>AKAI compares guide descriptions alone with descriptions plus passages. Type a question above for a suggested check. Scores measure guide selection only. No LLM training or code execution.</small>
+<p role="status" id="routingSuggestion"></p>
+</section>
 <small role="status" id="hitCount"></small>
 <div id="taskHits" class="stack"></div>
 </section>
@@ -248,7 +256,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <details><summary>Review proposed guides</summary><div id="collectPreview" class="output"></div></details>
 <div class="row"><button class="primary" id="collectPlan" disabled>Research plan</button><button id="stopPlan" hidden>Stop research</button><button id="clearPlanSources" hidden>Clear plan evidence</button></div>
 <div id="collectStatus" role="status"></div>
-<small>Excerpts are for review only. They stay in this tab for up to 15 minutes. A guide cannot pass a test. Tasks with broken dependencies are skipped.</small>
+<small>Open a task workspace to train a temporary guide classifier from these excerpts. They stay in this tab for up to 15 minutes. A guide cannot pass a test. Tasks with broken dependencies are skipped.</small>
 </section>
 <div class="stack" id="gapList"></div>
 <h2>Reference guides</h2>
@@ -478,4 +486,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./gaps.js?v=3"></script><script src="./acquire.js?v=2"></script><script src="./check.js?v=24"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./learning.js?v=1"></script><script src="./gaps.js?v=4"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=24"></script></body></html>

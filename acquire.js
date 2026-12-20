@@ -29,7 +29,7 @@ function researchPlan(tasks,selected,info){
       if(!queue.has(ref.id))queue.set(ref.id,{ref,uses:new Set(),topics:new Map()})
       const entry=queue.get(ref.id)
       entry.uses.add(task.id)
-      entry.topics.set(task.id,{topic:item.topic,question:item.question,fit:route.fit})
+      entry.topics.set(task.id,{topic:item.topic,question:item.question,proof:item.proof,fit:route.fit})
     }
   }
   return [...queue.values()]
@@ -68,7 +68,7 @@ function createAcquisition(el,{load,busy,refresh}){
       const body=(item.question+" "+r.excerpt).toLowerCase()
       const score=terms.reduce((sum,t)=>sum+(title.includes(t)?3:body.includes(t)?1:0),0)
       if(query.trim()&&!score)continue
-      hits.push({...item,...r,title:ref.title,url:ref.url,score,expires})
+      hits.push({id:ref.id,...item,...r,title:ref.title,url:ref.url,score,expires})
     }
     return hits.sort((a,b)=>b.score-a.score).slice(0,5)
   }
