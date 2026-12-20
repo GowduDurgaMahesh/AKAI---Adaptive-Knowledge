@@ -1,3 +1,4 @@
+import { migrations, expectedTables } from "./schema-contract.mjs";
 import { bridge } from "./bridge.mjs";
 import { verifyRouting } from "./routing.mjs";
 import { execFileSync } from "node:child_process";
@@ -5,7 +6,6 @@ import {
   writeFileSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,10 +26,6 @@ const client = (database) =>
     port,
     password,
   });
-const migrations = readdirSync("supabase/migrations")
-  .filter((n) => n.endsWith(".sql"))
-  .sort();
-assert.equal(migrations.length, 16);
 let started = false,
   active = data;
 function stop() {
@@ -117,13 +113,10 @@ async function checks({ one, query, rejects, database }) {
       "select relname from pg_class where relnamespace='akai'::regnamespace and relkind='r' and relrowsecurity",
     )
   ).rows.map((x) => x.relname);
-  const spec = readFileSync("documentation/05_BACKEND_SCHEMA.md", "utf8");
-  const names = [...spec.matchAll(/[GP] • (\w+)/g)].map((m) => m[1]);
-  assert.equal(names.length, 28);
-  assert.deepEqual(tableNames.sort(), names.sort());
+  assert.deepEqual(tableNames.sort(), expectedTables);
   assert.equal(
     await one("select count(*)::int from pg_tables where schemaname='akai'"),
-    28,
+    expectedTables.length,
   );
   let serial = 100;
   const account = async (role) => {

@@ -184,3 +184,15 @@ In Testing, expand Phone and desktop sample checks and run the six journeys. Two
 Publish compatibility.html, compatibility.js, scenarios.js and sample.css alongside the other preview assets. Run node preview/acceptance-test.mjs from the repository root to check the fixed stylesheet, assets and check lifecycle. Use the live browser to verify the actual layouts. Each frame receives only its width. The parent discards the temporary frame after completion, cancellation or timeout.
 
 Keep the preview invitation-only. An unrestricted production launch still needs evidence for real device accessibility, live shared-stock permissions and concurrency, external integrations and authorised hosted rollback. The public demo checks do not run arbitrary source or issue deployment approvals.
+
+### Decision on 20 December 2026
+
+Continue the invite-only preview. Hold general production launch.
+
+- The main repository links to the running preview. The invited GitHub session opened the workspace. A read-only database check denied the missing-identity session and private project list. Anonymous callers lacked key issuance permission. All 30 expected AKAI tables matched the live row-security inventory. These checks cover selected access paths only.
+- The live browser passed all six sample journeys at 360 and 1280 CSS pixels. Keyboard skip navigation reached the menu. No frame remained after the run. These were browser viewports, not physical phones. Full assistive technology testing remains open.
+- All 89 repository tests and 11 preview scripts passed. The fictional BookNest fixture passed 41 local checks. Type checking and the build passed. The local recovery rehearsal served versions A, B and A again. No customer project was published and no hosted rollback was attempted.
+- The disposable database harness now expects the two later migrations and tables. The inventory check passed against the live catalog without reading user records. The full disposable PostgreSQL build, concurrent writes and cold restore need a machine with PostgreSQL server binaries.
+- No inference request or payment was required for this assessment. Current model availability and future free quotas were not certified. Verify a consented free request and failure handling before extending access.
+
+Remaining acceptance work includes physical device and assistive technology review, full database isolation and recovery tests, actual editable design and code-review handoffs, live scoped client verification, and an authorised isolated site deployment with rollback. Maintain the invite restriction until these checks are resolved for the intended release scope.

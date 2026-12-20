@@ -1,3 +1,4 @@
+import { expectedTables } from "./schema-contract.mjs";
 import assert from "node:assert/strict";
 import {
   createHash,
@@ -22,7 +23,7 @@ export async function rehearse({ client, base, data, start, stop }) {
         );
         assert.equal(
           rows.filter((t) => t.schemaname === "akai" && t.rowsecurity).length,
-          28,
+          expectedTables.length,
         );
         const hashes = [];
         for (const { schemaname, tablename } of rows) {
@@ -103,7 +104,7 @@ export async function rehearse({ client, base, data, start, stop }) {
       databases: after.map((d) => ({
         database: d.database,
         tablesCompared: d.hashes.length,
-        rlsTables: 28,
+        rlsTables: expectedTables.length,
         verifiedMemoryRows: d.memory.length,
         matched: true,
       })),
