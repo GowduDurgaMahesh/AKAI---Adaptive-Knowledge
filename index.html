@@ -96,7 +96,7 @@ nav{flex-wrap:wrap}
 @media(max-width:430px){#flowStages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #repairFindings .finding{background:var(--panel)}#repairFindings button{margin:4px 6px 0 0}#comparison{max-height:260px;overflow:auto}
 #memoryControls{border:0;min-width:0;padding:0;margin:0}
-#memoryControls input{width:100%;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:9px}
+#taskQuery,#memoryControls input{width:100%;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:9px}
 #memoryList button,#memoryCurrent,#memoryStatus{overflow-wrap:anywhere}
 #memoryDelete{color:var(--ink);border-color:#bb5151}
 iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events:none;opacity:0}
@@ -221,6 +221,15 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </div>
 </section>
 <nav id="views" tabindex="-1" aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
+<section id="taskMemory" class="taskCard stack" hidden>
+<div class="row"><span class="tag">Task evidence · local</span><button id="memoryBack">Back to knowledge</button></div>
+<h3 id="memoryTaskTitle" tabindex="-1"></h3>
+<p id="memoryCheck"></p>
+<small>Review these passages before acting. They stay out of model requests and project saves.</small>
+<label>Search this task’s evidence<input type="search" autocomplete="off" spellcheck="false" id="taskQuery" maxlength="120"></label>
+<small role="status" id="hitCount"></small>
+<div id="taskHits" class="stack"></div>
+</section>
 <div id="chatPane" class="stack">
 <h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -232,7 +241,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <strong id="gapOverview"></strong>
 <label>Inspect task<select id="gapTask" disabled></select></label>
 <p id="gapSummary" role="status">Build tasks in Roadmap to see questions for each workspace.</p>
-<div class="row"><button id="gapBack">Open task planner</button><button id="gapGuides" hidden>Preselect relevant guides</button></div>
+<div class="row"><button id="useTask" hidden></button><button id="releaseTask" hidden>Release task evidence</button><button id="gapBack">Open task planner</button><button id="gapGuides" hidden>Preselect relevant guides</button></div>
 <section class="taskCard stack">
 <h3>Research the plan</h3>
 <small>Start once to check up to nine public guides in batches of three. AKAI prioritizes this task and skips duplicate sources. Only guide IDs go to the coordinator. No model calls.</small>
@@ -469,4 +478,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=2"></script><script src="./gaps.js?v=2"></script><script src="./acquire.js?v=1"></script><script src="./check.js?v=23"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./gaps.js?v=3"></script><script src="./acquire.js?v=2"></script><script src="./check.js?v=24"></script></body></html>
