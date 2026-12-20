@@ -58,7 +58,7 @@ for(const scenario of ["visitor","denied","active"]){
     if(body.action==="session")return Response.json({message:"access",catalog,routing:[{scope:"planning",source:"shared",configured:true}]},{status:scenario==="active"?200:403})
     if(body.action==="quota"){
       assert.deepEqual(body,{action:"quota",scope:"planning"})
-      return Response.json({scope:"planning",remaining:3,checked:new Date().toISOString(),message:"Free"})
+      return Response.json({scope:"planning",remaining:3,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
     }
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
@@ -74,6 +74,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert(!e.checkQuota.disabled)
  await e.checkQuota.click()
  assert(e.quotaResult.textContent.includes("3 free requests"))
+ assert(e.quotaResult.textContent.includes("sample/text:free — ₹0"))
  const reviewAll=()=>{
    e.documents.click()
    for(let i=0;i<6;i++){

@@ -66,7 +66,7 @@ try {
   const root = client("postgres");
   await root.connect();
   console.log((await root.query("show server_version")).rows);
-  await root.query("create role anon; create role authenticated");
+  await root.query("create role anon; create role authenticated; create role service_role");
   for (const database of ["first_build", "second_build"]) {
     await root.query("create database " + database);
     const db = client(database);
@@ -320,7 +320,7 @@ async function checks({ one, query, rejects, database }) {
   }
   console.log(
     database,
-    "28 tables + RLS, owner, replay, audit, revision counter, FK isolation, membership, storage, revocation and concurrent quota checks passed",
+    "31 tables + RLS, owner, replay, audit, revision counter, FK isolation, membership, storage, revocation and concurrent quota checks passed",
   );
   await verifyRouting({ query, one, owner, viewer, a, b, login, database });
   if (process.env.AKAI_BRIDGE === "1") {

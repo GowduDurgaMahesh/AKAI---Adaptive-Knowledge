@@ -6,11 +6,16 @@ async function check(body,options={},overrides={}){
  const calls=[];
  const req=new Request("https://example.invalid",{method:"POST",headers:{"Content-Type":"application/json",origin,authorization,...overrides},body:JSON.stringify(body)});
  const res=await handle(req,options.key??key,async(url,init)=>{
+   if(url.endsWith("/models")){
+     assert.equal(init.body,undefined)
+     assert.equal(init.headers.Authorization,undefined)
+     return Response.json({data:[{id:"nvidia/nemotron-3.5-lightning:free",pricing:{prompt:"0",completion:"0",request:"0"},architecture:{input_modalities:["text"],output_modalities:["text"]}}]})
+   }
    calls.push({url,init});
    if(url.includes("akai_access")) return Response.json({status:options.status??"active",projects:[{name:"PRIVATE"}]});
    if(url.endsWith("/key"))return Response.json({data:{is_free_tier:options.free??true,free_model_daily_requests:{remaining:options.left??1}}});
    return Response.json({usage:options.missing?{}:{cost:options.cost??0},choices:[{finish_reason:options.finish??"stop",message:{content:options.answer??"Plan"}}]});
- },options.routes);
+ },options.routes,async()=>"ok");
  return {status:res.status,calls,response:await res.json()};
 }
 for(const [data,opt,h,status,count] of [

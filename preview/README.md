@@ -196,3 +196,13 @@ Continue the invite-only preview. Hold general production launch.
 - No inference request or payment was required for this assessment. Current model availability and future free quotas were not certified. Verify a consented free request and failure handling before extending access.
 
 Remaining acceptance work includes physical device and assistive technology review, full database isolation and recovery tests, actual editable design and code-review handoffs, live scoped client verification, and an authorised isolated site deployment with rollback. Maintain the invite restriction until these checks are resolved for the intended release scope.
+
+## Phase 33 · Model prices, keys and quota
+
+Open the panel and select a workspace. The check sends its scope only. The coordinator verifies invitation and OpenRouter account allowance, then reads the public model catalog without credentials or project content. Only explicit free text variants with zero prompt, completion and request prices and no other advertised nonzero or malformed price enter the list. Metadata expires after 15 seconds or earlier based on upstream age. The displayed snapshot never authorizes inference.
+
+All five inference actions check again, reserve one slot and send only to the approved Nemotron model with zero price ceilings and fallback disabled. Catalog listings do not certify uptime, future pricing, training costs or access for other services. The server assumes the existing free-only account configuration. No automatic model selection.
+
+Apply 20261220001900_price_guard.sql before deploying the coordinator. The service role alone operates a single conservative UTC daily pool across workspace keys. Concurrent calls can be refused even if several slots remain. A reserved request consumes a local slot even on failure. The provider balance shown can exceed the local balance. A missing or nonzero reported cost or unknown outcome blocks further sends, including across restarts. Review provider activity, cost, key and outstanding requests before an authorised administrator clears a hold. Never blindly retry or automatically clear an uncertain reservation.
+
+Run node preview/pricing-test.mjs, node preview/test.mjs and node preview/interface-test.mjs from the repository root. These use synthetic inputs and no inference credits. The disposable PostgreSQL harness requires local server binaries.
