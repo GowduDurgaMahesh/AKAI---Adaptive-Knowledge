@@ -1,10 +1,10 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
-Set OPENROUTER_API_KEY only through the Supabase project Edge Function Secrets panel. GitHub Actions secrets are separate. Keep the account unfunded. The preview only sends explicitly confirmed public descriptions and a fixed instruction. The provider may log inputs. Never submit confidential information. The credential filter is only a precaution. The answer is plain text, never executed. This preview has no saved conversations or project context. It shares the provider's free quota and has no individual user quotas.
+Set OPENROUTER_API_KEY only through the Supabase project Edge Function Secrets panel. GitHub Actions secrets are separate. Keep the account unfunded. The preview only sends explicitly confirmed public descriptions and a fixed instruction. The provider may log inputs. Never submit confidential information. The credential filter is only a precaution. The answer is plain text, never executed. Explicit private saves exclude conversations. It shares the provider's free quota and has no individual user quotas.
 
 Run node preview/test.mjs and node preview/interface-test.mjs from the repo root with Node 24. Both use simulated services. A live sign-in does not send a model request. Sign out to close the session. For rollback restore the previous page and disable the function separately.
 
@@ -124,3 +124,15 @@ The original implementation plan ends at Phase 14. Phases 15–25 extended the h
 | 31 | Acceptance and launch | Repeat portfolio, inventory and return journeys on phone and desktop. Verify accessibility, invitations, denial, both GitHub links, backup recovery and a zero-cost production release. |
 
 A missing proof stays open. A mandatory feature without a sustainable free route blocks that scope until the owner chooses an alternative. Expansion beyond software development is separate.
+
+## Phase 26 · Private projects
+
+Apply supabase/migrations/20261220001700_project_memory.sql before deploying the page. This migration adds one private table and an authenticated RPC using the existing live GitHub identity and account. No new provider or service key is required. The table denies direct access by design. Only the account that saved a document can read it through the restricted function. The private schema must remain outside exposed schemas.
+
+Choose Private projects → Refresh saved projects. Create a named standalone save or link a new save to an available Studio project you created. Only active owners and accounts with project creation permission can use cloud memory. Linked projects also require current owner or editor access. Linking does not sync the Studio revision history. No collaborator sharing. Each save stores one current handover, capped at 1 MiB, 10 per account and 32 MiB of total document content. These are application limits, not provider quota guarantees. Retain local exports for independent recovery.
+
+Explicit saves include six documents if present, checklist, design without screen notes and complete source when present. Start with a design or six documents. Incomplete file sets and pending changes must be resolved. The public brief, conversation, research buffers and approvals are excluded. Documents can still contain derived information. Never save credentials. Pattern detection is incomplete. This is access-controlled database storage. Database administrators and provider backups are outside the application privacy boundary.
+
+Opening a saved project resets approvals. Updates and deletion compare the loaded revision atomically. Preserve unsaved edits locally before reopening a newer copy. Clear this tab and sign-out do not delete saved handovers. Delete cloud copy removes the active saved row and retains the working tab. The app checks permissions on every request and rechecks active memory on focus and every minute in a visible tab. Network loss delays revocation detection. Previously exported copies cannot be recalled.
+
+Run node preview/interface-test.mjs with optional standard and BookNest private handovers to exercise the simulated lifecycle. For live verification use only a fresh fictional project. Confirm a second account cannot read or write, a stale update fails, a reopened copy needs approval and cleanup removes only the test project.

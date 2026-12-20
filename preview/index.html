@@ -94,6 +94,10 @@ nav{flex-wrap:wrap}
 #flowStages b{display:block;color:var(--accent)}
 @media(max-width:430px){#flowStages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #repairFindings .finding{background:var(--panel)}#repairFindings button{margin:4px 6px 0 0}#comparison{max-height:260px;overflow:auto}
+#memoryControls{border:0;min-width:0;padding:0;margin:0}
+#memoryControls input{width:100%;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:9px}
+#memoryList button,#memoryCurrent,#memoryStatus{overflow-wrap:anywhere}
+#memoryDelete{color:var(--ink);border-color:#bb5151}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -114,8 +118,24 @@ nav{flex-wrap:wrap}
 <details><summary>Temporary reference notes</summary>
 <label>Public facts or constraints<textarea id="notes" rows="4" maxlength="1200" placeholder="Public notes for the next successful request only."></textarea></label>
 <button id="forget">Forget notes and chat</button></details>
-<small>Drafts last until refresh or sign-out. Export before leaving.</small>
-<button id="clear">Clear project</button></section>
+<small>Unsaved changes last until refresh or sign-out. Save privately or export before leaving.</small>
+<button id="clear">Clear this tab</button></section>
+<details class="panel"><summary>Private projects</summary>
+<fieldset id="memoryControls" class="stack">
+<small>One handover per project in AKAI Supabase. Refresh to see saved projects and available Studio links. Only your account can open it in AKAI. Up to 10 projects, 1 MiB each. No automatic saves.</small>
+<div id="memoryActive" class="stack" hidden>
+<strong id="memoryCurrent"></strong>
+<button class="primary" id="memoryUpdate">Update saved project</button>
+<button id="memoryDelete">Delete cloud copy</button>
+</div>
+<strong id="memoryStatus" role="status"></strong>
+<button id="memoryRefresh">Refresh saved projects</button>
+<div id="memoryList" class="stack"></div>
+<label>New project name<input id="memoryName" type="text" autocomplete="off" maxlength="80" placeholder="Name your project"></label>
+<label id="memoryLinkBox" hidden>Link new save to a Studio project<select id="memoryLink"></select></label>
+<small>Includes documents, checklist, design and complete source when available. Excludes chat, public brief, temporary research, design notes and approvals. Never save passwords or API keys.</small>
+<button id="memoryNew">Save as new project</button>
+</fieldset></details>
 <details class="panel"><summary>Workspace checklist</summary>
 <small>Track your own progress. Ticking a step runs no code.</small>
 <ol id="steps"></ol></details>
@@ -162,7 +182,7 @@ nav{flex-wrap:wrap}
 <div id="planPane" class="stack" hidden><h2>Six-part roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
 <div class="output" id="answer" hidden></div></div>
 <div id="documentsPane" class="stack" hidden>
-<h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Your edits stay in this tab and are never added to an AI request.</p>
+<h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Edits stay local unless you save privately. They are excluded from AI requests.</p>
 <div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
 <label>Editable draft<textarea id="draft" rows="12"></textarea></label>
 <button id="download">Download handover without code</button></div></div>
@@ -241,7 +261,7 @@ nav{flex-wrap:wrap}
 </section>
 <section id="securityPane" class="stack" hidden>
 <div class="row"><h2>Security and privacy</h2><span class="tag">Local · ₹0</span></div>
-<p class="sub">Review possible credentials, external requests, browser storage and data collection. Source stays in this tab. No project code runs during review.</p>
+<p class="sub">Review possible credentials, external requests, browser storage and data collection. This review stays in this tab. No project code runs during review.</p>
 <div class="stack testSummary">
 <strong id="privacyState" role="status"></strong>
 <small id="privacyPrior"></small>
@@ -308,7 +328,7 @@ nav{flex-wrap:wrap}
 <label>Build mode<select id="buildMode"><option value="manual">Manual · one file at a time</option><option value="auto">Automatic · fill missing files locally</option></select></label>
 <nav id="fileTabs" aria-label="Source files"></nav>
 <div class="row"><button class="primary" id="generate">Generate file</button><button id="saveFile">Save file as text</button></div>
-<label><span id="fileLabel"></span><textarea id="fileSource" spellcheck="false" rows="12" maxlength="100000" placeholder="Generate a file or type your own source. Changes stay in this tab."></textarea></label>
+<label><span id="fileLabel"></span><textarea id="fileSource" spellcheck="false" rows="12" maxlength="100000" placeholder="Generate a file or type your own source. Changes stay in this tab unless saved privately."></textarea></label>
 <button id="repairDefault">Preview original template for this file</button>
 <small>HTML contains your screen data. Select CSS, app logic or rules for optional AI help.</small>
 <div id="aiFile" class="stack" hidden>
@@ -332,4 +352,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./check.js?v=12"></script></body></html>
+</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=1"></script><script src="./check.js?v=13"></script></body></html>

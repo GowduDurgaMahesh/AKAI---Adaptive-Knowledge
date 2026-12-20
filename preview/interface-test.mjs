@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -19,7 +19,11 @@ class Element {
 for(const scenario of ["visitor","denied","active"]){
  const e=Object.fromEntries(Array.from(html.matchAll(/id="(\w+)"/g),m=>[m[1],new Element()]))
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
- const requests=[]
+ const requests=[],cloud=[]
+ let stored=null,denied=false
+ window.addEventListener=(event,handler)=>{if(event==="focus")window.focus=handler}
+ window.setInterval=()=>{}
+
  const channels=[]
  class MessageChannel{
    constructor(){
@@ -34,6 +38,21 @@ for(const scenario of ["visitor","denied","active"]){
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
     if(url.includes("logout"))return Response.json({})
+    if(url.endsWith("/rest/v1/rpc/akai_memory")){
+      const {cmd,args}=JSON.parse(init.body)
+      cloud.push({cmd,args})
+      if(denied)return Response.json({status:"denied"})
+      const meta=()=>({id:"test",title:stored.title,revision:stored.revision})
+      if(cmd==="list")return Response.json({status:"ok",projects:[],items:stored?[meta()]:[]})
+      if(cmd==="create")stored={...args,revision:1}
+      else if(!stored||args.id!=="test")return Response.json({status:"missing"})
+      else if(cmd==="read")return Response.json({status:"ok",...meta(),document:stored.document})
+      else if(cmd==="check")return Response.json({status:"ok",revision:stored.revision})
+      else if(args.revision!==stored.revision)return Response.json({status:"conflict"})
+      else if(cmd==="update"){stored.document=args.document;stored.revision++}
+      else if(cmd==="delete"){stored=null;return Response.json({status:"ok"})}
+      return Response.json({status:"ok",...meta()})
+    }
     assert(url.endsWith("/functions/v1/coordinator"))
     const body=JSON.parse(init.body)
     if(body.action==="session")return Response.json({message:"access",catalog},{status:scenario==="active"?200:403})
@@ -352,6 +371,39 @@ for(const scenario of ["visitor","denied","active"]){
  e.clear.click()
  assert(e.flowBody.hidden&&!e.flowPayload.textContent&&!e.flowConsent.checked&&!e.flowReport.textContent)
  console.log("Workflow consent, privacy, pause, retry, design approval, local checks and manual edits passed")
+ const n=requests.length
+ assert.equal(cloud.length,0)
+ e.design.click();e.sample.click();input(e.dNote,"only on device")
+ input(e.notes,"transient facts");input(e.goal,"unsaved public prompt")
+ e.memoryName.value="BookNest"
+ approve=false;await e.memoryNew.click();assert(!stored)
+ approve=true;await e.memoryNew.click();assert.equal(stored.revision,1)
+ assert(!/only on device|transient facts|unsaved public prompt/.test(stored.document))
+ await e.memoryUpdate.click();assert.equal(stored.revision,2)
+ stored.revision=3;await e.memoryUpdate.click()
+ assert(e.memoryStatus.textContent.includes("Another tab")&&stored.revision===3)
+ e.clear.click();assert(e.memoryActive.hidden&&!e.mockBrand.textContent)
+ await e.memoryRefresh.click();await e.memoryList.children[0].click()
+ assert.equal(e.mockBrand.textContent,"Field Notes");assert(!e.spec.value&&!e.goal.value)
+ assert(e.memoryCurrent.textContent.includes("revision 3"))
+ denied=true;await window.focus()
+ assert(!e.mockBrand.textContent&&e.memoryActive.hidden&&e.memoryStatus.textContent.includes("ended"))
+ denied=false;await e.memoryRefresh.click();await e.memoryList.children[0].click()
+ approve=false;await e.memoryDelete.click();assert(stored)
+ approve=true;await e.memoryDelete.click();assert(!stored&&e.mockBrand.textContent)
+ e.clear.click()
+ if(process.argv[3]){
+   await restore(readFileSync(process.argv[3],"utf8"))
+   e.memoryName.value="BookNest";await e.memoryNew.click()
+   assert(stored.document.includes("AKAI · Local source files"))
+   e.clear.click();await e.memoryRefresh.click();await e.memoryList.children[0].click()
+   assert(e.codeLock.hidden===false&&e.workbench.hidden)
+   e.advance.click();e.advance.click();e.approveDesign.click();e.confirmDesign.click()
+   e.testing.click();e.testStart.click();assert(e.testState.textContent.includes("22 passed"))
+   await e.memoryDelete.click()
+ }
+ assert.equal(requests.length,n)
+ console.log("Private memory consent, redaction, conflict, restore, revocation and deletion passed")
  await e.exit.click();assert(e.studio.hidden)
 }
 console.log("Visitor, invitation, consent, chat context, single submission, roadmap, drafts, export, recovery and clearing passed")
