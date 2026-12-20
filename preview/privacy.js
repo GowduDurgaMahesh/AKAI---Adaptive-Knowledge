@@ -24,7 +24,7 @@ function privacyReview(files){
         const m=re.exec(text)
         if(m)fn(title,hint,text.slice(0,m.index).split(/\r\n?|\n/).length)
       }
-      check(/(?:\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|secret[_-]?key|authorization)["']?\s*[:=]\s*["'`][^"'\r\n`]{4}|\bBearer\s+[\w.-]{8}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-(?:or-v1-)?|gh[pousr]_|github_pat_|sb_secret_)[\w-]{12})/i,
+      check(/(?:\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|secret[_-]?key|authorization)["']?\s*[:=]\s*["'`][^"'\r\n`]{4}|\bBearer\s+[\w.-]{8}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-(?:or-v1-)?|gh[pousr]_|github_pat_|akai_r_|sb_secret_)[\w-]{12})/i,
         fix,"Possible credential","Remove private values from client files. If a real secret was shared, revoke it with its provider.")
       check(/[\w.+-]{1,64}@[\w.-]{1,180}\.[a-z]{2,24}\b/i,review,"Possible email address","Replace real contact details with sample data before sharing.")
       check(/\b(?:https?:\/\/|wss?:\/\/)|(?:src|href|action)\s*=\s*["']?\/\//i,review,"External address","Check the destination and why it is needed. An address alone does not prove a request.")

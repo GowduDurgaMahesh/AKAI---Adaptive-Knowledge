@@ -1,5 +1,8 @@
 // Match generated files exactly. Never forward file text, labels or user data.
 function runtimePlan(files,design){
+  if(!Array.isArray(design?.screens)||design.screens.length<2||design.screens.length>8||
+    design.screens.some(s=>!Array.isArray(s?.items)||s.items.length<1||s.items.length>4||
+      !["form","list","detail","success"].includes(s.layout)))throw Error("Unsupported screen or item count.")
   const baseline=projectSource(design,true)
   for(const name of projectFiles)if(!files[name]?.trim()||files[name].length>100000)
     throw Error("Complete the four project files in Code first.")
@@ -46,10 +49,10 @@ function suggestFlowFix(files,design,denied){
   return {value,reason:"rules.js blocked "+states[denied]+". Allow "+indexes.map(i=>states[i]).join(" and ")+". All other decisions stay unchanged."}
 }
 
-function createRuntime(el,designer,coder,busy,open){
+function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
   const start=el("runtimeStart"),stop=el("runtimeStop"),status=el("runtimeState"),results=el("runtimeResults")
   const fix=el("flowFix"),preview=el("previewFlowFix"),note=el("flowProposal")
-  let active=null,version=null,suggestion=null
+  let active=null,version=null,suggestion=null,passed=false
   function resetFix(){
     suggestion=null;fix.hidden=true;el("flowCause").textContent=""
   }
@@ -64,7 +67,7 @@ function createRuntime(el,designer,coder,busy,open){
     if(!coder.pending){note.hidden=true;note.textContent=""}
     const locked=busy()||!designer.approved||coder.stale||coder.pending
     if(version!==null&&(version!==coder.version||!designer.approved||coder.stale||coder.pending)){
-      dispose();resetFix();version=null;results.replaceChildren()
+      dispose();resetFix();passed=false;version=null;results.replaceChildren()
       status.textContent="Project changed. Run a new test after approval."
     }
     if(version===null)status.textContent=locked?"Approve a design and resolve pending changes first.":"Ready for a local test. Prepare all four files in Code."
@@ -74,7 +77,7 @@ function createRuntime(el,designer,coder,busy,open){
     el("runtimeReview").disabled=locked||!!active
   }
   function finish(text){
-    dispose();status.textContent=text;sync()
+    dispose();status.textContent=text;sync();notify()
   }
   stop.onclick=()=>finish("Stopped. Temporary data cleared.")
   el("runtimeReview").onclick=()=>{if(!busy()){open("code");el("repairRun").click()}}
@@ -99,7 +102,7 @@ function createRuntime(el,designer,coder,busy,open){
   function run(prefix=""){
     sync()
     if(start.disabled)return
-    resetFix();results.replaceChildren()
+    passed=false;notify();resetFix();results.replaceChildren()
     version=coder.version
     let plan
     try{plan=runtimePlan(coder.snapshot(),designer.value)}
@@ -113,10 +116,17 @@ function createRuntime(el,designer,coder,busy,open){
       frame.title="Temporary AKAI test"
       const {port1,port2}=new MessageChannel()
       active={frame,port:port1,timer:setTimeout(()=>finish("Timed out. Retry or check browser restrictions."),8000)}
-      sync()
+      sync();notify()
       port1.onmessage=({data})=>{
         sync()
         if(active?.frame!==frame)return
+        if(!Array.isArray(data?.steps)||data.steps.length>160||data.steps.some(s=>typeof s!=="string"||s.length>80)||
+          typeof data.failure!=="string"||(!data.failure&&(data.denied!==null||
+          data.steps[0]!=="startup"||!data.steps.includes("coverage")||data.steps.at(-1)!=="fresh session"||
+          !plan.project.screens.every((_,i)=>data.steps.includes("screen "+(i+1)))))){
+          finish("Incomplete test result. Run the flow test again.")
+          return
+        }
         for(const step of data.steps){
           const item=document.createElement("li")
           item.textContent="Passed · "+step
@@ -133,15 +143,19 @@ function createRuntime(el,designer,coder,busy,open){
             }
           }catch{resetFix()}
           finish(prefix+"Failed at "+data.failure+". "+(suggestion?"A rule change is available for review.":hint))
-        }else finish(prefix+data.steps.length+" interactions and checks passed · temporary data cleared.")
+        }else{
+          passed=true
+          finish(prefix+data.steps.length+" interactions and checks passed · temporary data cleared.")
+        }
       }
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=2"
+      frame.src="./runtime.html?v=3"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.")}
   }
   sync()
-  return {sync}
+  return {sync,run:()=>run(),get running(){return !!active},
+    get passed(){return passed&&!active&&version===coder.version&&designer.approved&&!coder.pending&&!coder.stale}}
 }

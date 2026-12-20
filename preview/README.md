@@ -100,7 +100,7 @@ Run node preview/repair-test.mjs and node preview/interface-test.mjs. To additio
 
 After design approval and file preparation, choose Testing → Run flow test. This separate, opt-in check runs the trusted template in a temporary allow-scripts iframe with an opaque origin. It exercises the first list item, synthetic form inputs, Back, primary actions and screen coverage. Standard loan flows also check checkout, return and availability. The frame receives placeholder screen data and six allow/deny values derived from simple rules through a dedicated message channel. It never receives project files, chat, credentials or labels. The frame loads fixed local scripts only. Storage is simulated in memory. Stopping, timing out or changing the revision invalidates the run.
 
-Custom app.js and HTML are skipped. CSS, message wording, persistence, other list items and arbitrary JavaScript are outside coverage. Review in Code opens the existing repair checks. Rerun after applying changes. Flow results are separate from static delivery checks and do not certify release readiness.
+Custom app.js and HTML are skipped. CSS, message wording, persistence and arbitrary JavaScript are outside coverage. Review in Code opens the existing repair checks. Rerun after applying changes. Flow results are separate from static delivery checks and do not certify release readiness.
 
 Run node preview/runtime-test.mjs from the repository root, optionally supplying a fictional library private handover as the first argument.
 
@@ -156,3 +156,11 @@ Save or open a private project, issue a status key and copy it within 60 seconds
 For Node 20+ supply AKAI_REVISION_KEY through the process environment. Run node akai-status.mjs for a single REST check or configure a local MCP host to launch node with the absolute script path and --mcp as separate arguments. The stdio server supports protocol 2025-06-18 and one tool, akai_revision_status, with empty arguments. Allow tool calls only from trusted clients. Each check sends the key to the fixed project RPC over HTTPS. The embedded publishable identifier does not grant project access. The RPC returns status, revision and remaining checks or a denial. No provider key, service role or signed-in session is needed.
 
 Apply the revision_status migration after project_memory. The grant table deliberately denies direct reads and writes. Run node preview/integration-test.mjs from the repository root for mocked client tests.
+
+## Phase 29 · Release checks
+
+Delivery → Check release → Test current files opens the isolated runner. Return to Delivery after a pass and review warnings before consenting to the site ZIP. Changes to requirements invalidate the static review. Design or file changes, failed or interrupted tests and retests cancel prior flow approval. Code still offers an unchecked source archive. The two downloads serve different purposes.
+
+The local runner checks every list choice, restored form fields, navigation and fresh-session state. For library templates it also exercises simultaneous loans, a second writer changing the stock before checkout and return, and storage denial using synthetic in-memory records. The simulation cannot verify database transactions or live multi-user permissions. Unsupported HTML and app scripts stay blocked. The runner uses at most eight screens with four items each, 100,000 characters per file and an eight-second timeout. The security scan also flags AKAI revision keys.
+
+Run node preview/runtime-test.mjs, node preview/interface-test.mjs and node preview/privacy-test.mjs from the repository root. The release gate is local guidance for the template flow. It cannot certify arbitrary programs or enforce how somebody uses exported source.

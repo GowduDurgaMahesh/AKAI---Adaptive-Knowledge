@@ -66,3 +66,17 @@ const fixed=ctx.suggestFlowFix(single,design,0)
 assert.equal(run(ctx.runtimePlan(patch(fixed.value),design)).failure,"")
 assert.equal(ctx.runtimePlan(patch(fixed.value),design).decisions[1],false)
 console.log("Denial diagnosis, protected states, successive repairs and sandbox reruns passed")
+
+const multiple={...design,screens:design.screens.map(s=>({...s,items:["A","B","C","D"]}))}
+const batch=ctx.runtimePlan(ctx.projectSource(multiple),multiple)
+const steps=run(batch).steps
+for(const step of ["list 1 item 4","independent loans","return isolated","stale checkout rejected","stale return rejected","storage fallback","fresh session"])assert(steps.includes(step))
+const forms=run(ctx.runtimePlan(ctx.projectSource(form),form))
+assert.equal(forms.steps.filter(x=>x.startsWith("restore form")).length,form.screens.length)
+const unreachable=structuredClone(batch)
+unreachable.project.library=false
+unreachable.project.screens[1].next=0
+assert.equal(run(unreachable).failure,"coverage")
+console.log("All list entries, simultaneous loans, return isolation, form restoration and fresh-session checks passed")
+assert.throws(()=>ctx.runtimePlan(files,{...design,screens:Array(9).fill(design.screens[0])}))
+assert.throws(()=>ctx.runtimePlan({...files,"rules.js":" ".repeat(100001)+"x"},design))

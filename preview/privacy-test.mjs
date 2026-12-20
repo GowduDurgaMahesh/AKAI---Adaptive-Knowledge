@@ -61,3 +61,9 @@ assert(el("storageChoice").hidden)
 coder.switchStorage()
 assert(coder.snapshot()["app.js"].endsWith("// local edit"))
 console.log("Report redaction, no execution, incomplete files, memory switch, reversal and manual edits passed")
+const fakeRevisionKey="akai_r_"+"a".repeat(64)
+for(const path of Object.keys(files)){
+  const scan=ctx.privacyReview({...files,[path]:files[path]+"\n"+fakeRevisionKey})
+  assert(scan.rows.some(row=>row.file===path&&row.title==="Possible credential"))
+  assert(!JSON.stringify(scan).includes(fakeRevisionKey))
+}

@@ -46,10 +46,10 @@
   let tester,privacy,delivery,repair,runtime,memory,integrations
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
-  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView)
+  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,()=>delivery?.sync())
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
-  delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements)
+  delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements,runtime)
   repair=createRepair(el,designer,coder,()=>busy||closed,requirements,switchView,()=>{tester.run();privacy.run();delivery.run()})
   workflow=createWorkflow(el,{
     designer,coder,tester,privacy,delivery,open:switchView,refresh:changed,
