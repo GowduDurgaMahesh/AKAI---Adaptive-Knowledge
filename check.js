@@ -41,7 +41,7 @@
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval())
-  let tester,privacy,delivery,repair,runtime
+  let tester,privacy,delivery,repair,runtime,memory
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
   runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView)
@@ -101,6 +101,16 @@
     if(files&&!design)throw Error()
     return {docs,checks,design,files}
   }
+  function restoreHandover(imported){
+      clear()
+      documents=imported.docs
+      steps.forEach((step,i)=>step.checked=imported.checks[i])
+      doc.value="0";doc.onchange();editor.hidden=!documents.length
+      if(imported.design)designer.mount(imported.design)
+      if(imported.files)coder.restore(imported.files)
+      switchView(imported.design?"design":"documents")
+      userMessage.textContent=imported.files?"Private project restored locally. Approve the design again to view the source.":imported.design?"Design restored locally. Review again to approve.":"Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
+  }
   file.onchange=()=>{el("restore").disabled=busy||!file.files?.length}
   el("restore").onclick=async()=>{
     const selected=file.files?.[0]
@@ -113,14 +123,7 @@
       const imported=parseHandover(new TextDecoder("utf-8",{fatal:true}).decode(await selected.arrayBuffer()))
       if(closed)return
       if(dirty()&&!confirm("Replace this tab’s project, including unsaved drafts and conversation, with the selected handover?"))return
-      clear()
-      documents=imported.docs
-      steps.forEach((step,i)=>step.checked=imported.checks[i])
-      doc.value="0";doc.onchange();editor.hidden=!documents.length
-      if(imported.design)designer.mount(imported.design)
-      if(imported.files)coder.restore(imported.files)
-      switchView(imported.design?"design":"documents")
-      userMessage.textContent=imported.files?"Private project restored locally. Approve the design again to view the source.":imported.design?"Design restored locally. Review again to approve.":"Restored six editable drafts and checklist locally. To continue with AI, write a public brief."
+      restoreHandover(imported)
     }catch{if(!closed)userMessage.textContent="Invalid AKAI handover. Existing work is unchanged."}
     finally{busy=false;file.value="";changed()}
   }
@@ -208,7 +211,7 @@
   function sync(){
     const {text,count}=context()
     updateLookup()
-    designer.lock();coder.sync()
+    designer.lock();coder.sync();memory?.sync()
     el("controls").hidden=workflow.active||!Object.hasOwn(actions,view)
     const n=selectedNotes().length
     el("attachment").hidden=!n
@@ -264,9 +267,12 @@
   consent.onchange=sync
   doc.onchange=()=>{draft.value=documents[Number(doc.value)]||""}
   draft.oninput=()=>{documents[Number(doc.value)]=draft.value;designer.resetApproval();sync()}
-  function makeHandover(){
+  function makeHandover(cloud=false){
+    let design=designer.value
+    if(cloud&&design)design={...design,screens:design.screens.map(({note,...screen})=>screen)}
+
     const text=["AKAI · Project handover",...documents.map((d,i)=>"0"+(i+1)+" · "+titles[i]+"\n"+d),
-      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")+(designer.value?"\n\nAKAI screen design v1\n"+JSON.stringify(designer.value,null,2):"")
+      "Workspace checklist\n"+stages.map((s,i)=>(steps[i].checked?"[x] ":"[ ] ")+s).join("\n")].join("\n\n")+(designer.value?"\n\nAKAI screen design v1\n"+JSON.stringify(design,null,2):"")
     parseHandover(text)
     return text
   }
@@ -294,14 +300,14 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    workflow.reset();repair.reset()
+    memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
   }
   el("clear").onclick=()=>{
     if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover and source ZIP first if needed."))return
-    clear();userMessage.textContent="Project cleared."
+    clear();userMessage.textContent="Tab cleared. Saved projects are unchanged."
   }
   exit.hidden=false
   exit.onclick=async()=>{
@@ -377,6 +383,18 @@
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return
     return ask({action:view,goal:context().text,publicConsent:true})
   }
+  memory=createMemory(el,{
+    url:origin+"/rest/v1/rpc/akai_memory",headers,closed:()=>closed,busy:()=>busy,
+    lock:value=>{busy=value;changed()},dirty,clear,parse:parseHandover,restore:restoreHandover,
+    ready:()=>Boolean(documents.length||designer.value),
+    snapshot(){
+      if(coder.pending||coder.stale)throw Error()
+      const text=makeHandover(true),files=coder.snapshot()
+      if(!Object.keys(files).length)return text
+      if(!designer.value)throw Error()
+      return privateProject(text,files)
+    }
+  })
   await ask({action:"session"})
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
 })()
