@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","integrations","coordination"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","recovery","integrations","coordination"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -248,6 +248,7 @@ for(const scenario of ["visitor","denied","active"]){
  e.deliveryConsent.checked=true;e.deliveryConsent.onchange()
  e.deliveryZip.click()
  assert.equal(blob.type,"application/zip")
+ const siteZip=new File([blob],"site.zip")
  const archive=unzipSync(new Uint8Array(await blob.arrayBuffer()))
  assert.deepEqual(Object.keys(archive),["index.html","style.css","app.js","rules.js",".nojekyll"])
  assert(!Object.values(archive).some(bytes=>strFromU8(bytes).includes("PRIVATE EDIT")))
@@ -259,7 +260,37 @@ for(const scenario of ["visitor","denied","active"]){
  assert(!backup.includes("temporary source fixture"))
  await restore(backup.replace('"app.js":','"unexpected":'))
  assert(e.message.textContent.includes("Invalid")&&!e.deliveryResults.hidden)
- await restore(backup)
+ const privateTxt=new File([backup],"private.txt")
+ const selectPair=(txt,zip)=>{
+   e.pairBackup.files=[txt];e.pairZip.files=[zip];e.pairZip.onchange()
+   return e.pairVerify.click()
+ }
+ const altered=new Uint8Array(await siteZip.arrayBuffer())
+ altered[90]^=1
+ await selectPair(privateTxt,new File([altered],"bad.zip"))
+ assert(e.pairRestore.disabled&&e.pairStatus.textContent.includes("mismatch"))
+ await selectPair(new File(["wrong"],"bad.txt"),siteZip)
+ assert(e.pairRestore.disabled&&e.releasePlan.hidden)
+ await selectPair(privateTxt,siteZip)
+ assert(!e.pairRestore.disabled&&!e.releasePlan.hidden)
+ for(const field of [e.publicFiles,e.separateHost,e.rollbackCopy]){
+   field.checked=true;field.onchange()
+ }
+ assert(e.planStatus.textContent.includes("Ready for manual"))
+ approve=false;e.pairRestore.click()
+ assert(!e.deliveryResults.hidden&&!e.releasePlan.hidden)
+ approve=true
+ e.code.click();input(e.fileSource,e.fileSource.value+"\n// later revision")
+ assert(e.releasePlan.hidden&&!e.publicFiles.checked&&e.deliveryZip.disabled)
+ e.delivery.click()
+ await selectPair(privateTxt,siteZip)
+ assert(e.releasePlan.hidden&&e.pairStatus.textContent.includes("rules.js"))
+ const stale=selectPair(privateTxt,siteZip)
+ e.pairClear.click();await stale
+ assert(e.pairRestore.disabled&&e.releasePlan.hidden)
+ await selectPair(privateTxt,siteZip)
+ e.pairRestore.click()
+ assert(e.pairRestore.disabled&&e.releasePlan.hidden&&e.deliveryZip.disabled)
  assert(!e.reviewNeeded.hidden);reviewAll();e.design.click()
  assert(e.workbench.hidden&&!e.spec.value&&e.deliveryResults.hidden&&e.deliveryZip.disabled)
  assert(!e.review.textContent.includes("saved edit")&&!e.review.textContent.includes("PRIVATE EDIT"))

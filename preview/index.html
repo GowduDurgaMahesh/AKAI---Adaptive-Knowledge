@@ -27,6 +27,7 @@ button:hover:not(:disabled){border-color:var(--accent)}button:disabled{cursor:de
 .stack{display:grid;gap:14px;min-width:0}.stack>*{min-width:0}
 textarea,select{display:block;width:100%;background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:9px;color:var(--ink)}
 textarea{resize:vertical;margin-top:7px;font-size:16px;line-height:1.5}
+input[type=file]{display:block;max-width:100%;margin-top:6px}
 input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent);vertical-align:middle;margin:0 6px 3px 0}
 nav{justify-content:flex-start;gap:5px;border-bottom:1px solid var(--line);padding-bottom:12px}
 nav button{background:none;border:none;padding:8px 11px}
@@ -293,13 +294,31 @@ nav{flex-wrap:wrap}
 <button id="deliveryBackup" disabled>Download private project</button>
 </div>
 </div>
+<section class="stack panel">
+<h3>Verify or restore a release</h3>
+<p class="sub">Download the site ZIP and private project above. Keep them together on your device. You can also select an older pair to roll back this tab.</p>
+<label>Private project (.txt)<input id="pairBackup" type="file" accept=".txt,text/plain"></label>
+<label>Original site ZIP (.zip)<input id="pairZip" type="file" accept=".zip,application/zip"></label>
+<div class="row"><button class="primary" id="pairVerify" disabled>Verify release files</button><button id="pairClear">Clear selection</button></div>
+<strong id="pairStatus" style="overflow-wrap:anywhere" role="status"></strong>
+<small>Matching verifies the site files only. Notes and documents are private and absent from the ZIP. Use trusted backups. Nothing is uploaded or executed.</small>
+<button id="pairRestore" disabled>Restore backup in this tab</button>
+<small>Restoring replaces the open project after confirmation. Review the design and run checks again. A hosted site requires a separate rollback.</small>
+<div id="releasePlan" class="stack" hidden>
+<h3>Before publishing</h3>
+<label><input type="checkbox" id="publicFiles">I reviewed all five site files for public access. The private TXT stays off the host.</label>
+<label><input type="checkbox" id="separateHost">I chose a separate publishing destination and checked that it costs ₹0.</label>
+<label><input type="checkbox" id="rollbackCopy">I kept the previous working release and commit, or this is the first release.</label>
+<strong id="planStatus" role="status"></strong>
+</div>
+</section>
 <details><summary>Publish manually on GitHub Pages</summary>
 <ol>
 <li>Review and test the extracted site in an appropriate isolated environment. Keep the last working ZIP for rollback.</li>
 <li>Only if you want a public site, use a separate public repository on GitHub Free. Never upload the private handover or replace AKAI itself.</li>
 <li>Commit the five extracted site files at the root of the publishing branch. Include the hidden .nojekyll file.</li>
 <li>In Settings → Pages, select Deploy from a branch, choose the branch and /(root), then save.</li>
-<li>Wait for a successful deployment. Check the Pages link, navigation and storage behavior. To roll back, revert the release commit and verify the previous version.</li>
+<li>Wait for a successful deployment. Check the Pages link, navigation and storage behavior. To roll back, revert the release commit on the publishing branch, wait for deployment and check the live site against your previous working version. Restoring a local backup alone cannot change a live site.</li>
 </ol>
 <small>AKAI’s invitation controls do not transfer to exported sites.</small>
 </details>
@@ -397,4 +416,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=5"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./check.js?v=16"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=1"></script><script src="./check.js?v=17"></script></body></html>

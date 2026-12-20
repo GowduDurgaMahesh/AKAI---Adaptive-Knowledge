@@ -40,9 +40,9 @@ function deliveryChecks(files,design,requirements){
   return {passed,total:tests.length,privacy:privacySummary(privacy),issues,blocks}
 }
 
-function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,runtime){
+function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,runtime,onChange=()=>{}){
   const review=el("deliveryConsent"),status=el("deliveryStatus"),panel=el("deliveryResults")
-  let checked=null,changed=false
+  let checked=null,changed=false,packaged=false
   function reason(){
     if(!designer.approved)return "Review and approve your design first."
     if(coder.stale)return "The design changed. Rebuild your files in Code first."
@@ -67,7 +67,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
     const ready=runtime.passed
     el("releaseFlow").textContent=ready?"Flow test passed for the current files.":runtime.running?"Flow test running…":"Pass the isolated flow test before packaging. Custom HTML and app scripts are unsupported."
     el("releaseRun").disabled=locked||!checked||!!checked.blocks||runtime.running
-    if(!ready)review.checked=false
+    if(!ready||!checked||checked.blocks){review.checked=false;packaged=false}
     review.disabled=locked||!checked||!!checked.blocks||!ready
     el("deliveryZip").disabled=review.disabled||!review.checked
     el("deliveryBackup").disabled=locked||!checked||!!checked.blocks
@@ -76,6 +76,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
       checked.issues.length?checked.issues.length===1?"One item needs manual review before packaging.":checked.issues.length+" items need manual review before packaging.":
       "No blocking findings. Review the site contents before packaging.":
       changed?"Files changed. Check the new version before packaging.":"Check the current source and privacy settings together.")
+    onChange()
   }
   function download(blob,name){
     const url=URL.createObjectURL(blob),a=document.createElement("a")
@@ -128,7 +129,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
     if(el("deliveryZip").disabled)return
     const files=validateDeliveryFiles(coder.snapshot())
     download(projectArchive(files,true),"AKAI-site.zip")
-    review.checked=false;sync()
+    packaged=true;review.checked=false;sync()
     status.textContent="Site ZIP prepared locally. Nothing has been published."
   }
   el("deliveryBackup").onclick=()=>{
@@ -140,5 +141,5 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
       status.textContent="Private handover prepared. Keep it out of public repositories."
     }catch{status.textContent="Check for empty documents, oversized drafts or duplicate section headings. Your files are unchanged."}
   }
-  return {sync,run:el("deliveryCheck").onclick}
+  return {sync,run:el("deliveryCheck").onclick,get packaged(){return packaged&&runtime.passed&&checked?.version===coder.version&&!checked.blocks}}
 }

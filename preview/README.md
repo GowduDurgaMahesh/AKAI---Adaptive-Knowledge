@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js, coordination.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js, coordination.js recovery.js, integrations.js, akai-status.mjs and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -164,3 +164,13 @@ Delivery → Check release → Test current files opens the isolated runner. Ret
 The local runner checks every list choice, restored form fields, navigation and fresh-session state. For library templates it also exercises simultaneous loans, a second writer changing the stock before checkout and return, and storage denial using synthetic in-memory records. The simulation cannot verify database transactions or live multi-user permissions. Unsupported HTML and app scripts stay blocked. The runner uses at most eight screens with four items each, 100,000 characters per file and an eight-second timeout. The security scan also flags AKAI revision keys.
 
 Run node preview/runtime-test.mjs, node preview/interface-test.mjs and node preview/privacy-test.mjs from the repository root. The release gate is local guidance for the template flow. It cannot certify arbitrary programs or enforce how somebody uses exported source.
+
+## Phase 30 · Release verification and local rollback
+
+1. In Delivery, run the release and isolated flow checks. Review warnings and confirm the site ZIP. Download the private handover too. Keep these two files together for each release.
+2. Select both downloads in Verify or restore a release. AKAI reads the private TXT with the existing handover parser and reproduces the deterministic ZIP from its four files plus .nojekyll. It compares every byte locally. A source ZIP, repacked ZIP or mismatched version fails. The checker never extracts uploaded archives. Equality does not establish authorship, safety or the authenticity of notes.
+3. The manual deployment checklist appears only for the current packaged release with the same handover and source. Verify the destination and cost before publishing. Keep the TXT out of public directories. AKAI never pushes a site or contacts a hosting provider from these controls.
+4. To recover a previous project, select the older matching pair and confirm Restore backup in this tab. This clears unsaved work, chat and approval state, disconnects any current cloud save and returns to design review. It leaves saved records and hosted files unchanged. Clear selection discards the pair. For a private TXT without a ZIP, use Import a handover.
+5. For a hosted rollback, revert the release commit separately on the publishing branch, wait for the deployment and verify the live pages. Previously published content can remain in history or caches.
+
+Run node preview/recovery-test.mjs to serve fictional versions on loopback and verify A → B → A. Run node preview/interface-test.mjs for file matching, review expiry, cancelled recovery, stale reads and confirmed local restoration. Neither test updates an external host.
