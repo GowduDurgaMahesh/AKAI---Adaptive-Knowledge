@@ -72,8 +72,16 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
   }
   return {session,sync,blocked,reset,invalidate,receipt,
     quotaResult(data){
-      result.textContent=data.scope===scope.value&&Number.isSafeInteger(data.remaining)&&data.remaining>0?
-        data.remaining+" free requests remaining at "+new Date(data.checked).toLocaleTimeString()+". Checked again before sending.":
-        data.message||"Quota unknown. No prompt sent."
+      if(data.scope!==scope.value||!Number.isSafeInteger(data.remaining)||!Array.isArray(data.candidates)){
+        result.textContent=data.message||"Prices unknown. No prompt sent."
+        return
+      }
+      result.textContent=[
+        "OpenRouter · "+new Date(data.checked).toLocaleString(),
+        data.remaining+" free requests reported by provider. Rechecked before each send.",
+        data.model+" — "+(data.blocked||"₹0 input, output and request"),
+        data.candidates.length+" text models listed at zero price. No automatic switch.",
+        ...data.candidates
+      ].join("\n")
     }}
 }

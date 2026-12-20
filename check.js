@@ -338,9 +338,9 @@
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
     busy=true;sync()
-    userMessage.textContent=body.action==="quota"?"Checking free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
+    userMessage.textContent=body.action==="quota"?"Checking model prices and free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
-      const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(65000)})
+      const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(85000)})
       const data=await res.json()
       if(closed)return
       if(body.action==="quota")coordination.quotaResult(data)
