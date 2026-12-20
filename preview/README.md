@@ -276,3 +276,17 @@ A supported exercise needs an unexpired task passage, an exact guide and topic, 
 - HTTP checks compare accepting any resolved response with checking response.ok on eight constructed Response objects. They do not contact a service or cover timeouts.
 
 Run node preview/execution-test.mjs with Node 24 and python3 on PATH. It tests the displayed Python code against a temporary SQLite file, including concurrent connections, replays and an injected transaction failure. Run node preview/interface-test.mjs for the browser integration and expiry. Deploy execution.js alongside learning.js.
+
+## Phase 41 · Generate and correct task rules
+
+Use this single-line brief in Roadmap.
+
+    BookNest SQLite reservations via HTTP API [limit 3] [accept 200,201,204] [retry 429,503]
+
+Build tasks, choose Knowledge gaps on R1.test, research the plan and open Testing. A fresh, matching Phase 40 route is required for each draft. Waiting tasks may preview drafts without satisfying dependencies. Task-specific rules and the fixed Phase 40 exercises have separate scores.
+
+Only explicit bracketed policies define the requested behaviour. The quantity limit is one integer from 1 to 99 per request. The HTTP accept list supports up to 32 distinct 2xx codes. The optional retry list supports up to 32 distinct 4xx or 5xx codes. Retry signals a decision only. Check idempotency and service policy before implementing retries. Quantity eligibility does not reserve stock or enforce per-account limits.
+
+The first candidate uses stock availability or the general 2xx rule. The evaluator compares its decisions with the explicit policy. A failing quantity narrows the maximum. HTTP differences are grouped by required outcome and merged into contiguous intervals. Up to two repairs are allowed, with the whole suite rerun after each. The browser tests an in-memory decision representation and renders JavaScript from it. Drafts never execute as scripts in the preview. Review the parsed policy and failed examples before using the result. No project changes, network calls for synthesis or task completion.
+
+Run node preview/synthesis-test.mjs to test emitted JavaScript for multiple policies, invalid inputs and additional boundaries. Run node preview/interface-test.mjs to check workspace integration and cleanup. Deploy synthesis.js before learning.js.

@@ -86,7 +86,7 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
     const passages=task?acquisition.retrieve(working):[]
     if(!passages.length){closeMemory();return}
     if(searchOnly)learning.suggest(query.value)
-    else learning.render(passages,query.value)
+    else learning.render(passages,query.value,task)
     const found=acquisition.retrieve(working,query.value)
     panel.hidden=false;hits.replaceChildren()
     el("memoryTaskTitle").textContent=task.id+" · "+task.title+" · "+task.status

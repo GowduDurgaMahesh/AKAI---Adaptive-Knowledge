@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","learning","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","synthesis","learning","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -158,17 +158,21 @@ for(const scenario of ["visitor","denied","active"]){
  }
  input(e.draft,"PRIVATE EDIT");approve=false;await restore(fixture);assert.equal(e.draft.value,"PRIVATE EDIT")
  approve=true;assert.equal(requests.length,before)
- input(e.goal,"Reserve a BookNest copy using Python 3.12 with SQLite and an HTTP API")
+ input(e.goal,"Reserve a BookNest copy using Python 3.12 with SQLite and an HTTP API [limit 3] [accept 200,201,204] [retry 429,503]")
  e.plan.click();e.buildTasks.click();e.research.click()
  e.gapTask.value="R1.test";e.gapTask.onchange()
  await e.collectPlan.click()
  const countBeforeExercise=requests.length
  e.useTask.click()
+ assert.equal(e.ruleDrafts.children.length,2)
+ assert(e.ruleDrafts.children.every(c=>c.children.some(n=>n.textContent.includes("checks passed"))))
+ assert(!e.review.textContent.includes("classifyStatus"))
  assert.equal(e.exerciseList.children.length,2)
  assert(e.exerciseList.children.every(c=>c.children.some(n=>n.textContent.includes("Passed before"))))
  assert.equal(requests.length,countBeforeExercise)
  assert(!e.review.textContent.includes("BEGIN IMMEDIATE"))
  now+=900001;window.focus()
+ assert(e.ruleLab.hidden&&!e.ruleDrafts.children.length)
  assert(e.exerciseBox.hidden&&!e.exerciseList.children.length)
  input(e.goal,"localStorage library demo")
  e.plan.click();e.buildTasks.click();e.research.click()

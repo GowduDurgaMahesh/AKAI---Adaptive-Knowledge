@@ -235,6 +235,11 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <small>AKAI compares guide descriptions alone with descriptions plus passages. Type a question above for a suggested check. Scores measure guide selection only. No LLM training. Only supported built-in exercises run below.</small>
 <p role="status" id="routingSuggestion"></p>
 </section>
+<section class="stack" id="ruleLab" hidden>
+<div class="row"><h2>Task-specific rules</h2><span class="tag">Local drafts · ₹0</span></div>
+<small>Only bracketed policies set the limits. AKAI tests each decision rule in memory and turns the passing rule into JavaScript for review. No file edits or task approvals.</small>
+<div id="ruleDrafts" class="stack"></div>
+</section>
 <section class="stack" id="exerciseBox" hidden>
 <div class="row"><h3>Guided checks</h3><span class="tag">Local · ₹0</span></div>
 <small>AKAI ran built-in examples using this task’s guides. Your files, task status and release checks are unchanged.</small>
@@ -251,6 +256,9 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <div id="researchPane" class="stack" hidden>
 <div class="row"><h2>Knowledge gaps</h2><span class="tag">Local analysis · ₹0</span></div>
 <p class="sub">Task readiness tracks dependencies. Knowledge gaps show which questions still need evidence. Rules identify likely topics. Guide matches and manual notes cannot prove a skill.</p>
+<details><summary>Generate and retest a rule from the brief</summary>
+<p>Try one requirement per line. Add [limit 3] to a SQLite reservation or [accept 200,201,204] [retry 429,503] to an HTTP API. Retry is optional. Build tasks in Roadmap, research the plan, then open the matching Code or Testing task.</p>
+</details>
 <strong id="gapOverview"></strong>
 <label>Inspect task<select id="gapTask" disabled></select></label>
 <p id="gapSummary" role="status">Build tasks in Roadmap to see questions for each workspace.</p>
@@ -281,6 +289,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <details><summary>How to link requirements</summary>
 <p>R1: Search books<br>R2: Reserve a copy [after R1]<br>R3: Show a receipt [after R1, R2]</p>
 <small>Keep R numbers stable when editing. An “after” link waits for the earlier feature’s tests before the next build. The planner uses rules and keywords. Review assignments before acting.</small></details>
+<details><summary>Optional rules for Code and Testing</summary><p>Try this brief on one line. Use Knowledge gaps on the test task, then Research plan and Open in Testing.</p><p class="output">BookNest SQLite reservations via HTTP API [limit 3] [accept 200,201,204] [retry 429,503]</p></details>
 <button id="buildTasks" class="primary">Build tasks from brief</button>
 <div id="taskSummary" role="status"></div>
 <label>Show tasks<select id="taskFilter" disabled><option value="">All tasks</option><option>Ready</option><option>Waiting</option><option>Blocked</option><option>Recorded</option></select></label>
@@ -491,4 +500,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./learning.js?v=2"></script><script src="./gaps.js?v=4"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=24"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./gaps.js?v=5"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=24"></script></body></html>
