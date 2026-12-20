@@ -108,6 +108,10 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 #skipViews{position:absolute;left:-10000px}
 #skipViews:focus{position:static;display:block;padding:12px}
 @media(max-width:520px){#studio .panel{padding:14px}#studio .testSummary{padding:12px}#studio .stack{gap:12px}}
+.taskCard{padding:15px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;gap:8px}
+.taskMeta{color:var(--accent);font-weight:700}
+#taskList{max-height:65vh;overflow:auto;overscroll-behavior:contain}
+#taskList button{flex:1}
 </style></head>
 <body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -235,7 +239,17 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <ul id="sourceReceipt"></ul></div>
 <small>A match means the page contains an expected phrase. Review the linked page and select the notes to share. Notes expire in 15 minutes or after the next successful AI request. Generated text can still reflect them.</small>
 </div>
-<div id="planPane" class="stack" hidden><h2>Six-part roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
+<div id="planPane" class="stack" hidden><div class="row"><h2>Task planner</h2><span class="tag">Local · ₹0</span></div>
+<p class="sub">Use one requirement per line in your project brief. Separate lines can run in parallel. Use “then” for sequential work or link specific requirements below.</p>
+<details><summary>How to link requirements</summary>
+<p>R1: Search books<br>R2: Reserve a copy [after R1]<br>R3: Show a receipt [after R1, R2]</p>
+<small>Keep R numbers stable when editing. An “after” link waits for the earlier feature’s tests before the next build. The planner uses rules and keywords. Review assignments before acting.</small></details>
+<button id="buildTasks" class="primary">Build tasks from brief</button>
+<div id="taskSummary" role="status"></div>
+<label>Show tasks<select id="taskFilter" disabled><option value="">All tasks</option><option>Ready</option><option>Waiting</option><option>Blocked</option><option>Recorded</option></select></label>
+<small>Results are your own records for this brief. They stay in this tab, expire on refresh and do not verify work or grant approval. Reopen affected tasks after file or document changes.</small>
+<div id="taskList" class="stack"></div>
+<h2>Six-part AI roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
 <div class="output" id="answer" hidden></div></div>
 <div id="documentsPane" class="stack" hidden>
 <h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Edits stay local unless you save privately. They are excluded from AI requests.</p>
@@ -440,4 +454,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./check.js?v=20"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=1"></script><script src="./check.js?v=21"></script></body></html>
