@@ -58,7 +58,7 @@ for(const scenario of ["visitor","denied","active"]){
     if(body.action==="session")return Response.json({message:"access",catalog,routing:[{scope:"planning",source:"shared",configured:true}]},{status:scenario==="active"?200:403})
     if(body.action==="quota"){
       assert.deepEqual(body,{action:"quota",scope:"planning"})
-      return Response.json({scope:"planning",remaining:3,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
+      return Response.json({scope:"planning",remaining:3,ranked:[{id:"sample/text:free",why:"fixture"},{id:"nvidia/nemotron-3.5-lightning:free",why:"fixture"}],checkedCount:2,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
     }
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
@@ -75,6 +75,12 @@ for(const scenario of ["visitor","denied","active"]){
  await e.checkQuota.click()
  assert(e.quotaResult.textContent.includes("3 free requests"))
  assert(e.quotaResult.textContent.includes("sample/text:free — ₹0"))
+ for(const id of ["consent","codeConsent","flowConsent"])e[id].checked=true
+ e.modelChoice.value="sample/text:free";e.modelChoice.onchange()
+ assert.equal(e.activeRoute.textContent,"sample/text:free")
+ assert(e.codeRoute.textContent.startsWith("nvidia/"))
+ for(const id of ["consent","codeConsent","flowConsent"])assert(!e[id].checked)
+ e.modelChoice.value="nvidia/nemotron-3.5-lightning:free";e.modelChoice.onchange()
  const reviewAll=()=>{
    e.documents.click()
    for(let i=0;i<6;i++){

@@ -19,6 +19,7 @@ function fixture(){
    return "ok"
  }
  const send=async(url,init)=>{
+   url=url.split("?")[0]
    if(url.includes("akai_access"))return Response.json({status:"active"})
    if(url.endsWith("/key"))return Response.json({data:{is_free_tier:f.free,free_model_daily_requests:{remaining:f.left}}})
    if(url.endsWith("/endpoints")){
@@ -29,9 +30,10 @@ function fixture(){
    if(url.endsWith("/models")){
      assert.equal(init.body,undefined)
      assert(!JSON.stringify(init).includes("sk-or-"))
-     return Response.json({data:f.rows},{headers:{age:String(f.age)}})
+     return Response.json({data:f.rows},{headers:{age:String(Array.isArray(f.age)?f.age.shift():f.age)}})
    }
    assert(url.endsWith("/chat/completions"))
+   f.sent=JSON.parse(init.body).model
    f.posts++
    if(f.timeout)throw Error("unknown")
    await new Promise(r=>setTimeout(r,10))
@@ -78,3 +80,24 @@ const guard=guardFor("https://db.invalid","server-only",async(url,init)=>{
 })
 assert.equal(await guard("reserve","test",1),"ok")
 console.log("Pricing, metadata isolation, stale and changed prices, quota race and persistent guard protocol passed with mock services")
+const staleOnce=Object.assign(fixture(),{age:[90,0]})
+assert.equal((await staleOnce.run()).status,200)
+assert.equal(staleOnce.posts,1)
+const alt="sample/alternate:free"
+const fake=fixture()
+fake.rows.push({...row,id:alt})
+fake.endpoints=[{model_id:alt,context_length:32768,pricing:row.pricing,supported_parameters:["response_format","max_tokens"],uptime_last_30m:99.8}]
+const report=await (await fake.run({...metadata,scope:"design"})).json()
+assert.equal(report.ranked[0].id,alt)
+assert.equal(fake.posts,0)
+assert(!(await fake.run()).ok)
+for(const approvedModel of ["sample/paid","../sample:free","unknown/model:free"]){
+ assert(!(await fake.run({...action,approvedModel})).ok)
+}
+assert.equal(fake.posts,0)
+assert((await fake.run({...action,approvedModel:alt})).ok)
+assert.equal(fake.sent,alt)
+fake.endpoints[0].pricing={...row.pricing,request:1}
+assert(!(await fake.run({...action,approvedModel:alt})).ok)
+assert.equal(fake.posts,1)
+console.log("Stale metadata recovery, changed prices, model consent and no automatic switch passed")
