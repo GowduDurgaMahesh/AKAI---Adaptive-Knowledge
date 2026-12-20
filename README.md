@@ -2,7 +2,11 @@
 
 AKAI is an invitation-only software development assistant in development. One coordinator guides a project through research, design, coding, testing, security review and release. The goal is to keep one verified project handover document after temporary research is cleared.
 
-**Status** · Source preview. There is no hosted studio URL yet. The public repository contains code and sample fixtures. Studio access requires a separate invitation once hosting is configured.
+**[Open AKAI — invite-only web preview](https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/)**
+
+Sign in with your invited GitHub account. To try fictional examples without an AI request, open **Testing → Phone and desktop sample checks**. Use only public information in AI prompts. Generated sites stay local until you publish them yourself.
+
+The hosted preview is under evaluation. [Preview source and operating notes](https://github.com/GowduDurgaMahesh/AKAI---Adaptive-Knowledge/tree/integration/nemotron-free/preview) are maintained separately from the local Studio below.
 
 ## Run a local preview
 
