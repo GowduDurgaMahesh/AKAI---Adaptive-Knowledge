@@ -264,3 +264,15 @@ The in-tab nearest-centroid classifier uses unit vectors of unique English words
 The displayed before and after scores use two different fixed examples per guide plus one unrelated input. They are small diagnostic samples, not a performance guarantee. The examples are not fit inputs or selection criteria. Scores can fall. One guide only measures recognition versus rejection. No LLM weights change. No new network calls or saved records. Leaving the workspace discards the classifier and results. Reopening rebuilds from still-valid passages under the Phase 38 expiry rules.
 
 Run node preview/learning-test.mjs and node preview/interface-test.mjs from repository root. Include learning.js with the preview scripts.
+
+## Phase 40 · Guided checks
+
+Try “Reserve one BookNest copy with Python 3.12, SQLite and an HTTP API”. Build the roadmap, inspect R1.test, research the plan, then open Testing. The task may still be waiting on dependencies. These examples neither change that status nor replace release checks.
+
+A supported exercise needs an unexpired task passage, an exact guide and topic, the approved anchor phrase and a matching Phase 39 route. The browser selects fixed routines. No passage, project or model output becomes executable. Examples and suggestions clear with the workspace.
+
+- Reservations compare stale reads with serialized stock checks and decision replay. A and B each take a read and write step. The six interleavings cover the possible step orders for two distinct requests. Additional cases cover empty and sufficient stock and repeated decisions. Two replies to one successful request represent one reservation. This is an in-memory simulation.
+- The Python example is separate. Its schema is for an empty test database. Use a unique, stable request ID per logical attempt per item. Rejected decisions also persist, so a new attempt requires a fresh ID. Production use still requires identity, authorization, retention and lock-timeout handling.
+- HTTP checks compare accepting any resolved response with checking response.ok on eight constructed Response objects. They do not contact a service or cover timeouts.
+
+Run node preview/execution-test.mjs with Node 24 and python3 on PATH. It tests the displayed Python code against a temporary SQLite file, including concurrent connections, replays and an injected transaction failure. Run node preview/interface-test.mjs for the browser integration and expiry. Deploy execution.js alongside learning.js.
