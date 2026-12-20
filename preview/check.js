@@ -40,6 +40,7 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
+  const taskBoard=createTasks(el,goal,switchView,()=>busy||closed)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
     quota:scope=>ask({action:"quota",scope})})
@@ -214,6 +215,7 @@
   }
   function sync(){
     const {text,count}=context()
+    el("buildTasks").disabled=busy||closed
     updateLookup()
     el("activeRoute").textContent=coordination.route(view)
     designer.lock();coder.sync();memory?.sync();coordination.sync()
@@ -265,6 +267,7 @@
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
     if(field===goal){
+      taskBoard.changed()
       if(documents.length)coordination.invalidate()
       designer.resetApproval();workflow.invalidate()
       if(facts.length)discard("Brief changed. Match sources again.")
@@ -310,7 +313,7 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
+    taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")

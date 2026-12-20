@@ -216,3 +216,15 @@ Choose a model per workspace in the open tab. A change clears consent. The coord
 ### 20 December 2026 · One fictional reservation check
 
 Given one BookNest copy and two concurrent requests, require at most one confirmation, zero remaining stock after success and a database safeguard. Nemotron incorrectly confirmed two. Gemma 26B was rate limited. Liquid returned an unconfirmed outcome and is excluded pending review. No retries. Apply a half-point planning penalty for that failed case and a quarter-point availability penalty for the rate limit to break otherwise equivalent scores. Revisit those small penalties with new evidence. No broad accuracy inference is justified. The default remains unchanged until a user selects a model. Metadata reports verified zero usage only when all four daily and cumulative key and BYOK usage values are explicitly zero.
+
+## Phase 35 · Local task planning
+
+Open Roadmap and use Build tasks from brief. The planner splits up to 30 requirements by lines, sentence breaks, semicolons and “then”. Use stable IDs such as R1 and R2 to track edits. “Then” links the next build to the preceding tests. An explicit example follows.
+
+    R1: Search the book catalog
+    R2: Reserve stock [after R1]
+    R3: Add a login screen
+
+Rules add design, data and identity steps where indicated. Testing and security can proceed independently after implementation. Delivery depends on both checks for every requirement. Missing links and cycles block the affected builds. Rebuilding retains unaffected records and asks before invalidating recorded work. Manual records describe user observations only. Changes outside the brief require manually reopening affected tasks. No planner records enter AI prompts, handovers or storage. Existing project controls and approvals are separate.
+
+Run node preview/tasks-test.mjs and node preview/interface-test.mjs from the repository root.

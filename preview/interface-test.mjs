@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -91,6 +91,20 @@ for(const scenario of ["visitor","denied","active"]){
  }
  const consent=()=>{e.consent.checked=true;e.consent.onchange()}
  const input=(field,text)=>{field.value=text;field.oninput()}
+ e.plan.click()
+ input(e.goal,"R1: Search books\nR2: Reserve stock [after R1]")
+ e.buildTasks.click()
+ assert(e.taskSummary.textContent.includes("2 ready"))
+ assert(e.taskList.children.length>8)
+ const firstTask=e.taskList.children[0]
+ firstTask.children.at(-2).value="Reviewed R1"
+ firstTask.children.at(-1).children[1].click()
+ assert(e.taskSummary.textContent.includes("1 recorded"))
+ assert.equal(requests.length,0)
+ input(e.goal,"R1: Updated")
+ assert.equal(e.taskList.children.length,0)
+ e.clear.click()
+ assert.equal(e.taskSummary.textContent,"")
  input(e.goal,"Library");e.send.click();assert(!requests.length)
  consent();input(e.notes,"Public fixture");assert(!e.consent.checked)
  consent();const outgoing=e.review.textContent
