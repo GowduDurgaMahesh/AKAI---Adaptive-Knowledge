@@ -13,6 +13,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     if(inflight)return inflight
     const s=state()
     if(s.emptyDraft)return "incomplete"
+    if(s.reviewPending)return "review"
     if(designer.value){
       if(!designer.approved)return "approve"
       if(coder.stale||coder.pending)return "resolve"
@@ -30,7 +31,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     if(!designer.approved||coder.pending||coder.stale||last?.version!==coder.version)last=null
     const current=last&&stage==="results"
     const progress=[
-      s.emptyDraft?"Incomplete":s.docs?"6 drafts":s.plan?"Planned":designer.value?"Local":"Brief",
+      s.emptyDraft?"Incomplete":s.reviewPending?"Review drafts":s.docs?"6 reviewed":s.plan?"Planned":designer.value?"Local":"Brief",
       designer.approved?"Approved":designer.value?"Review":"Waiting",
       coder.stale?"Outdated":coder.pending?"Proposal":current?"4 files":"Waiting",
       current?last.testing:"Waiting",
@@ -57,7 +58,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     consent.disabled=locked
     next.disabled=locked||!active||(ai&&!consent.checked)
     title.textContent=ai?requests[stage][0]:({
-      approve:"Design review",resolve:"Source needs attention",results:"Release review",
+      review:"Document review",approve:"Design review",resolve:"Source needs attention",results:"Release review",
       brief:"Project brief",incomplete:"Incomplete draft",changed:"Brief changed",local:"Local build"
     })[stage]
     if(ai){
@@ -68,6 +69,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
         "Review your documents. Only the public brief will guide the screen design. Compare the result with your drafts before approval."
     }else{
       const info={
+        review:["Review the six current drafts before continuing. No draft text goes to the model.","Open documents"],
         brief:["Enter a public description, or open Design for a local sample.","Edit brief"],
         incomplete:["Complete the empty project document before continuing.","Open documents"],
         changed:["Review prior drafts against your revised brief. Continue to keep them, or pause to regenerate them manually.","Keep earlier drafts"],
@@ -122,7 +124,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     else if(stage==="results")open("delivery")
     else if(stage==="local")local()
     else if(stage==="documents")open("plan")
-    else if(stage==="design"||stage==="incomplete")open("documents")
+    else if(stage==="design"||stage==="review"||stage==="incomplete")open("documents")
     else refresh()
     if(stage==="brief")el("goal").focus()
   }
@@ -143,7 +145,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     if(stage==="local")return local()
     if(stage==="brief")return el("goal").focus()
     if(stage==="changed"){accepted=brief();consent.checked=false;sync();return}
-    if(!Object.hasOwn(requests,stage))return open(({approve:"design",results:"delivery",resolve:"code",incomplete:"documents"})[stage])
+    if(!Object.hasOwn(requests,stage))return open(({review:"documents",approve:"design",results:"delivery",resolve:"code",incomplete:"documents"})[stage])
     const text=brief()
     if(!consent.checked||!text||text!==el("flowPayload").textContent)return
     inflight=stage;consent.checked=false;failure="";sync()

@@ -40,7 +40,9 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
-  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval())
+  const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
+    quota:scope=>ask({action:"quota",scope})})
+  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
   let tester,privacy,delivery,repair,runtime,memory
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
@@ -52,7 +54,7 @@
   workflow=createWorkflow(el,{
     designer,coder,tester,privacy,delivery,open:switchView,refresh:changed,
     state:()=>({busy:busy||closed,view,plan:!!answer.textContent,docs:documents.length===6,
-      emptyDraft:documents.some(d=>!d.trim()),outdated:source==="changed"||planSource==="changed"}),
+      reviewPending:coordination.blocked(),emptyDraft:documents.some(d=>!d.trim()),outdated:source==="changed"||planSource==="changed"}),
     sendBrief:(action,text)=>ask({action,goal:text,publicConsent:true},true)
   })
   function showGuide(){
@@ -104,6 +106,7 @@
   function restoreHandover(imported){
       clear()
       documents=imported.docs
+      if(documents.length)coordination.invalidate()
       steps.forEach((step,i)=>step.checked=imported.checks[i])
       doc.value="0";doc.onchange();editor.hidden=!documents.length
       if(imported.design)designer.mount(imported.design)
@@ -173,16 +176,16 @@
         const label=document.createElement("label"),box=document.createElement("input"),note=document.createElement("p")
         note.textContent=result.note;box.type="checkbox";box.onchange=changed
         info.textContent="Phrase matched · "+new Date(result.checked).toLocaleString()
-        label.append(box,"Use in next AI request");item.append(note,label)
-        facts.push({box,text:ref.title+" — "+result.note+" ("+ref.url+")"})
+        label.append(box,"Include in next manual chat, roadmap, document or design request");item.append(note,label)
+        facts.push({box,ref,checked:result.checked,text:ref.title+" — "+result.note+" ("+ref.url+")"})
       }else info.textContent=result.status==="unmatched"?"Expected phrase missing. Note withheld.":"Source unavailable. Note withheld."
       el("facts").append(item)
     }
     expiry=Date.now()+900000;timer=setTimeout(expire,900000)
-    status.textContent=facts.length+" of "+results.length+" matched. Select notes below, then open Chat, Roadmap or Documents."
+    status.textContent=facts.length+" of "+results.length+" matched. "+(facts.length?"Select notes for a manual request. Expires at "+new Date(expiry).toLocaleTimeString()+".":"No notes available.")
   }
   el("suggest").onclick=()=>rank(true)
-  el("drop").onclick=()=>{discard("Sources cleared.");changed()}
+  el("drop").onclick=()=>{coordination.receipt("",[]);discard("Sources cleared.");changed()}
   el("lookup").onclick=()=>{
     const ids=choices.filter(c=>c.box.checked).map(c=>c.ref.id)
     if(!busy&&!closed&&ids.length&&ids.length<=3)return ask({action:"research",ids})
@@ -211,7 +214,7 @@
   function sync(){
     const {text,count}=context()
     updateLookup()
-    designer.lock();coder.sync();memory?.sync()
+    designer.lock();coder.sync();memory?.sync();coordination.sync()
     el("controls").hidden=workflow.active||!Object.hasOwn(actions,view)
     const n=selectedNotes().length
     el("attachment").hidden=!n
@@ -224,7 +227,7 @@
     el("review").textContent=text
     el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
     send.textContent=busy?"Working…":view==="documents"&&documents.length?"Regenerate six documents":actions[view]
-    send.disabled=busy||closed||!consent.checked||!goal.value.trim()||text.length>8000
+    send.disabled=busy||closed||(view==="design"&&coordination.blocked())||!consent.checked||!goal.value.trim()||text.length>8000
     for(const field of [goal,notes,turn,consent,draft,doc,el("forget"),el("clear"),...Object.keys(actions).map(el)])field.disabled=busy
     el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
   }
@@ -259,14 +262,19 @@
   el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
-    if(field===goal){designer.resetApproval();workflow.invalidate()}
+    if(field===goal){
+      if(documents.length)coordination.invalidate()
+      designer.resetApproval();workflow.invalidate()
+      if(facts.length)discard("Brief changed. Match sources again.")
+      coordination.receipt("",[])
+    }
     if(field!==turn){if(source)source="changed";if(planSource)planSource="changed"}
     changed()
     if(view==="documents"&&source||view==="plan"&&planSource)userMessage.textContent="Inputs changed. Existing drafts are unchanged."
   }
   consent.onchange=sync
-  doc.onchange=()=>{draft.value=documents[Number(doc.value)]||""}
-  draft.oninput=()=>{documents[Number(doc.value)]=draft.value;designer.resetApproval();sync()}
+  doc.onchange=()=>{draft.value=documents[Number(doc.value)]||"";coordination.sync()}
+  draft.oninput=()=>{coordination.invalidate(Number(doc.value));documents[Number(doc.value)]=draft.value;designer.resetApproval();sync()}
   function makeHandover(cloud=false){
     let design=designer.value
     if(cloud&&design)design={...design,screens:design.screens.map(({note,...screen})=>screen)}
@@ -290,7 +298,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
-    discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
+    coordination.receipt("",[]);discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
   el("forget").onclick=()=>{
@@ -300,7 +308,7 @@
   }
   const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
-    memory?.reset();workflow.reset();repair.reset()
+    coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
@@ -326,18 +334,23 @@
     historyBox.scrollTop=historyBox.scrollHeight
   }
   async function ask(body,guided=false){
+    const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
     busy=true;sync()
-    userMessage.textContent=body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
+    userMessage.textContent=body.action==="quota"?"Checking free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
       const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(65000)})
       const data=await res.json()
       if(closed)return
+      if(body.action==="quota")coordination.quotaResult(data)
       if(!res.ok){
         if([401,403].includes(res.status)){clear();studio.hidden=true}
         userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
         return
       }
+      if(body.action==="quota"){userMessage.textContent=data.message;return}
       if(body.action==="code"){
+        coordination.receipt("",[])
+        notes.value="";discard("Temporary sources cleared after generation.")
         coder.receive(data)
         userMessage.textContent="Review the proposal before applying it. No code was run."
         return
@@ -350,14 +363,14 @@
       }
       if(!["documents","design"].includes(body.action)&&typeof data.message!=="string")throw Error()
       if(body.action==="session"){
-        catalog=data.catalog||[];rank(false);el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
+        coordination.session(data);catalog=data.catalog||[];rank(false);el("intro").hidden=true;studio.hidden=false;userMessage.textContent=data.message
       }else if(body.action==="design"){
         designer.mount(data.design)
         userMessage.textContent="Screen plan ready. Follow the buttons and review each screen."
       }else if(body.action==="documents"){
         designer.resetApproval()
         if(!Array.isArray(data.documents)||data.documents.length!==6||!data.documents.every(d=>typeof d==="string"&&d.trim()))throw Error()
-        documents=data.documents;source="ready";doc.value="0";doc.onchange();editor.hidden=false
+        documents=data.documents;coordination.invalidate();source="ready";doc.value="0";doc.onchange();editor.hidden=false
         userMessage.textContent="Six drafts ready. Review each before exporting."
       }else if(body.action==="chat"){
         const user=turn.value.trim()||"Review the current project brief and ask what is missing."
@@ -369,11 +382,12 @@
         answer.textContent=data.message;answer.hidden=false;planSource="ready"
         userMessage.textContent="Roadmap ready. Review before using it."
       }
-      if(!guided&&body.action!=="session"){
+      if(body.action!=="session")coordination.receipt(body.action,used)
+      if(body.action!=="session"){
         notes.value="";discard("Temporary sources cleared after generation.")
       }
       return true
-    }catch{if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
+    }catch{if(body.action==="quota")coordination.quotaResult({});if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
     finally{busy=false;changed()}
   }
   send.onclick=()=>{
