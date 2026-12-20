@@ -4,15 +4,16 @@ if(window.parent!==window && self.origin==="null"){
     if(event.source!==parent||event.origin!==location.origin||!event.ports[0])return
     const port=event.ports[0], {project,decisions}=event.data
     const steps=[]
-    let pending="startup"
+    let pending="startup",denied=null
     function finish(failure){
-      port.postMessage({steps,failure})
+      port.postMessage({steps,failure,denied})
       port.close()
     }
     try{
       document.getElementById("design-data").textContent=JSON.stringify(project)
       decide=({action,active})=>{
         const index=["checkout","return","continue"].indexOf(action)*2+Number(active)
+        if(decisions[index]===false)denied=index
         return {allowed:decisions[index]===true,message:""}
       }
       runProject(null)

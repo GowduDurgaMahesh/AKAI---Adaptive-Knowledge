@@ -224,6 +224,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   const source=el("fileSource"), prompt=el("codePrompt"), consent=el("codeConsent")
   const candidate=el("candidate"), mode=el("buildMode")
   let temporary=false,version=0,files={}, revision=null, path=projectFiles[0]
+  let afterApply=null
   const stale=()=>revision!==null&&revision!==designer.revision
   const tabs=projectFiles.map(name=>{
     const b=document.createElement("button")
@@ -238,6 +239,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   })
   function sync(){
     const locked=busy()||!designer.approved
+    if(!candidate.value)afterApply=null
     const count=projectFiles.filter(name=>files[name]?.trim()).length
     el("code").disabled=busy()
     el("toDesign").disabled=busy()
@@ -326,8 +328,10 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
       if(candidate.value===projectSource(designer.value,true)[path])temporary=true
       else if(candidate.value===projectSource(designer.value,false)[path])temporary=false
     }
+    const retest=afterApply
     write(candidate.value)
     onApplied?.(path,previous,memory)
+    retest?.()
   }
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
   return {sync,
@@ -335,8 +339,9 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     get selected(){return path},
     get memoryOnly(){return temporary},
     proposal:()=>({path,value:candidate.value}),
-    preview(name,value){
+    preview(name,value,onAccept=null){
       if(busy()||!designer.approved||stale()||candidate.value||!projectFiles.includes(name))return
+      afterApply=onAccept
       path=name;consent.checked=false;candidate.value=value;show()
       el("proposal").scrollIntoView?.({block:"center"})
     },
