@@ -1,6 +1,6 @@
 # Invite-only coordinator preview
 
-This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
+This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. It leaves Studio and the project database unchanged. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.
 
@@ -103,3 +103,24 @@ After design approval and file preparation, choose Testing → Run flow test. Th
 Custom app.js and HTML are skipped. CSS, message wording, persistence, other list items and arbitrary JavaScript are outside coverage. Review in Code opens the existing repair checks. Rerun after applying changes. Flow results are separate from static delivery checks and do not certify release readiness.
 
 Run node preview/runtime-test.mjs from the repository root, optionally supplying a fictional library private handover as the first argument.
+
+## Phase 25 · Review and retest
+
+In Testing, run a flow. A blocked supported transition offers Preview rule change. Check whether the restriction is intentional. The proposed rules.js adds explicit exceptions for the affected action and loan state. If the standard library also blocks another valid loan transition, the preview names both changes. The previous rules stay in place for all other cases. Review the complete proposal and static comparison. Discard it to keep the current file or confirm Apply proposal for a single local replacement. Each approved flow repair reruns static checks, privacy, delivery checks and one isolated flow test. A further failure needs a separate decision. Undo last proposal in Code restores the previous file until another edit. Rerun the flow after undo.
+
+This feature uses no AI or remote repair endpoint. It does not diagnose arbitrary JavaScript, change intentional policies without approval or certify a full application. Unsupported templates, timeouts and screen structure problems require manual review. Run node preview/runtime-test.mjs and node preview/interface-test.mjs with the existing optional fictional fixtures to verify behavior.
+
+## Proposed path to a first software release
+
+The original implementation plan ends at Phase 14. Phases 15–25 extended the hosted preview. These six proposed milestones consolidate outstanding acceptance work. Their numbers are estimates, with each exit dependent on successful verification at zero mandatory cost.
+
+| Phase | Scope | Evidence required |
+| --- | --- | --- |
+| 26 | Connect the preview and Studio project lifecycle | An invited owner resumes a private revision from the single handover. A second account cannot access it. Revocation and cleanup work. |
+| 27 | Coordinator, knowledge and credentials | Verify source provenance, expiry, document version gates, workspace keys, quota stops and private data boundaries across actual requests. |
+| 28 | Design, code and external integrations | Verify editable Figma output, reviewed GitHub changes, scoped external API access and supported OAuth, MCP and local tools. Document unavailable free capabilities. |
+| 29 | Broader execution and security | Verify isolated tests beyond the template, resource limits, permissions, multi-user inventory, concurrent writes and revision-bound findings. |
+| 30 | Approved delivery and recovery | Verify an authorised generated site, rejected and stale approvals, rollback, handover readback and temporary data cleanup. |
+| 31 | Acceptance and launch | Repeat portfolio, inventory and return journeys on phone and desktop. Verify accessibility, invitations, denial, both GitHub links, backup recovery and a zero-cost production release. |
+
+A missing proof stays open. A mandatory feature without a sustainable free route blocks that scope until the owner chooses an alternative. Expansion beyond software development is separate.

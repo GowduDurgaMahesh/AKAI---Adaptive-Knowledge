@@ -8,6 +8,7 @@ const script=["acorn.min","testing","privacy","delivery","workflow","repair","ru
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
+  remove(){}
   setSelectionRange(start,end){this.selection=[start,end]}
   setAttribute(k,v){this[k]=v}
   add(o){this.children.push(o)}
@@ -19,8 +20,16 @@ for(const scenario of ["visitor","denied","active"]){
  const e=Object.fromEntries(Array.from(html.matchAll(/id="(\w+)"/g),m=>[m[1],new Element()]))
  const window={};const location={origin:"https://gowdudurgamahesh.github.io",pathname:"/AKAI---Adaptive-Knowledge/",search:scenario==="visitor"?"":"?code=test"}
  const requests=[]
+ const channels=[]
+ class MessageChannel{
+   constructor(){
+     this.port1={close(){}}
+     this.port2={}
+     channels.push(this.port1)
+   }
+ }
  let proposal="function decide(input){return {allowed:true,message:''}}",fail=false,approve=true,blob,timer,now=Date.now()
- await vm.runInNewContext(script,{getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
+ await vm.runInNewContext(script,{MessageChannel,getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
   document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextEncoder,TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
@@ -247,6 +256,39 @@ for(const scenario of ["visitor","denied","active"]){
    e.repairUndo.click();assert(e.fileSource.value.includes("localStorage")&&e.deliveryConsent.disabled)
    memoryFix();e.acceptFile.click();assert(!e.fileSource.value.includes("localStorage"))
    assert.equal(requests.length,count)
+   e.fileTabs.children[3].click()
+   const original=e.fileSource.value
+   const blocked='function decide(input){if(input.action==="checkout"&&!input.active)return {allowed:false,message:"Hold"}\n'+original.slice(original.indexOf("{")+1)
+   input(e.fileSource,blocked)
+   function simulateFailure(){
+     e.testing.click();e.runtimeStart.click()
+     channels.at(-1).onmessage({data:{steps:["startup"],failure:"screen 2",denied:0}})
+     assert(!e.flowFix.hidden)
+     e.previewFlowFix.click()
+     assert(!e.codePane.hidden&&!e.flowProposal.hidden&&!e.acceptFile.disabled)
+     assert.equal(e.fileSource.value,blocked)
+   }
+   simulateFailure()
+   e.rejectFile.click()
+   assert(!e.candidate.value&&e.flowProposal.hidden&&channels.length===1)
+   simulateFailure()
+   approve=false;e.acceptFile.click()
+   assert(e.candidate.value&&channels.length===2)
+   approve=true;e.acceptFile.click()
+   assert(!e.testingPane.hidden&&channels.length===3&&e.flowProposal.hidden)
+   channels.at(-1).onmessage({data:{steps:["startup","checkout"],failure:"",denied:null}})
+   assert(e.runtimeState.textContent.includes("Previously blocked at screen 2")&&e.flowFix.hidden)
+   assert(!e.repairUndo.hidden&&e.testState.textContent.includes("22 passed"))
+   e.code.click();e.repairUndo.click()
+   assert.equal(e.fileSource.value,blocked)
+   assert(!e.runtimeResults.children.length)
+   e.testing.click();e.runtimeStart.click()
+   e.runtimeStop.click()
+   channels.at(-1).onmessage({data:{steps:[],failure:"screen 2",denied:0}})
+   assert(e.flowFix.hidden&&e.runtimeState.textContent.includes("Stopped"))
+   e.code.click();input(e.fileSource,original)
+   assert.equal(requests.length,count)
+   console.log("Local diagnosis, discard, declined replacement, approval, one retest, undo and cancellation passed")
    console.log("Restored private project, local memory repair, confirmation, undo and validation passed")
  }
  // Restored work must use only local steps, without replacing edited files.

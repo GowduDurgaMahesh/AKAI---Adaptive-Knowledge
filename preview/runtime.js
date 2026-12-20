@@ -23,9 +23,36 @@ function runtimePlan(files,design){
   return {project:{brand:"Demo",library:template.library,screens},decisions:table.map(row=>row.allowed)}
 }
 
+// Only propose an exception for a denial observed by the trusted frame.
+// A shared reject branch may serve several states. Never change its return globally.
+function suggestFlowFix(files,design,denied){
+  if(![0,3,4,5].includes(denied))return null
+  const before=runtimePlan(files,design)
+  if(before.decisions[denied]!==false||(!before.project.library&&denied!==4))return null
+  const source=files["rules.js"]
+  const fn=acorn.parse(source,{ecmaVersion:2023}).body[0]
+  const name=source.slice(fn.params[0].start,fn.params[0].end)
+  const states=["checkout of an available copy","","","return of a borrowed copy","Continue with no active loan","Continue with an active loan"]
+  const actions=["checkout","checkout","return","return","continue","continue"]
+  // Both valid loan transitions must be enabled to clear the static library checks.
+  const indexes=[denied]
+  if(before.project.library)for(const i of [0,3])if(!before.decisions[i]&&!indexes.includes(i))indexes.push(i)
+  const guards=indexes.map(i=>'  if ('+name+'.action === "'+actions[i]+'" && '+(i%2?'':'!')+name+'.active) return {allowed:true, message:""}')
+  const at=fn.body.start+1
+  const value=source.slice(0,at)+"\n"+guards.join("\n")+"\n"+source.slice(at)
+  if(value.length>100000)return null
+  const after=runtimePlan({...files,"rules.js":value},design)
+  if(after.decisions.some((ok,i)=>ok!==(indexes.includes(i)||before.decisions[i])))return null
+  return {value,reason:"rules.js blocked "+states[denied]+". Allow "+indexes.map(i=>states[i]).join(" and ")+". All other decisions stay unchanged."}
+}
+
 function createRuntime(el,designer,coder,busy,open){
   const start=el("runtimeStart"),stop=el("runtimeStop"),status=el("runtimeState"),results=el("runtimeResults")
-  let active=null,version=null
+  const fix=el("flowFix"),preview=el("previewFlowFix"),note=el("flowProposal")
+  let active=null,version=null,suggestion=null
+  function resetFix(){
+    suggestion=null;fix.hidden=true;el("flowCause").textContent=""
+  }
   function dispose(){
     if(!active)return
     clearTimeout(active.timer)
@@ -34,12 +61,14 @@ function createRuntime(el,designer,coder,busy,open){
     active=null
   }
   function sync(){
+    if(!coder.pending){note.hidden=true;note.textContent=""}
     const locked=busy()||!designer.approved||coder.stale||coder.pending
     if(version!==null&&(version!==coder.version||!designer.approved||coder.stale||coder.pending)){
-      dispose();version=null;results.replaceChildren()
+      dispose();resetFix();version=null;results.replaceChildren()
       status.textContent="Project changed. Run a new test after approval."
     }
     if(version===null)status.textContent=locked?"Approve a design and resolve pending changes first.":"Ready for a local test. Prepare all four files in Code."
+    preview.disabled=locked||!!active||!suggestion
     start.disabled=locked||!!active
     stop.hidden=!active
     el("runtimeReview").disabled=locked||!!active
@@ -49,15 +78,33 @@ function createRuntime(el,designer,coder,busy,open){
   }
   stop.onclick=()=>finish("Stopped. Temporary data cleared.")
   el("runtimeReview").onclick=()=>{if(!busy()){open("code");el("repairRun").click()}}
-  start.onclick=()=>{
+  preview.onclick=()=>{
+    sync()
+    if(preview.disabled)return
+    const {value,reason,failure}=suggestion
+    const from=version
+    open("code")
+    coder.preview("rules.js",value,()=>{
+      if(coder.version!==from+1||!designer.approved||coder.stale)return
+      open("testing")
+      run("Previously blocked at "+failure+" · Retest · ")
+      el("runtimeBox").scrollIntoView?.({block:"center"})
+    })
+    if(coder.pending){
+      note.textContent=reason+" Applying this proposal reruns the sandbox once. You can undo it in Code."
+      note.hidden=false
+    }
+  }
+  start.onclick=()=>run()
+  function run(prefix=""){
     sync()
     if(start.disabled)return
-    results.replaceChildren()
+    resetFix();results.replaceChildren()
     version=coder.version
     let plan
     try{plan=runtimePlan(coder.snapshot(),designer.value)}
     catch(error){finish("Skipped. "+error.message);return}
-    status.textContent="Testing screen interactions locally…"
+    status.textContent=prefix+"Testing screen interactions locally…"
     try{
       const frame=document.createElement("iframe")
       frame.hidden=true
@@ -77,13 +124,21 @@ function createRuntime(el,designer,coder,busy,open){
         }
         if(data.failure){
           const hint=data.failure==="coverage"?"Check that all screens are reachable.":"Check screen links, list items and the matching action in rules.js."
-          finish("Failed at "+data.failure+". "+hint)
-        }else finish(data.steps.length+" interactions and checks passed · temporary data cleared.")
+          try{
+            const change=suggestFlowFix(coder.snapshot(),designer.value,data.denied)
+            if(change){
+              suggestion={...change,failure:data.failure}
+              el("flowCause").textContent=change.reason
+              fix.hidden=false
+            }
+          }catch{resetFix()}
+          finish(prefix+"Failed at "+data.failure+". "+(suggestion?"A rule change is available for review.":hint))
+        }else finish(prefix+data.steps.length+" interactions and checks passed · temporary data cleared.")
       }
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=1"
+      frame.src="./runtime.html?v=2"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.")}
   }
