@@ -76,7 +76,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
         approve:["Visit every screen and confirm approval. This will fill missing files and run local checks. No source will be uploaded or executed.","Review screens"],
         resolve:[coder.pending?"Apply or discard the pending proposal before continuing.":"The design changed. Review your edits and rebuild in Code before continuing.","Review source"],
         local:[localError?"Local checks stopped. Review the files before retrying.":"Fill only missing files, then run testing, privacy and release checks locally.","Build and check locally"],
-        results:[last?.blocks?"Fix the blocking findings in Delivery, then rerun the workflow.":last?.warnings?"Review the findings before downloading. Nothing was published.":"Checks complete. Review the files before downloading. Nothing was published.","Open delivery"]
+        results:[last?.blocks?"Fix the blocking findings in Delivery, then rerun the workflow.":last?.warnings?"Review the findings and run the flow test in Delivery. Nothing was published.":"Static checks complete. Run the flow test in Delivery before packaging. Nothing was published.","Open delivery"]
       }[stage]
       status.textContent=info[0];next.textContent=info[1]
       if(stage==="results"&&s.view==="delivery")next.disabled=true

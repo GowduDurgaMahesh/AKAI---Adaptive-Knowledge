@@ -279,6 +279,9 @@ nav{flex-wrap:wrap}
 <div class="stack" id="deliveryIssues"></div>
 <div class="stack panel">
 <h3>Site files</h3>
+<strong id="releaseFlow" role="status"></strong>
+<button id="releaseRun">Test current files</button>
+<small>Return to Delivery after the test. For an unchecked source copy, use Code.</small>
 <small>index.html · style.css · app.js · rules.js · .nojekyll</small>
 <p class="sub">Screen text and any values you wrote in these files will be visible on a public site. Static checks can miss issues.</p>
 <label><input id="deliveryConsent" type="checkbox"> I reviewed the files and any warnings. Prepare the site ZIP on this device only.</label>
@@ -335,7 +338,7 @@ nav{flex-wrap:wrap}
 </div>
 <section id="runtimeBox" class="stack testSummary">
 <h3>Sandboxed flow test</h3>
-<p>Try the first list item, sample form entries and Back. Library projects also check borrowing and returns. Each run starts with empty temporary storage.</p>
+<p>Check every list selection, form values after Back and a fresh session. Library tests also verify that returning one copy leaves other loans unchanged. Each run starts with empty temporary storage.</p>
 <small>Uses the standard AKAI app with sample labels and decisions from simple rules. Custom app scripts and HTML are skipped. Styling, custom messages and saved data are outside this test.</small>
 <div class="row"><button class="primary" id="runtimeStart">Run flow test</button><button id="runtimeStop" hidden>Stop test</button><button id="runtimeReview">Review in Code</button></div>
 <strong id="runtimeState" role="status">Approve a design and prepare four files to begin.</strong>
@@ -358,7 +361,7 @@ nav{flex-wrap:wrap}
 <h2>Coding workspace</h2>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
-<div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download ZIP</button></div>
+<div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download unchecked source ZIP</button></div>
 <p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
 <div class="stack testSummary">
 <div class="row"><h3>Review and repair</h3><button id="repairRun">Check requirements</button></div>
@@ -394,4 +397,4 @@ nav{flex-wrap:wrap}
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=2"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=2"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./check.js?v=15"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=5"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=1"></script><script src="./integrations.js?v=1"></script><script src="./check.js?v=16"></script></body></html>

@@ -40,7 +40,7 @@ function deliveryChecks(files,design,requirements){
   return {passed,total:tests.length,privacy:privacySummary(privacy),issues,blocks}
 }
 
-function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
+function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,runtime){
   const review=el("deliveryConsent"),status=el("deliveryStatus"),panel=el("deliveryResults")
   let checked=null,changed=false
   function reason(){
@@ -51,7 +51,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
   }
   function sync(){
     const why=reason()
-    if(why||checked&&checked.version!==coder.version){
+    if(why||checked&&(checked.version!==coder.version||checked.inputs!==JSON.stringify(requirements?.()))){
       changed=!why
       checked=null
       review.checked=false
@@ -64,7 +64,11 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
     el("deliveryCheck").disabled=locked
     el("deliveryCheck").textContent=checked||changed?"Check again":"Check release"
     panel.hidden=!checked
-    review.disabled=locked||!checked||!!checked.blocks
+    const ready=runtime.passed
+    el("releaseFlow").textContent=ready?"Flow test passed for the current files.":runtime.running?"Flow test running…":"Pass the isolated flow test before packaging. Custom HTML and app scripts are unsupported."
+    el("releaseRun").disabled=locked||!checked||!!checked.blocks||runtime.running
+    if(!ready)review.checked=false
+    review.disabled=locked||!checked||!!checked.blocks||!ready
     el("deliveryZip").disabled=review.disabled||!review.checked
     el("deliveryBackup").disabled=locked||!checked||!!checked.blocks
     status.textContent=why||(checked?
@@ -79,6 +83,13 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   el("deliveryGo").onclick=()=>open(designer.approved?"code":"design")
+  el("releaseRun").onclick=()=>{
+    sync()
+    if(el("releaseRun").disabled)return
+    open("testing")
+    runtime.run()
+    el("runtimeBox").scrollIntoView?.({block:"center"})
+  }
   el("deliveryTests").onclick=()=>open("testing")
   el("deliveryPrivacy").onclick=()=>open("security")
   el("deliveryCheck").onclick=()=>{
@@ -90,7 +101,7 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements){
     sync()
     try{
       const result=deliveryChecks(files,designer.value,requirements?.())
-      checked={...result,version:coder.version}
+      checked={...result,version:coder.version,inputs:JSON.stringify(requirements?.())}
       el("deliveryTotals").textContent="Static checks · "+result.passed+" of "+result.total+" passed\nPrivacy · "+result.privacy
       for(const row of result.issues){
         const card=document.createElement("div"),title=document.createElement("strong")
