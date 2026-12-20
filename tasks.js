@@ -108,7 +108,7 @@ function taskStates(tasks){
     return {...t,status,reason:errors.get(t.id)||(pending.length?"Waiting for "+pending.join(", "):"")}
   })
 }
-function createTasks(el,goal,open,busy){
+function createTasks(el,goal,open,busy,gaps){
   const list=el("taskList"),summary=el("taskSummary"),filter=el("taskFilter")
   const views=["documents","design","code","testing","security","delivery"]
   const names=["Coordinator","Design","Coding","Testing","Security","Delivery"]
@@ -117,6 +117,7 @@ function createTasks(el,goal,open,busy){
   function render(){
     list.replaceChildren()
     const rows=taskStates(tasks)
+    gaps?.set(rows)
     const count=s=>rows.filter(t=>t.status===s).length
     summary.textContent="Revision "+revision+" · "+rows.length+" tasks · "+count("Ready")+" ready · "+count("Waiting")+" waiting · "+count("Blocked")+" blocked · "+count("Recorded")+" recorded"
     const visible=rows.filter(t=>!filter.value||filter.value===t.status)
@@ -158,17 +159,18 @@ function createTasks(el,goal,open,busy){
         if(!confirm("Reopen "+t.id+" and clear its dependent completion records?"))return
         invalidateTasks(tasks,new Set([t.id]));render()
       })
+      button("Knowledge gaps · "+t.id,()=>gaps?.show(t.id))
       card.append(actions);list.append(card)
     }
   }
   function reset(){
     notes.clear();tasks=[];source="";revision=0;list.replaceChildren();summary.textContent=""
-    filter.value="";filter.disabled=true
+    gaps?.set([]);filter.value="";filter.disabled=true
   }
   function changed(){
     if(!tasks.length)return
     if(source===goal.value){filter.disabled=false;render();return}
-    list.replaceChildren();filter.disabled=true
+    gaps?.set([]);list.replaceChildren();filter.disabled=true
     summary.textContent="Brief changed. Rebuild to recheck dependencies and keep unaffected results."
   }
   filter.onchange=render

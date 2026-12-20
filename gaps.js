@@ -1,0 +1,119 @@
+// Local evidence only. A guide, manual record, or model claim cannot pass a check.
+function assessTask(task,{facts=[],checks=[],flow=false}={}){
+  const items=[],text=task.text,part=task.id.split(".")[1]||"release"
+  const has=re=>re.test(text)
+  function need(topic,question,proof,guide="",check=""){
+    const match=facts.find(f=>guide&&f.ref.id===guide)
+    const rows=checks.filter(r=>check&&r.name===check)
+    const passed=check==="flow"?flow:rows.length>0&&rows.every(r=>r.state==="Pass")
+    const state=passed?"Checked":rows.length?rows.some(r=>r.state==="Fail")?"Failed check":"Review needed":match?"Guide matched":guide?"Research":"Evidence needed"
+    items.push({topic,question,proof,guide,check,state,reference:match?.ref.title||"",checked:match?.checked})
+  }
+  const python=has(/\bpython\b/i),node=has(/\bnode(?:\.js|js)?\b/i)
+  const stock=has(/\b(stock|reserv\w*|check[ -]?out|booking\w*|inventory)\b/i)
+  const screen=has(/\b(website|html|css|browser|screen\w*|form\w*|web|page\w*|dashboard|ui)\b/i)
+  const api=has(/\b(api|webhooks?|oauth|mcp|http|fetch)\b/i)
+  if(part==="spec"){
+    need("Success criteria","Who uses this feature and what outcome must be observable?",task.check)
+    if(stock)need("Reservation policy","Can a waiting list count as a confirmed reservation?","Document the maximum confirmations per available unit and the losing request’s response.")
+  }
+  if(part==="design"){
+    need("Responsive layout","Which controls need to remain visible on the smallest supported screen?","Review the design at narrow and wide widths.","layout")
+    need("Accessible interaction","How will keyboard and screen reader users complete this action?","Verify names, focus order and error recovery.","labels")
+  }
+  if(part==="data"){
+    need("Data contract","Which fields, owners and constraints belong in the schema?","Review types, ownership rules and invalid input handling.")
+    if(has(/\bsqlite\b/i)&&python)need("SQLite parameter binding","How should this Python version bind values safely?","Test a value containing quotes without changing the query.","sqlite")
+  }
+  if(part==="access"||part==="privacy"){
+    need("Access boundaries","Who may read or change this record after access is revoked?","Show denied requests from another account and a revoked session.",has(/\b(supabase|postgres\w*|rls)\b/i)?"rls":"")
+    if(screen)need("Safe text rendering","How is untrusted text displayed without interpreting markup?","Check that a markup fixture stays plain text.","text")
+    if(part==="privacy")need("Data lifetime","What leaves the device, where is it retained and when is it removed?","Trace the data and verify cleanup.")
+  }
+  if(["build","test","data"].includes(part)){
+    if(stock)need("Concurrent reservations","How will two simultaneous requests compete for one remaining unit?","Run both requests against the same record. Require one confirmed reservation, one rejection and zero units left. Repeat a request to check duplicate handling.")
+    if(api)need("Service contract","Which API version, permissions, limits and error responses apply?","Test success, denial, timeout and safe retries.",has(/\b(fetch|browser|http|rest)\b/i)?"fetch":"")
+    if(has(/\b(localstorage|browser storage)\b/i))need("Storage scope","What may persist after the tab closes?","Check reopening and clearing without retaining private fields.","storage")
+    for(const name of ["Python","Node.js","Django","FastAPI","React","Vue","Flask","PostgreSQL","SQLite"]){
+      const key=name==="Node.js"?"node(?:\\.js|js)?":name
+      const matches=[...text.matchAll(new RegExp("\\b"+key+"\\b(?:\\s*(?:v|version\\s*)?(\\d+(?:\\.\\d+)*))?","gi"))]
+      if(!matches.length)continue
+      const versions=[...new Set(matches.map(m=>m[1]).filter(Boolean))]
+      need(name+" compatibility",versions.length>1?"Which target is required for "+name+" ("+versions.join(", ")+")?":versions.length?"Which "+name+" "+versions[0]+" APIs and dependencies apply here?":"Which "+name+" version is installed and supported?","Confirm the environment and version-specific documentation. Run a minimal example in that environment.")
+    }
+    const library=text.match(/\b(?:using|with|via)\s+([A-Za-z][\w.-]{1,48})\s+(?:v(?:ersion\s*)?)?(\d+(?:\.\d+)*)/i)
+    if(!library){
+      const custom=text.match(/\b(?:using|via)\s+([A-Z][a-zA-Z0-9_-]{1,39})\b/)
+      if(custom&&!items.some(i=>i.topic.startsWith(custom[1]))){
+        need("Library contract","Which version of "+custom[1]+" is required and what are its inputs, outputs and failure modes?","Pin a version, review its API contract and test an invalid input.")
+      }
+    }
+    if(library&&!items.some(i=>i.topic.toLowerCase()===library[1].toLowerCase()+" compatibility"))
+      need("Library contract","What inputs, return values and exceptions does "+library[1]+" "+library[2]+" support?","Check versioned documentation and exercise a valid and invalid call.")
+  }
+  if(part==="build"){
+    need("Implementation contract","What inputs, output and edge cases must the implementation handle?",task.check)
+    if(screen&&!python&&!node){
+      need("Browser file wiring","Does the current generated shell link the expected files?","Run the local page wiring check.","","Page wiring")
+      need("Screen links","Can the generated navigation reach each configured screen?","Run the static navigation check.","","Screen navigation")
+    }
+  }
+  if(part==="test"){
+    need("Regression testing","Which positive, negative and boundary cases prove this requirement?","Record actual results on fresh inputs for the current revision.",python?"unittest":node?"node":"")
+    if(screen&&!python&&!node)need("Template interaction","Did the supported browser template pass its isolated flow?","Run the isolated browser test. Its scope excludes backend behaviour.","","flow")
+  }
+  if(part==="release"){
+    need("Deployment target","Which approved host supports this stack at zero cost?","Confirm current limits and the target’s runtime before publishing.")
+    need("Recovery","How can the previous working revision be restored?",task.check)
+  }
+  return items
+}
+
+function createGapPanel(el,{open,evidence,selectGuides,busy}){
+  const picker=el("gapTask"),list=el("gapList"),summary=el("gapSummary"),match=el("gapGuides")
+  let tasks=[],selected="",guides=[]
+  function render(){
+    list.replaceChildren();guides=[];match.hidden=true
+    const task=tasks.find(t=>t.id===selected)
+    if(!task){el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
+    const info=evidence(),items=assessTask(task,info)
+    const total=tasks.flatMap(t=>assessTask(t,info))
+    const unverified=total.filter(i=>i.state!=="Checked")
+    el("gapOverview").textContent=tasks.length+" tasks · "+new Set(unverified.map(i=>i.topic)).size+" topics with open questions · "+new Set(unverified.filter(i=>i.state==="Research").map(i=>i.guide)).size+" relevant guides to check"
+
+    guides=[...new Set(items.filter(i=>i.state==="Research").map(i=>i.guide))].slice(0,3)
+    match.hidden=!guides.length
+    const passed=items.filter(i=>i.state==="Checked").length
+    summary.textContent=task.id+" · "+task.status+" in plan · "+(items.length-passed)+" open questions · "+passed+" checks passed"
+    function line(parent,tag,text,cls=""){
+      const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n)
+    }
+    line(list,"strong",task.text)
+    if(task.reason)line(list,"small",task.reason)
+    if(task.evidence)line(list,"small","You recorded a result. It has not been independently verified.")
+    for(const i of items){
+      const card=document.createElement("article");card.className="taskCard stack"
+      line(card,"small",i.state,"taskMeta")
+      line(card,"h3",i.topic)
+      line(card,"p",i.question)
+      if(i.topic==="Concurrent reservations")line(card,"small","Earlier BookNest sample · Nemotron incorrectly confirmed two reservations. That answer is unreliable for this case.")
+      line(card,"small",i.proof)
+      if(i.check)line(card,"small","Limited to the current browser project"+(info.version!=null?" · revision "+info.version:"")+".")
+      if(i.reference)line(card,"small",i.reference+" · phrase matched "+new Date(i.checked).toLocaleString()+". Review the source and target version.")
+      else if(i.guide)line(card,"small","Suggested guide · "+(info.catalog.find(c=>c.id===i.guide)?.title||i.guide))
+      else if(!i.check)line(card,"small","No direct guide in the current catalog.")
+      list.append(card)
+    }
+  }
+  function set(rows){
+    tasks=rows;picker.replaceChildren()
+    for(const row of rows)picker.add(new Option(row.id+" · "+row.title,row.id))
+    if(!rows.some(t=>t.id===selected))selected=rows[0]?.id||""
+    picker.value=selected;picker.disabled=!rows.length
+    render()
+  }
+  picker.onchange=()=>{selected=picker.value;render()}
+  el("gapBack").onclick=()=>{if(!busy())open("plan")}
+  match.onclick=()=>{if(!busy()&&guides.length)selectGuides(guides)}
+  return {set,render,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
+}

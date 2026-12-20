@@ -233,5 +233,6 @@ function createTester(el,designer,coder,busy,open){
     link.href=url;link.download="AKAI-test-report.txt";link.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  return {sync,run:el("testStart").onclick}
+  return {sync,run:el("testStart").onclick,
+    get currentChecks(){return !reason()&&current?.version===coder.version?current?.rows||[]:[]}}
 }
