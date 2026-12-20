@@ -69,19 +69,21 @@ function assessTask(task,{facts=[],checks=[],flow=false}={}){
   return items
 }
 
-function createGapPanel(el,{open,evidence,selectGuides,busy}){
+function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   const picker=el("gapTask"),list=el("gapList"),summary=el("gapSummary"),match=el("gapGuides")
   let tasks=[],selected="",guides=[]
   function render(){
     list.replaceChildren();guides=[];match.hidden=true
     const task=tasks.find(t=>t.id===selected)
-    if(!task){el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
+    if(!task){acquisition.plan([]);el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
     const info=evidence(),items=assessTask(task,info)
     const total=tasks.flatMap(t=>assessTask(t,info))
     const unverified=total.filter(i=>i.state!=="Checked")
-    el("gapOverview").textContent=tasks.length+" tasks · "+new Set(unverified.map(i=>i.topic)).size+" topics with open questions · "+new Set(unverified.filter(i=>i.state==="Research").map(i=>i.guide)).size+" relevant guides to check"
+    const queue=researchPlan(tasks,selected,info)
+    acquisition.plan(queue)
+    el("gapOverview").textContent=tasks.length+" tasks · "+new Set(unverified.map(i=>i.topic)).size+" topics with open questions · "+queue.length+" guides mapped"
 
-    guides=[...new Set(items.filter(i=>i.state==="Research").map(i=>i.guide))].slice(0,3)
+    guides=[...new Set(items.filter(i=>i.state==="Research"&&resolveGuide(task,i,info.catalog)?.ref?.id===i.guide).map(i=>i.guide))].slice(0,3)
     match.hidden=!guides.length
     const passed=items.filter(i=>i.state==="Checked").length
     summary.textContent=task.id+" · "+task.status+" in plan · "+(items.length-passed)+" open questions · "+passed+" checks passed"
@@ -93,15 +95,28 @@ function createGapPanel(el,{open,evidence,selectGuides,busy}){
     if(task.evidence)line(list,"small","You recorded a result. It has not been independently verified.")
     for(const i of items){
       const card=document.createElement("article");card.className="taskCard stack"
-      line(card,"small",i.state,"taskMeta")
+      const route=resolveGuide(task,i,info.catalog)
+      const ref=route?.ref
+      const found=ref&&acquisition.evidence(ref.id)
+      const label=found?.status==="matched"?"Passage found · verify":route?.error?"Version or source unresolved":i.state
+      line(card,"small",label,"taskMeta")
       line(card,"h3",i.topic)
       line(card,"p",i.question)
       if(i.topic==="Concurrent reservations")line(card,"small","Earlier BookNest sample · Nemotron incorrectly confirmed two reservations. That answer is unreliable for this case.")
       line(card,"small",i.proof)
       if(i.check)line(card,"small","Limited to the current browser project"+(info.version!=null?" · revision "+info.version:"")+".")
-      if(i.reference)line(card,"small",i.reference+" · phrase matched "+new Date(i.checked).toLocaleString()+". Review the source and target version.")
-      else if(i.guide)line(card,"small","Suggested guide · "+(info.catalog.find(c=>c.id===i.guide)?.title||i.guide))
-      else if(!i.check)line(card,"small","No direct guide in the current catalog.")
+      if(route?.error)line(card,"small",route.error)
+      else if(ref){
+        const link=document.createElement("a")
+        link.href=ref.url;link.rel="noopener noreferrer";link.target="_blank";link.textContent=ref.title+" ↗";card.append(link)
+        line(card,"small",route.fit)
+        if(found?.status==="matched"){
+          line(card,"p","“"+found.excerpt+"”")
+          line(card,"small","Checked "+new Date(found.checked).toLocaleString()+" · excerpt only")
+        }else if(found)line(card,"small",found.status==="unmatched"?"No usable passage found.":"Source unavailable. Try later.")
+      }
+      if(i.reference&&(!ref||ref.id===i.guide)&&!route?.error)line(card,"small",i.reference+" · phrase matched "+new Date(i.checked).toLocaleString()+". Review the source and target version.")
+      else if(!route&&!i.check)line(card,"small","No direct guide in the current catalog.")
       list.append(card)
     }
   }
