@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","gaps"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -33,7 +33,7 @@ for(const scenario of ["visitor","denied","active"]){
    }
  }
  let proposal="function decide(input){return {allowed:true,message:''}}",fail=false,approve=true,blob,timer,now=Date.now()
- await vm.runInNewContext(script,{MessageChannel,getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
+ await vm.runInNewContext(script,{MessageChannel,getComputedStyle:()=>({lineHeight:"22px"}),window,location,URLSearchParams,AbortController,AbortSignal,history:{replaceState(){}},sessionStorage:{getItem:()=>"test",removeItem(){}},
   document:{getElementById:id=>e[id],createElement:()=>new Element()},Option:class{},TextEncoder,TextDecoder,Date:class extends Date{static now(){return now}},clearTimeout:()=>{},confirm:()=>approve,Blob,
   URL:{createObjectURL:b=>{blob=b;return "example"}},setTimeout:(fn,ms)=>{if(ms===900000)timer=fn},fetch:async(url,init)=>{
     if(url.includes("/token?"))return Response.json({access_token:"fake"})
@@ -59,6 +59,11 @@ for(const scenario of ["visitor","denied","active"]){
     if(body.action==="quota"){
       assert.deepEqual(body,{action:"quota",scope:"planning"})
       return Response.json({scope:"planning",remaining:3,ranked:[{id:"sample/text:free",why:"fixture"},{id:"nvidia/nemotron-3.5-lightning:free",why:"fixture"}],checkedCount:2,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
+    }
+    if(body.action==="acquire"){
+      assert.deepEqual(Object.keys(body).sort(),["action","ids"])
+      assert(body.ids.length<=3&&body.ids.every(id=>catalog.some(c=>c.id===id)))
+      return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),excerpt:"Public excerpt only"}))})
     }
     requests.push(body)
     if(body.action==="research")return Response.json({results:body.ids.map(id=>({id,status:"matched",checked:new Date().toISOString(),note:"temporary source fixture"}))})
@@ -158,6 +163,11 @@ for(const scenario of ["visitor","denied","active"]){
  e.gapTask.value="R1.build";e.gapTask.onchange()
  const gapLabels=()=>e.gapList.children.flatMap(c=>c.children.map(n=>n.textContent))
  assert(gapLabels().includes("Research"))
+ await e.collectPlan.click()
+ assert(gapLabels().includes("Passage found · verify"))
+ assert(!e.review.textContent.includes("Public excerpt only"))
+ e.clearPlanSources.click()
+ assert(!gapLabels().includes("Passage found · verify"))
  const nBefore=requests.length
  e.gapGuides.click()
  assert.equal(requests.length,nBefore)

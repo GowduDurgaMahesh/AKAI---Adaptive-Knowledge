@@ -236,3 +236,13 @@ Build a plan under Roadmap, then use Knowledge gaps on any task. Knowledge also 
 A current static check can establish shell wiring or navigation. An isolated flow pass establishes only the template interaction. These checks describe the current browser project and do not certify a requirement, backend, model or language. Guide matches expire with the temporary notes. Manually recorded results cannot convert a question into a passed check. No automatic network requests, generated code execution, training, or new persistent memory. Preselect relevant guides updates the existing chooser only. Use Check sources separately to retrieve them.
 
 Try “Reserve one copy using Python 3.12 with SQLite” and inspect R1.test. It should surface the single-unit race, runtime version and Python test guide. A browser flow pass cannot close the race question. Run node preview/gaps-test.mjs and node preview/interface-test.mjs from repository root.
+
+## Phase 37 · Research a plan
+
+Build the Roadmap and open Knowledge gaps on a task. Review the proposed guide list, then start Research plan. The current task goes first, followed by other mapped topics. The browser deduplicates approved IDs and processes at most nine per run in batches of three. A second run prioritizes unchecked sources and retries unresolved ones. Stop aborts the browser request and prevents further batches. Public lookups already received by the server may finish.
+
+The authenticated coordinator accepts only catalog IDs. Documentation hosts receive fixed public GETs. The IDs reveal selected topics to AKAI. No project text is included. Pinned Python 3.12–3.14 guides use minor-version paths. Conflicting or unsupported Python targets are flagged. General guides cannot confirm compatibility. Evidence uses short excerpts near configured anchors, direct links and retrieval times. This is limited retrieval, with no open web discovery or general semantic contradiction detection.
+
+The browser displays collected excerpts as plain text. They never enter model requests, saved handovers or task completion. The manual reference-note workflow remains separate. Clear plan evidence, edit the brief, clear the tab or start a model request to discard excerpts. Results expire together 15 minutes after the first batch. A source match never replaces an execution test.
+
+Run node preview/acquire-test.mjs and node preview/interface-test.mjs from the repository root.

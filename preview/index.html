@@ -233,9 +233,17 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <label>Inspect task<select id="gapTask" disabled></select></label>
 <p id="gapSummary" role="status">Build tasks in Roadmap to see questions for each workspace.</p>
 <div class="row"><button id="gapBack">Open task planner</button><button id="gapGuides" hidden>Preselect relevant guides</button></div>
+<section class="taskCard stack">
+<h3>Research the plan</h3>
+<small>Start once to check up to nine public guides in batches of three. AKAI prioritizes this task and skips duplicate sources. Only guide IDs go to the coordinator. No model calls.</small>
+<details><summary>Review proposed guides</summary><div id="collectPreview" class="output"></div></details>
+<div class="row"><button class="primary" id="collectPlan" disabled>Research plan</button><button id="stopPlan" hidden>Stop research</button><button id="clearPlanSources" hidden>Clear plan evidence</button></div>
+<div id="collectStatus" role="status"></div>
+<small>Excerpts are for review only. They stay in this tab for up to 15 minutes. A guide cannot pass a test. Tasks with broken dependencies are skipped.</small>
+</section>
 <div class="stack" id="gapList"></div>
 <h2>Reference guides</h2>
-<p class="sub">AKAI ranks ten official guides on this device using your brief and current message. Choose up to three. Only source IDs go to the server for this check.</p>
+<p class="sub">AKAI ranks public guides on this device using your brief and current message. Choose up to three. Only source IDs go to the server for this check.</p>
 <button id="suggest">Match my task</button>
 <div id="sources" aria-label="Documentation sources"></div>
 <div class="row"><button id="lookup" class="primary" disabled>Check sources</button><button id="drop">Clear sources</button></div>
@@ -461,4 +469,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=2"></script><script src="./gaps.js?v=1"></script><script src="./check.js?v=22"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=2"></script><script src="./gaps.js?v=2"></script><script src="./acquire.js?v=1"></script><script src="./check.js?v=23"></script></body></html>

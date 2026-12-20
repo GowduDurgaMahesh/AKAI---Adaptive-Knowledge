@@ -40,7 +40,22 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
-  const gaps=createGapPanel(el,{
+  const acquisition=createAcquisition(el,{
+    busy:()=>busy||closed,refresh:()=>gaps.render(),
+    async load(ids,signal){
+      const res=await fetch(origin+"/functions/v1/coordinator",{
+        method:"POST",headers,redirect:"error",cache:"no-store",
+        body:JSON.stringify({action:"acquire",ids}),signal:AbortSignal.any([signal,AbortSignal.timeout(21000)])
+      })
+      if(signal.aborted)return []
+      if(res.status===401||res.status===403){
+        clear();studio.hidden=true;userMessage.textContent="Access unavailable. Sign in again."
+      }
+      if(!res.ok)throw Error()
+      return (await res.json()).results
+    }
+  })
+  const gaps=createGapPanel(el,{acquisition,
     open:switchView,busy:()=>busy||closed,
     evidence:()=>({catalog,facts:expiry>Date.now()?facts:[],checks:tester?.currentChecks||[],
       flow:runtime?.passed,version:designer.approved?coder.version:null}),
@@ -152,7 +167,7 @@
   function rank(auto){
     const query=(goal.value+" "+turn.value).toLowerCase()
     const score=ref=>ref.terms.split("|").reduce((n,t)=>n+(query.includes(t)?t.length:0),0)
-    const sorted=catalog.map(ref=>({ref,score:score(ref)})).sort((a,b)=>b.score-a.score)
+    const sorted=catalog.filter(ref=>ref.terms).map(ref=>({ref,score:score(ref)})).sort((a,b)=>b.score-a.score)
     el("sources").replaceChildren()
     choices=sorted.map(({ref,score},i)=>{
       const row=document.createElement("label"),box=document.createElement("input")
@@ -198,7 +213,7 @@
     status.textContent=facts.length+" of "+results.length+" matched. "+(facts.length?"Select notes for a manual request. Expires at "+new Date(expiry).toLocaleTimeString()+".":"No notes available.")
   }
   el("suggest").onclick=()=>rank(true)
-  el("drop").onclick=()=>{coordination.receipt("",[]);discard("Sources cleared.");changed()}
+  el("drop").onclick=()=>{acquisition.clear();coordination.receipt("",[]);discard("Sources cleared.");changed()}
   el("lookup").onclick=()=>{
     const ids=choices.filter(c=>c.box.checked).map(c=>c.ref.id)
     if(!busy&&!closed&&ids.length&&ids.length<=3)return ask({action:"research",ids})
@@ -226,6 +241,7 @@
   }
   function sync(){
     const {text,count}=context()
+    acquisition.controls()
     el("buildTasks").disabled=busy||closed
     updateLookup()
     el("activeRoute").textContent=coordination.route(view)
@@ -261,7 +277,7 @@
     el("code").setAttribute("aria-pressed",String(mode==="code"))
     el("codeConsent").checked=false
     el("research").setAttribute("aria-pressed",String(mode==="research"))
-    if(mode==="research"){expire();gaps.render()}
+    if(mode==="research"){acquisition.expire();expire();gaps.render()}
     if(mode==="research"&&!facts.length&&!choices.some(c=>c.box.checked))rank(false)
     for(const name of Object.keys(actions)){
       el(name+"Pane").hidden=name!==view
@@ -279,7 +295,7 @@
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
     if(field===goal){
-      taskBoard.changed()
+      acquisition.clear();taskBoard.changed()
       if(documents.length)coordination.invalidate()
       designer.resetApproval();workflow.invalidate()
       if(facts.length)discard("Brief changed. Match sources again.")
@@ -315,6 +331,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
+    acquisition.clear()
     coordination.receipt("",[]);discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
@@ -353,6 +370,7 @@
   async function ask(body,guided=false){
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     if(body.publicConsent===true){
+      acquisition.clear();gaps.render()
       const approvedModel=coordination.route(body.action)
       if(approvedModel!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel}
     }

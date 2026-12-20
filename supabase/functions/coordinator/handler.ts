@@ -45,7 +45,7 @@ export async function handle(req:Request,shared?:string,send:typeof fetch=fetch,
  if(!/^Bearer [\w.-]+$/.test(authorization))return reply(401,"Sign in again.");
  if(!req.headers.get("content-type")?.startsWith("application/json")||Number(req.headers.get("content-length"))>50000)return reply(400,"Invalid input.");
  const body=await req.json().catch(()=>null);
- if(!body||typeof body.action!=="string"||!["session","quota","plan","chat","documents","research","design","code"].includes(body.action))return reply(400,"Unknown request.");
+ if(!body||typeof body.action!=="string"||!["session","quota","plan","chat","documents","research","acquire","design","code"].includes(body.action))return reply(400,"Unknown request.");
  const opts={redirect:"error",cache:"no-store"} as const;
  try{
  // The RPC checks auth.sessions, GitHub identity and the active AKAI account.
@@ -53,9 +53,9 @@ export async function handle(req:Request,shared?:string,send:typeof fetch=fetch,
  if(session.status===401)return reply(401,"Sign in again.");
  if(!session.ok)return reply(503,"Access check unavailable.");
  if((await session.json()).status!=="active")return reply(403,"An active AKAI invitation is required.");
- if(body.action==="research"){
+ if(body.action==="research"||body.action==="acquire"){
    if(Object.keys(body).length!==2)return reply(400,"Only source IDs are allowed.");
-   const results=await research(body.ids,send);
+   const results=await research(body.ids,send,body.action==="acquire");
    if(!results)return reply(400,"Choose one to three different catalog sources.");
    return Response.json({results},{headers});
  }
