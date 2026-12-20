@@ -60,8 +60,10 @@ function trainGuideRouter(passages){
 function createLearningPanel(el){
   const box=el("learningPanel"),examples=el("routingExamples"),summary=el("routingScore")
   const decision=el("routingDecision"),suggestion=el("routingSuggestion")
+  const execution=createExecution(el)
   let current=null
   function reset(){
+    execution.reset()
     current=null
     box.hidden=true;examples.replaceChildren()
     summary.textContent=decision.textContent=suggestion.textContent=""
@@ -70,6 +72,7 @@ function createLearningPanel(el){
     reset()
     const model=trainGuideRouter(passages)
     if(!model)return
+    execution.render(passages,model.route)
     current=model
     box.hidden=false
     const {before,after,results,rounds,classes}=model
