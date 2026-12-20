@@ -75,13 +75,18 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   const views=["documents","design","code","testing","security","delivery"]
   const panel=el("taskMemory"),query=el("taskQuery"),hits=el("taskHits")
   const use=el("useTask"),release=el("releaseTask")
+  const learning=createLearningPanel(el)
   function closeMemory(){
+    learning.reset()
     working="";panel.hidden=true;query.value="";hits.replaceChildren()
     for(const id of ["memoryTaskTitle","memoryCheck","hitCount"])el(id).textContent=""
   }
-  function renderMemory(){
+  function renderMemory(searchOnly=false){
     const task=tasks.find(t=>t.id===working)
-    if(!task||!acquisition.retrieve(working).length){closeMemory();return}
+    const passages=task?acquisition.retrieve(working):[]
+    if(!passages.length){closeMemory();return}
+    if(searchOnly)learning.suggest(query.value)
+    else learning.render(passages,query.value)
     const found=acquisition.retrieve(working,query.value)
     panel.hidden=false;hits.replaceChildren()
     el("memoryTaskTitle").textContent=task.id+" · "+task.title+" · "+task.status
@@ -108,7 +113,7 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
     working=id;render()
     if(!panel.hidden)el("memoryTaskTitle").focus()
   }
-  query.oninput=()=>{acquisition.expire();renderMemory()}
+  query.oninput=()=>{acquisition.expire();renderMemory(true)}
   el("memoryBack").onclick=()=>{if(!busy()){open("research");picker.focus()}}
   use.onclick=()=>workspace(selected)
   release.onclick=()=>{if(!busy())acquisition.forgetTask(selected)}

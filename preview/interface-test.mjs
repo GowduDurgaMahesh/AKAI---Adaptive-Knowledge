@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","learning","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -169,11 +169,14 @@ for(const scenario of ["visitor","denied","active"]){
  const beforeSearch=requests.length
  e.useTask.click()
  assert(!e.codePane.hidden&&!e.taskMemory.hidden&&e.taskHits.children.length)
+ assert(!e.learningPanel.hidden&&e.routingScore.textContent.includes("Before"))
  e.taskQuery.value="unmatchedxyz";e.taskQuery.oninput()
  assert.equal(e.taskHits.children.length,0)
+ assert(e.routingSuggestion.textContent.includes("No clear guide"))
  e.taskQuery.value="excerpt";e.taskQuery.oninput()
  assert(e.taskHits.children.length)
  e.memoryBack.click()
+ assert(e.learningPanel.hidden&&!e.routingExamples.children.length&&!e.routingSuggestion.textContent)
  assert(e.taskMemory.hidden&&!e.taskHits.children.length&&!e.taskQuery.value)
  e.releaseTask.click()
  assert(!gapLabels().includes("Passage found · verify"))
@@ -182,6 +185,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert(gapLabels().includes("Passage found · verify"))
  e.useTask.click()
  window.pagehide()
+ assert(e.learningPanel.hidden&&!e.routingScore.textContent)
  assert(e.taskMemory.hidden&&!e.taskHits.children.length&&!gapLabels().includes("Passage found · verify"))
  e.research.click()
  await e.collectPlan.click()

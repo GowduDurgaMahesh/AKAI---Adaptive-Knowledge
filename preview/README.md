@@ -254,3 +254,13 @@ After Research plan, open the selected workspace from Knowledge or use a task’
 Release task evidence drops the selected task’s access and stops pending batches. Other eligible tasks retain shared sources until expiry. A new Research plan can reacquire released sources. Blocked or recorded tasks lose access. Changing views clears the search and visible workspace excerpts. Leaving the page clears plan research. The 15-minute limit still starts at the first batch. No new persistent cache, model training or automatic completion is involved.
 
 Run node preview/acquire-test.mjs for scope, expiry and shared-source tests and node preview/interface-test.mjs for navigation, search and cleanup.
+
+## Phase 39 · Measure temporary guide routing
+
+Build a roadmap for “Reserve one BookNest copy using Python 3.12 with SQLite”. Open Knowledge gaps for R1.test, research the plan, then open Testing. Compare sample questions and try “writes” in the evidence search. The suggested check comes from the existing task rubric. Keyword results remain independently visible. No task status changes.
+
+The in-tab nearest-centroid classifier uses unit vectors of unique English words. Each class starts with a title, topic and question. The second fit adds the task’s matching public passage. Cosine similarity below 0.055 or a winning margin of at most 0.025 gives no recommendation. Each guide has one fixed calibration question. When any calibration example fails, AKAI compares two other passage weights. It uses the trained route only on a strict calibration gain. Otherwise the baseline stays active.
+
+The displayed before and after scores use two different fixed examples per guide plus one unrelated input. They are small diagnostic samples, not a performance guarantee. The examples are not fit inputs or selection criteria. Scores can fall. One guide only measures recognition versus rejection. No LLM weights change. No new network calls or saved records. Leaving the workspace discards the classifier and results. Reopening rebuilds from still-valid passages under the Phase 38 expiry rules.
+
+Run node preview/learning-test.mjs and node preview/interface-test.mjs from repository root. Include learning.js with the preview scripts.
