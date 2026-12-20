@@ -66,8 +66,17 @@ async function inspect(id:string,scope:Scope,send:typeof fetch){
    ?Math.min(...list.map(e=>e.uptime_last_30m!)):null;
  const fit=scope==="design"?structured:scope==="coding"?support("stop"):context>=65536;
  const feature=scope==="design"?"structured output":scope==="coding"?"stop sequences":"long context";
- const score=(fit?4:0)+(uptime!==null&&uptime>=99?2:0)+(support("max_tokens")?1:0);
+ let score=(fit?4:0)+(uptime!==null&&uptime>=99?2:0)+(support("max_tokens")?1:0);
  const why=[fit?feature:"text support",context?context+" context":"unknown context",uptime===null?"uptime unreported":uptime+"% uptime (30 min)"];
+ // One observed failure affects only planning ties, never an accuracy estimate.
+ if(scope==="planning"&&id===model){
+   why.push("20 Dec sample: failed single-copy reservation check");
+   score-=0.5;
+ }
+ if(id==="google/gemma-4-26b-a4b-it:free"){
+   why.push("20 Dec sample: rate limited");
+   score-=0.25;
+ }
  return {id,score,why:why.join(" · "),until};
 }
 export async function discover(send:typeof fetch,scope:Scope="planning",selected=model,compare=false){
@@ -76,6 +85,10 @@ export async function discover(send:typeof fetch,scope:Scope="planning",selected
  const map=new Map<string,string>(),priority=new Map<string,number>();
  for(const row of rows){
    if(typeof row?.id!=="string"||!idPattern.test(row.id)||row.id.startsWith("openrouter/"))continue;
+   if(row.id==="liquid/lfm-3-1.7b:free"){
+     map.set(row.id,"Model paused after an unconfirmed response. Choose another model");
+     continue;
+   }
    const params=Array.isArray(row.supported_parameters)?row.supported_parameters:[];
    const match=scope==="design"?params.includes("structured_outputs")||params.includes("response_format"):
      scope==="coding"?params.includes("stop"):row.context_length>=65536;

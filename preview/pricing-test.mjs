@@ -101,3 +101,8 @@ fake.endpoints[0].pricing={...row.pricing,request:1}
 assert(!(await fake.run({...action,approvedModel:alt})).ok)
 assert.equal(fake.posts,1)
 console.log("Stale metadata recovery, changed prices, model consent and no automatic switch passed")
+const held=fixture()
+held.rows.push({...row,id:"liquid/lfm-3-1.7b:free"})
+assert(!(await held.run({...action,approvedModel:"liquid/lfm-3-1.7b:free"})).ok)
+assert.equal(held.posts,0)
+assert.match((await (await held.run(metadata)).json()).message,/zero usage unverified/)
