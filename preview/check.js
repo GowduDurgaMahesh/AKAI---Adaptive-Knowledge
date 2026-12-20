@@ -41,9 +41,10 @@
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval())
-  let tester,privacy,delivery,repair
+  let tester,privacy,delivery,repair,runtime
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
+  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView)
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
   delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements)

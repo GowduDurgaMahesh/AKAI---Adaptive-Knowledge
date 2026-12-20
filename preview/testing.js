@@ -122,7 +122,7 @@ function readDecisionTable(tree,fn){
     if(depth>12)throw Error()
     const sub=n=>term(n,row,depth+1)
     if(node.type==="Literal"&&["string","boolean"].includes(typeof node.value))return node.value
-    if(node.type==="MemberExpression"&&!node.computed&&node.object.name===name&&["action","active"].includes(node.property.name))return row[node.property.name]
+    if(node.type==="MemberExpression"&&!node.computed&&node.object.type==="Identifier"&&node.object.name===name&&["action","active"].includes(node.property.name))return row[node.property.name]
     if(node.type==="UnaryExpression"&&node.operator==="!")return !sub(node.argument)
     if(["BinaryExpression","LogicalExpression"].includes(node.type)){
       const a=sub(node.left),b=sub(node.right)
@@ -144,7 +144,8 @@ function readDecisionTable(tree,fn){
       if(props.length!==2||props.some(p=>p.type!=="Property"||p.computed||p.kind!=="init"||p.value.type!=="Literal"))return null
       const value=key=>props.find(p=>(p.key.name??p.key.value)===key)?.value.value
       if(typeof value("allowed")!=="boolean"||typeof value("message")!=="string")return null
-      for(const r of rows)if(r.allowed===undefined&&(!guard||term(s.test,r))){
+      const matches=rows.map(r=>!guard||term(s.test,r))
+      for(const [i,r] of rows.entries())if(r.allowed===undefined&&matches[i]){
         r.allowed=value("allowed");r.line=ret.loc.start.line
       }
     }

@@ -95,3 +95,11 @@ Select a file to preview the generator template. For an unchanged checkout templ
 Each proposal runs against a temporary copy of the four files. The comparison shows the changed line range and static findings. An identical proposal, new blocking finding or unresolved blocking finding in the target file disables Apply. Review custom rules and behavior separately. Applying or undoing reruns static tests, privacy and delivery locally. Undo is limited to the last proposal until another source edit or design change. The Code ZIP remains a draft export. Nothing here executes or publishes a generated project.
 
 Run node preview/repair-test.mjs and node preview/interface-test.mjs. To additionally verify a restored project, pass the legacy handover and the Phase 22 private BookNest file to the interface test. These tests use simulated model responses.
+
+## Phase 24 · Local flow tests
+
+After design approval and file preparation, choose Testing → Run flow test. This separate, opt-in check runs the trusted template in a temporary allow-scripts iframe with an opaque origin. It exercises the first list item, synthetic form inputs, Back, primary actions and screen coverage. Standard loan flows also check checkout, return and availability. The frame receives placeholder screen data and six allow/deny values derived from simple rules through a dedicated message channel. It never receives project files, chat, credentials or labels. The frame loads fixed local scripts only. Storage is simulated in memory. Stopping, timing out or changing the revision invalidates the run.
+
+Custom app.js and HTML are skipped. CSS, message wording, persistence, other list items and arbitrary JavaScript are outside coverage. Review in Code opens the existing repair checks. Rerun after applying changes. Flow results are separate from static delivery checks and do not certify release readiness.
+
+Run node preview/runtime-test.mjs from the repository root, optionally supplying a fictional library private handover as the first argument.

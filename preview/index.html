@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>AKAI · Project coordinator</title>
 <style>
 *{box-sizing:border-box}
@@ -271,6 +271,14 @@ nav{flex-wrap:wrap}
 <small id="testDelta"></small>
 <div class="row"><button class="primary" id="testStart">Run checks</button><button id="testGo">Open coding workspace</button></div>
 </div>
+<section id="runtimeBox" class="stack testSummary">
+<h3>Sandboxed flow test</h3>
+<p>Try the first list item, sample form entries and Back. Library projects also check borrowing and returns. Each run starts with empty temporary storage.</p>
+<small>Uses the standard AKAI app with sample labels and decisions from simple rules. Custom app scripts and HTML are skipped. Styling, custom messages and saved data are outside this test.</small>
+<div class="row"><button class="primary" id="runtimeStart">Run flow test</button><button id="runtimeStop" hidden>Stop test</button><button id="runtimeReview">Review in Code</button></div>
+<strong id="runtimeState" role="status">Approve a design and prepare four files to begin.</strong>
+<ol id="runtimeResults"></ol>
+</section>
 <div id="testResults" class="stack" hidden>
 <div class="row"><h3>Results</h3><button id="testSave">Download report</button></div>
 <div id="testFindings" class="stack"></div>
@@ -316,5 +324,5 @@ nav{flex-wrap:wrap}
 <label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
-<footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. AKAI does not execute code or deploy projects here.</footer>
-</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=6"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=2"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./check.js?v=11"></script></body></html>
+<footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
+</main><script src="./designer.js?v=3"></script><script src="./builder.js?v=6"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=2"></script><script src="./delivery.js?v=4"></script><script src="./workflow.js?v=1"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=1"></script><script src="./check.js?v=12"></script></body></html>
