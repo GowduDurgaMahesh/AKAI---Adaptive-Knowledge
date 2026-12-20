@@ -215,6 +215,7 @@
   function sync(){
     const {text,count}=context()
     updateLookup()
+    el("activeRoute").textContent=coordination.route(view)
     designer.lock();coder.sync();memory?.sync();coordination.sync()
     el("controls").hidden=workflow.active||!Object.hasOwn(actions,view)
     const n=selectedNotes().length
@@ -336,6 +337,10 @@
   }
   async function ask(body,guided=false){
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
+    if(body.publicConsent===true){
+      const approvedModel=coordination.route(body.action)
+      if(approvedModel!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel}
+    }
     const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
     busy=true;sync()
     userMessage.textContent=body.action==="quota"?"Checking model prices and free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"

@@ -3,6 +3,22 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
   const routes=el("routeSummary"),scope=el("quotaScope"),result=el("quotaResult")
   const names=["Planning","Design","Coding"]
   const ids=["planning","design","coding"]
+  const preferred="nvidia/nemotron-3.5-lightning:free"
+  const selected=new Map(),choice=el("modelChoice")
+  const current=id=>selected.get(id)||preferred
+  const route=action=>current(action==="design"?"design":action==="code"?"coding":"planning")
+  let available=[]
+  function hideChoices(){
+    available=[];choice.replaceChildren();el("modelChoices").hidden=true
+    el("modelRanking").textContent=""
+  }
+  choice.onchange=()=>{
+    if(busy()||!available.includes(choice.value))return
+    selected.set(scope.value,choice.value)
+    for(const id of ["flowConsent","codeConsent","consent"])el(id).checked=false
+    refresh()
+    el("message").textContent="Model changed. Review the recipient and consent again."
+  }
   let revision=0,reviewed=new Set(),routing=[]
   const blocked=()=>docs().length>0&&(reviewed.size!==6||docs().some(d=>!d.trim()))
   function invalidate(from=0){
@@ -20,6 +36,10 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
     el("reviewNeeded").disabled=busy()
     el("checkQuota").disabled=busy()||!routing.find(r=>r.scope===scope.value)?.configured
     scope.disabled=busy()
+    choice.disabled=busy()
+    el("selectionStatus").textContent="Selected for this workspace · "+current(scope.value)
+    el("codeRoute").textContent=current("coding")
+    el("flowRoute").textContent="Planning and documents · "+current("planning")+" / Design · "+current("design")
   }
   function goNext(){
     const i=docs().findIndex((_,j)=>!reviewed.has(j))
@@ -38,9 +58,9 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
     else{el("message").textContent="Six drafts reviewed. Continue to Design or resume the workflow.";el("flowTitle").scrollIntoView?.({block:"center"})}
   }
   el("reviewNeeded").onclick=()=>{if(!busy()){open("documents");goNext()}}
-  scope.onchange=()=>{result.textContent="";sync()}
+  scope.onchange=()=>{hideChoices();result.textContent="";sync()}
   el("checkQuota").onclick=()=>{if(!busy()&&!el("checkQuota").disabled){
-    result.textContent="Checking free access…"
+    hideChoices();result.textContent="Checking free access…"
     return quota(scope.value)
   }}
   function session(data){
@@ -67,14 +87,24 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
     }
   }
   function reset(){
-    revision=0;reviewed.clear();receipt("",[])
+    selected.clear();hideChoices();revision=0;reviewed.clear();receipt("",[])
     result.textContent=""
   }
-  return {session,sync,blocked,reset,invalidate,receipt,
+  return {session,sync,route,blocked,reset,invalidate,receipt,
     quotaResult(data){
       if(data.scope!==scope.value||!Number.isSafeInteger(data.remaining)||!Array.isArray(data.candidates)){
         result.textContent=data.message||"Prices unknown. No prompt sent."
         return
+      }
+      const ranked=data.ranked||[]
+      if(ranked.length){
+        available=ranked.map(r=>r.id)
+        choice.add(new Option("Choose a verified model…",""))
+        for(const [i,r] of ranked.entries())choice.add(new Option((i?"":"Recommended · ")+r.id,r.id))
+        choice.value=available.includes(current(scope.value))?current(scope.value):""
+        el("modelRanking").textContent="Checked "+data.checkedCount+" candidates for "+scope.value+". Ranked by fit, uptime and output limits.\n"+
+          ranked.map((r,i)=>(i+1)+". "+r.id+" · "+r.why).join("\n")
+        el("modelChoices").hidden=false
       }
       result.textContent=[
         "OpenRouter · "+new Date(data.checked).toLocaleString(),

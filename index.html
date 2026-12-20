@@ -180,7 +180,13 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <small>04 Testing · 05 Privacy · 06 Delivery run locally without keys. The server selects credentials for each model request. No paid fallback.</small>
 <label>Model workspace<select id="quotaScope"><option value="planning">Planning and chat</option><option value="design">Design</option><option value="coding">Coding</option></select></label>
 <button id="checkQuota">Check prices and free quota</button>
-<small>Checks OpenRouter without sending project text. All workspaces share a conservative local limit. Only Nemotron can receive approved requests.</small>
+<small>Checks OpenRouter without sending project text. All workspaces share a conservative local limit. Nemotron is the default. Changing a workspace model clears consent. No automatic fallback.</small>
+<div id="selectionStatus" role="status"></div>
+<div id="modelChoices" hidden class="stack">
+<label>Choose a model for this workspace<select id="modelChoice"></select></label>
+<small>Recommendations use capability and recent availability signals. They do not measure accuracy. Every send requires consent and a fresh price check.</small>
+<div id="modelRanking" class="output"></div>
+</div>
 <div id="quotaResult" class="output" role="status"></div>
 </div></details>
 <details class="panel"><summary>Workspace checklist</summary>
@@ -200,7 +206,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <p class="sub" id="flowStatus" role="status"></p>
 <strong id="flowReport" hidden></strong>
 <div class="stack" id="flowRequest" hidden>
-<small>Only this public brief goes to Nemotron via OpenRouter. Chat, notes, documents and code are excluded.</small>
+<small>Only this public brief goes via OpenRouter. <strong id="flowRoute"></strong> Chat, notes, documents and code are excluded.</small>
 <div class="output" id="flowPayload"></div>
 <label><input id="flowConsent" type="checkbox"> Send this public brief once for the step shown. The provider may log it.</label>
 </div>
@@ -418,7 +424,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="prepareAI">Draft instruction from public brief</button>
 <small>Edit the public instruction for this file. It excludes source, chat and private drafts. Ask for a complete replacement.</small>
 <label>Public coding instruction<textarea id="codePrompt" maxlength="1500" rows="3" placeholder="Describe the complete behavior or style you want."></textarea></label>
-<label><input id="codeConsent" type="checkbox"> Send only this public instruction and file choice to Nemotron via OpenRouter. No project files, handover or chat will be included.</label>
+<label><input id="codeConsent" type="checkbox"> Send only this public instruction and file choice via OpenRouter to <strong id="codeRoute"></strong>. The provider may log it. No project files, handover or chat will be included.</label>
 <button id="askCode">Propose file · ₹0 only</button>
 </div>
 <div class="stack" id="proposal" hidden>
@@ -430,8 +436,8 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </div></div></section>
 <div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
-<label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and NVIDIA, which may log it. No private data or credentials.</label>
+<label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and the provider serving <strong id="activeRoute"></strong>, which may log it. No private data or credentials.</label>
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
-<footer>Invite-only preview · Nemotron 3.5 Lightning · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=2"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./check.js?v=19"></script></body></html>
+<footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./check.js?v=20"></script></body></html>
