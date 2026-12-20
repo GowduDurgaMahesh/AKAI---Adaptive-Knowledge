@@ -40,7 +40,18 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
-  const taskBoard=createTasks(el,goal,switchView,()=>busy||closed)
+  const gaps=createGapPanel(el,{
+    open:switchView,busy:()=>busy||closed,
+    evidence:()=>({catalog,facts:expiry>Date.now()?facts:[],checks:tester?.currentChecks||[],
+      flow:runtime?.passed,version:designer.approved?coder.version:null}),
+    selectGuides:ids=>{
+      for(const {box,ref} of choices)box.checked=ids.includes(ref.id)
+      updateLookup()
+      status.textContent="Review the selected guides. Nothing has been sent."
+      el("lookup").focus()
+    }
+  })
+  const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
     quota:scope=>ask({action:"quota",scope})})
@@ -157,7 +168,7 @@
     timer=null;expiry=0;facts=[];el("facts").replaceChildren()
     for(const {box} of choices)box.checked=false
     status.textContent=text
-    updateLookup()
+    gaps.render();updateLookup()
   }
   function expire(){
     if(expiry&&Date.now()>=expiry){
@@ -183,7 +194,7 @@
       }else info.textContent=result.status==="unmatched"?"Expected phrase missing. Note withheld.":"Source unavailable. Note withheld."
       el("facts").append(item)
     }
-    expiry=Date.now()+900000;timer=setTimeout(expire,900000)
+    expiry=Date.now()+900000;timer=setTimeout(expire,900000);gaps.render()
     status.textContent=facts.length+" of "+results.length+" matched. "+(facts.length?"Select notes for a manual request. Expires at "+new Date(expiry).toLocaleTimeString()+".":"No notes available.")
   }
   el("suggest").onclick=()=>rank(true)
@@ -250,6 +261,7 @@
     el("code").setAttribute("aria-pressed",String(mode==="code"))
     el("codeConsent").checked=false
     el("research").setAttribute("aria-pressed",String(mode==="research"))
+    if(mode==="research"){expire();gaps.render()}
     if(mode==="research"&&!facts.length&&!choices.some(c=>c.box.checked))rank(false)
     for(const name of Object.keys(actions)){
       el(name+"Pane").hidden=name!==view

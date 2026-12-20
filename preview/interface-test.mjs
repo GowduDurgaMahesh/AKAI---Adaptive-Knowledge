@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","gaps"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -96,6 +96,13 @@ for(const scenario of ["visitor","denied","active"]){
  e.buildTasks.click()
  assert(e.taskSummary.textContent.includes("2 ready"))
  assert(e.taskList.children.length>8)
+ const reservation=e.taskList.children.find(card=>card.children[0].textContent.startsWith("R2.build "))
+ reservation.children.at(-1).children.at(-1).click()
+ assert.equal(e.gapTask.value,"R2.build")
+ assert(e.gapList.children.some(c=>c.children.some(n=>n.textContent==="Concurrent reservations")))
+ assert(e.gapSummary.textContent.includes("0 checks passed"))
+ assert(!e.researchPane.hidden)
+ e.gapBack.click()
  const firstTask=e.taskList.children[0]
  firstTask.children.at(-2).value="Reviewed R1"
  firstTask.children.at(-1).children[1].click()
@@ -103,6 +110,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert.equal(requests.length,0)
  input(e.goal,"R1: Updated")
  assert.equal(e.taskList.children.length,0)
+ assert.equal(e.gapList.children.length,0)
  e.clear.click()
  assert.equal(e.taskSummary.textContent,"")
  input(e.goal,"Library");e.send.click();assert(!requests.length)
@@ -146,12 +154,22 @@ for(const scenario of ["visitor","denied","active"]){
  input(e.draft,"PRIVATE EDIT");approve=false;await restore(fixture);assert.equal(e.draft.value,"PRIVATE EDIT")
  approve=true;assert.equal(requests.length,before)
  input(e.goal,"localStorage library demo")
- e.research.click();e.suggest.click();await e.lookup.click()
+ e.plan.click();e.buildTasks.click();e.research.click()
+ e.gapTask.value="R1.build";e.gapTask.onchange()
+ const gapLabels=()=>e.gapList.children.flatMap(c=>c.children.map(n=>n.textContent))
+ assert(gapLabels().includes("Research"))
+ const nBefore=requests.length
+ e.gapGuides.click()
+ assert.equal(requests.length,nBefore)
+ await e.lookup.click()
+ assert(gapLabels().includes("Guide matched"))
+ assert(!gapLabels().includes("Checked"))
  assert.deepEqual(requests.at(-1),{action:"research",ids:["storage"]})
  const attach=()=>{const b=e.facts.children[0].children.at(-1).children[0];b.checked=true;b.onchange()}
  assert(!e.review.textContent.includes("temporary source fixture"));attach()
  assert(e.review.textContent.includes("temporary source fixture"));assert(!e.consent.checked)
  e.chat.click();consent();now+=900001;timer()
+ assert(!gapLabels().includes("Guide matched"))
  assert(!e.consent.checked&&!e.facts.children.length&&!e.review.textContent.includes("temporary source fixture"))
  e.research.click();e.suggest.click();await e.lookup.click();attach();e.chat.click();consent()
  fail=true;await e.send.click();assert(e.facts.children.length)

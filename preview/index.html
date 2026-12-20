@@ -227,7 +227,14 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <label>Message to AKAI<textarea id="turn" rows="3" maxlength="1200" placeholder="What should we decide first?"></textarea></label>
 </div>
 <div id="researchPane" class="stack" hidden>
-<h2>Task knowledge</h2>
+<div class="row"><h2>Knowledge gaps</h2><span class="tag">Local analysis · ₹0</span></div>
+<p class="sub">Task readiness tracks dependencies. Knowledge gaps show which questions still need evidence. Rules identify likely topics. Guide matches and manual notes cannot prove a skill.</p>
+<strong id="gapOverview"></strong>
+<label>Inspect task<select id="gapTask" disabled></select></label>
+<p id="gapSummary" role="status">Build tasks in Roadmap to see questions for each workspace.</p>
+<div class="row"><button id="gapBack">Open task planner</button><button id="gapGuides" hidden>Preselect relevant guides</button></div>
+<div class="stack" id="gapList"></div>
+<h2>Reference guides</h2>
 <p class="sub">AKAI ranks ten official guides on this device using your brief and current message. Choose up to three. Only source IDs go to the server for this check.</p>
 <button id="suggest">Match my task</button>
 <div id="sources" aria-label="Documentation sources"></div>
@@ -247,7 +254,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="buildTasks" class="primary">Build tasks from brief</button>
 <div id="taskSummary" role="status"></div>
 <label>Show tasks<select id="taskFilter" disabled><option value="">All tasks</option><option>Ready</option><option>Waiting</option><option>Blocked</option><option>Recorded</option></select></label>
-<small>Results are your own records for this brief. They stay in this tab, expire on refresh and do not verify work or grant approval. Reopen affected tasks after file or document changes.</small>
+<small>Use Knowledge gaps on any task to check missing information. Results are your own records for this brief. They stay in this tab, expire on refresh and do not verify work or grant approval. Reopen affected tasks after file or document changes.</small>
 <div id="taskList" class="stack"></div>
 <h2>Six-part AI roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
 <div class="output" id="answer" hidden></div></div>
@@ -454,4 +461,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=3"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=1"></script><script src="./check.js?v=21"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=2"></script><script src="./gaps.js?v=1"></script><script src="./check.js?v=22"></script></body></html>

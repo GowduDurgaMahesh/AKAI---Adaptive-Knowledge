@@ -228,3 +228,11 @@ Open Roadmap and use Build tasks from brief. The planner splits up to 30 require
 Rules add design, data and identity steps where indicated. Testing and security can proceed independently after implementation. Delivery depends on both checks for every requirement. Missing links and cycles block the affected builds. Rebuilding retains unaffected records and asks before invalidating recorded work. Manual records describe user observations only. Changes outside the brief require manually reopening affected tasks. No planner records enter AI prompts, handovers or storage. Existing project controls and approvals are separate.
 
 Run node preview/tasks-test.mjs and node preview/interface-test.mjs from the repository root.
+
+## Phase 36 · Knowledge gaps
+
+Build a plan under Roadmap, then use Knowledge gaps on any task. Knowledge also offers a task picker and counts distinct topics and relevant unchecked guides across the current plan. Local rules derive questions and acceptance evidence from the workspace, requirement, versions and supported stack markers. The recognizer is intentionally limited. It can miss unfamiliar terms, implied dependencies or requirements spread across lines.
+
+A current static check can establish shell wiring or navigation. An isolated flow pass establishes only the template interaction. These checks describe the current browser project and do not certify a requirement, backend, model or language. Guide matches expire with the temporary notes. Manually recorded results cannot convert a question into a passed check. No automatic network requests, generated code execution, training, or new persistent memory. Preselect relevant guides updates the existing chooser only. Use Check sources separately to retrieve them.
+
+Try “Reserve one copy using Python 3.12 with SQLite” and inspect R1.test. It should surface the single-unit race, runtime version and Python test guide. A browser flow pass cannot close the race question. Run node preview/gaps-test.mjs and node preview/interface-test.mjs from repository root.
