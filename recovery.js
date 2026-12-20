@@ -1,6 +1,6 @@
 // Read local files only. Compare the deterministic archive without extracting user input.
 async function verifyReleasePair(backup,archive,parse){
-  if(!backup||!archive||!(/\.txt$/i.test(backup.name)&&/\.zip$/i.test(archive.name))||
+  if(!backup||!archive||
     !backup.size||!archive.size||backup.size>privateLimit||archive.size>2*1024*1024)throw Error("selection")
   const raw=new TextDecoder("utf-8",{fatal:true}).decode(await backup.arrayBuffer())
   const project=parse(raw)
