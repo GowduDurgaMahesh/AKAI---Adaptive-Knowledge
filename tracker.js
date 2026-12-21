@@ -93,6 +93,7 @@ function trackerTransfer(spec){
   }
   function decode(raw){
     if(raw.length>2500000||new TextEncoder().encode(raw).length>2500000)throw Error("File too large.")
+    if(raw.includes("\0"))throw Error("Binary data cannot be imported.")
     const text=raw.replace(/^\uFEFF/,"")
     const json=text.trimStart().startsWith("{")
     let rows
@@ -411,10 +412,14 @@ function mountTracker(root,spec,store,initial=[]){
     invalidate();data.value=""
     const token=reading
     if(!file)return
+    if(!/\.(csv|json)$/i.test(file.name)){info.textContent="Choose a .csv or .json file.";return}
     if(file.size>2500000){info.textContent="File exceeds 2.5 MB.";return}
     try{
       const raw=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())
       if(reading!==token)return
+      if(raw.includes("\0")||/\.json$/i.test(file.name)!==raw.trimStart().startsWith("{")){
+        info.textContent="File contents do not match the selected format.";return
+      }
       data.value=raw;preview()
     }catch{if(reading===token)info.textContent="Cannot read this file. Choose UTF-8 CSV or JSON."}
   }

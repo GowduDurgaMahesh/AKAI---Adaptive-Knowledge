@@ -21,6 +21,25 @@
       toggle(false);menu.focus()
     }
   })
+  // Use the same view switches and approval gates as the sidebar.
+  for(const [shortcut,target] of Object.entries({
+    quickPlan:'plan',quickExport:'delivery',openDesign:'design',openTracker:'code',openSecurity:'security'
+  })){
+    byId(shortcut).onclick=()=>{
+      if(byId(target).disabled)return
+      byId(target).click()
+      const dest=byId(target==='code'?'trackerPanel':target+'Pane')
+      if(target==='code')dest.open=true
+      dest.setAttribute('tabindex','-1')
+      dest.focus()
+    }
+  }
+  byId('quickModel').onclick=()=>{
+    toggle(true)
+    const panel=byId('modelPanel')
+    panel.open=true
+    panel.querySelector('summary').focus()
+  }
   function layout(){
     menu.hidden=studio.hidden
     const started=!!history.childElementCount
