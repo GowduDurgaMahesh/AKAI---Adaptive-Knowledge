@@ -1,5 +1,5 @@
 // Per-tab review state only. Never add drafts, source text or routing data to prompts.
-function createCoordination(el,{docs,busy,refresh,open,quota}){
+function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
   const routes=el("routeSummary"),scope=el("quotaScope"),result=el("quotaResult")
   const names=["Planning","Design","Coding"]
   const ids=["planning","design","coding"]
@@ -55,7 +55,7 @@ function createCoordination(el,{docs,busy,refresh,open,quota}){
     reviewed.add(i)
     refresh()
     if(blocked())goNext()
-    else{el("message").textContent="Six drafts reviewed. Continue to Design or resume the workflow.";el("flowTitle").scrollIntoView?.({block:"center"})}
+    else if(!onReviewed?.()){el("message").textContent="Six drafts reviewed. Continue to Design or resume the workflow.";el("flowTitle").scrollIntoView?.({block:"center"})}
   }
   el("reviewNeeded").onclick=()=>{if(!busy()){open("documents");goNext()}}
   scope.onchange=()=>{hideChoices();result.textContent="";sync()}

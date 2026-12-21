@@ -1,7 +1,42 @@
 // A workflow has no network capability of its own. Each model step uses the
 // existing coordinator with one explicit, single-use consent for the visible brief.
-function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,sendBrief,refresh}){
+function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime,open,sendBrief,refresh}){
   const consent=el("flowConsent"),next=el("flowNext"),pause=el("flowPause")
+  const auto=el("flowAuto")
+  let automatic=false,watching=null,starting=false
+  function stopLocal(){
+    if(!watching)return
+    watching=null
+    if(runtime.running)el("runtimeStop").click()
+  }
+  function onReviewed(){
+    if(!active||!automatic||state().busy||step()!=="approve")return false
+    open("design")
+    el("message").textContent="All six drafts reviewed. Check every screen before approving the design."
+    el("designPane").scrollIntoView?.({block:"start"})
+    return true
+  }
+  function onRuntime(){
+    if(starting)return
+    if(!watching||runtime.running){sync();return}
+    const snapshot=watching
+    watching=null
+    if(!active||snapshot!==last||step()!=="results"||state().busy){sync();return}
+    snapshot.ran=true
+    if(runtime.passed&&state().view==="testing"){
+      open("delivery")
+      el("deliveryStatus").scrollIntoView?.({block:"center"})
+    }
+    sync()
+  }
+  function testLocally(){
+    if(!active||!automatic||!last||last.blocks||runtime.running||step()!=="results")return
+    if(runtime.passed){last.ran=true;open("delivery");return}
+    open("testing")
+    watching=last;starting=true
+    try{runtime.run()}finally{starting=false}
+    onRuntime()
+  }
   const requests={
     plan:["Roadmap","Generate roadmap · ₹0"],
     documents:["Six documents","Draft six documents · ₹0"],
@@ -28,20 +63,26 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
   function sync(){
     const s=state(),stage=step(),ai=Object.hasOwn(requests,stage)
     const locked=s.busy||!!inflight
-    if(!designer.approved||coder.pending||coder.stale||last?.version!==coder.version)last=null
+    if(last&&(!designer.approved||coder.pending||coder.stale||last.version!==coder.version||last.revision!==designer.revision||s.reviewPending||s.emptyDraft)){
+      last=null;stopLocal()
+    }
     const current=last&&stage==="results"
+    const testing=current&&runtime.running
+    const passed=current&&runtime.passed
+    const failed=current&&last.ran&&!passed&&!testing
+    auto.disabled=active||locked||runtime.running
     const progress=[
       s.emptyDraft?"Incomplete":s.reviewPending?"Review drafts":s.docs?"6 reviewed":s.plan?"Planned":designer.value?"Local":"Brief",
       designer.approved?"Approved":designer.value?"Review":"Waiting",
       coder.stale?"Outdated":coder.pending?"Proposal":current?"4 files":"Waiting",
-      current?last.testing:"Waiting",
+      testing?"Running":failed?"Review flow":current?last.testing:"Waiting",
       current?last.privacy:"Waiting",
-      current?(last.blocks?"Blocked":"Review"):"Waiting"
+      current?(last.blocks?"Blocked":passed?"Review":testing?"Testing":"Needs test"):"Waiting"
     ]
     progress.forEach((label,i)=>{el("flowStage"+i).textContent=label})
     const title=el("flowTitle"),status=el("flowStatus")
     el("flowStart").hidden=active
-    el("flowStart").disabled=locked
+    el("flowStart").disabled=locked||runtime.running
     el("flowStart").textContent=started?"Resume workflow":designer.value?"Start local workflow":"Start workflow"
     el("flowBody").hidden=!active
     el("flowIntro").hidden=active
@@ -53,7 +94,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     el("flowError").hidden=!failure||!ai
     el("flowError").textContent=failure
     el("flowReport").hidden=!current
-    el("flowReport").textContent=current?last.summary:""
+    el("flowReport").textContent=current?last.summary+(passed?" · Flow passed":testing?" · Testing interactions":failed?" · Flow needs attention":""):""
     if(!active||!ai||locked)consent.checked=false
     consent.disabled=locked
     next.disabled=locked||!active||(ai&&!consent.checked)
@@ -80,6 +121,16 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
       }[stage]
       status.textContent=info[0];next.textContent=info[1]
       if(stage==="results"&&s.view==="delivery")next.disabled=true
+      if(stage==="results"&&testing){
+        title.textContent="Testing interactions";status.textContent="Running the approved template locally. Pause to stop."
+        next.disabled=true;next.textContent="Testing…"
+      }else if(stage==="results"&&failed){
+        title.textContent="Flow needs attention";status.textContent=el("runtimeState").textContent
+        next.textContent="Review test results";next.disabled=locked||!active||s.view==="testing"
+      }else if(stage==="results"&&passed){
+        status.textContent="Flow passed. Review the findings and approve packaging in Delivery. Nothing was downloaded or published."
+      }
+      if(stage==="approve"&&automatic)status.textContent="Review every screen. Approval starts local checks and an isolated interaction test for supported templates."
     }
   }
   function local(){
@@ -94,13 +145,16 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
         testing:tests.some(r=>r.state==="Fail")?"Fix":tests.some(r=>r.state==="Review")?"Review":"Passed",
         privacy:privacyResult.rows.some(r=>r.kind!=="Review")?"Fix":privacyResult.rows.length?"Review":"Checked",
         summary:"4 files · "+release.passed+"/"+release.total+" static checks passed · "+privacyResult.checked+"/4 files reviewed · "+release.blocks+" blocking findings"}
-      open("delivery")
-      el("deliveryStatus").scrollIntoView?.({block:"center"})
-    }catch{localError=true;last=null;open("code")}
+      if(automatic&&!last.blocks)testLocally()
+      else{
+        open("delivery")
+        el("deliveryStatus").scrollIntoView?.({block:"center"})
+      }
+    }catch{stopLocal();localError=true;last=null;open("code")}
     sync()
   }
   function reset(){
-    active=started=localError=false
+    active=started=localError=automatic=auto.checked=false;stopLocal()
     last=null;inflight=failure=accepted=""
     consent.checked=false
   }
@@ -110,17 +164,19 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
   }
   function invalidate(){
     consent.checked=false
-    accepted=failure=""
+    stopLocal();accepted=failure=""
     last=null
     sync()
   }
   el("flowStart").onclick=()=>{
-    if(state().busy||active)return
+    if(state().busy||active||runtime.running)return
+    automatic=!!auto.checked
     active=started=true
     consent.checked=false
     const stage=step()
     if(stage==="approve")open("design")
     else if(stage==="resolve")open("code")
+    else if(stage==="results"&&automatic&&!last.blocks&&!runtime.passed)testLocally()
     else if(stage==="results")open("delivery")
     else if(stage==="local")local()
     else if(stage==="documents")open("plan")
@@ -130,7 +186,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
   }
   pause.onclick=()=>{
     if(state().busy||inflight)return
-    active=false;consent.checked=false;refresh()
+    active=false;stopLocal();consent.checked=false;refresh()
   }
   el("flowFallback").onclick=()=>{
     if(!active||state().busy||!failure||designer.value)return
@@ -143,6 +199,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
     if(!active||state().busy||inflight||next.disabled)return
     const stage=step()
     if(stage==="local")return local()
+    if(stage==="results"&&last.ran&&!runtime.passed)return open("testing")
     if(stage==="brief")return el("goal").focus()
     if(stage==="changed"){accepted=brief();consent.checked=false;sync();return}
     if(!Object.hasOwn(requests,stage))return open(({review:"documents",approve:"design",results:"delivery",resolve:"code",incomplete:"documents"})[stage])
@@ -156,5 +213,5 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,open,se
       else failure=el("message").textContent||"Request failed. Review before retrying."
     }finally{inflight="";sync()}
   }
-  return {sync,reset,onApproval,invalidate,get active(){return active}}
+  return {sync,reset,onApproval,onReviewed,onRuntime,stopLocal,invalidate,get active(){return active}}
 }

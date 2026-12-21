@@ -73,7 +73,7 @@
   })
   const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
-  const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
+  const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,onReviewed:()=>workflow?.onReviewed(),
     quota:scope=>ask({action:"quota",scope})})
   const behaviour=createBehaviour(el)
   const adaptation=createAdaptation(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active})
@@ -83,13 +83,13 @@
   let tester,privacy,delivery,repair,runtime,memory,integrations,recovery
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
-  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,()=>delivery?.sync())
+  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,()=>{delivery?.sync();workflow?.onRuntime()})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
   delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements,runtime,()=>recovery?.sync())
   repair=createRepair(el,designer,coder,()=>busy||closed,requirements,switchView,()=>{tester.run();privacy.run();delivery.run()})
   workflow=createWorkflow(el,{
-    designer,coder,tester,privacy,delivery,open:switchView,refresh:changed,
+    designer,coder,tester,privacy,delivery,runtime,open:switchView,refresh:changed,
     state:()=>({busy:busy||closed,view,plan:!!answer.textContent,docs:documents.length===6,
       reviewPending:coordination.blocked(),emptyDraft:documents.some(d=>!d.trim()),outdated:source==="changed"||planSource==="changed"}),
     sendBrief:(action,text)=>ask({action,goal:text,publicConsent:true},true)
@@ -277,7 +277,7 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
+    workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
