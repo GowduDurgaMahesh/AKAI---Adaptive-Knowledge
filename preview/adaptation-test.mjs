@@ -214,7 +214,7 @@ const client=read("check")
 const requestFn=client.slice(client.indexOf("async function ask("),client.indexOf("  send.onclick=()=>",client.indexOf("async function ask(")))
 const mockClient=vm.createContext({
   busy:false,closed:false,headers:{},origin:"",sync(){},changed(){},userMessage:{},
-  coordination:{route:()=>recipient},acquisition:{clear(){}},gaps:{render(){}},
+  coordination:{route:()=>recipient},reviewBrief:{clear(){}},acquisition:{clear(){}},gaps:{render(){}},
   AbortSignal,fetch:async()=>({ok:false,status:502,json:async()=>({message:mockClient.message})})
 })
 vm.runInContext(requestFn,mockClient)
