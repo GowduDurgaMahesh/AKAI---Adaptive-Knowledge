@@ -40,6 +40,7 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
+  const tracker=createTracker(el)
   const lookupOptions={
     busy:()=>busy||closed,refresh:()=>{gaps.render();solo.sync()},
     async load(ids,signal){
@@ -278,7 +279,7 @@
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
     workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
-    adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
+    tracker.reset();adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
   function switchView(mode){
@@ -360,11 +361,11 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
-    adaptation.reset();behaviour.reset();solo.reset();designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
+    tracker.reset();adaptation.reset();behaviour.reset();solo.reset();designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
   }
   el("auditSample").onclick=()=>{
