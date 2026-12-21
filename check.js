@@ -403,7 +403,7 @@
     title.textContent=who;item.append(title,text);historyBox.append(item)
     historyBox.scrollTop=historyBox.scrollHeight
   }
-  async function ask(body,guided=false){
+  async function ask(body,guided=false,reportFormat=false){
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     if(body.publicConsent===true){
       acquisition.clear();gaps.render()
@@ -421,6 +421,9 @@
       if(!res.ok){
         if([401,403].includes(res.status)){clear();studio.hidden=true}
         userMessage.textContent=data.message||"Access unavailable. Sign out and try again."
+        if(reportFormat&&body.action==="code"&&body.path==="solution.js"&&res.status===502&&
+           data.message==="The proposed file failed basic format checks. Your source is unchanged.")
+          return {failure:"format"}
         return
       }
       if(body.action==="quota"){userMessage.textContent=data.message;return}
