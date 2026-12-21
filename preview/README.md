@@ -396,3 +396,9 @@ After the two Fetch drafts, a separate restricted worker checks all 400 integer 
 Only a fully passing candidate is selected. Ties favour the baseline, then the guided draft, then the local replacement. Selection lasts only for the current comparison. No project file is changed. This corrects the fixed HTTP status task, with no claim about other inputs, network errors or arbitrary programs.
 
 After retrieving the Fetch passage and before starting a model request, use Replay the earlier data.ok failure locally to compare the captured Phase 53 pair without an AI call. Starting a new comparison replaces that replay. Editing the request, clearing passages and expiry erase the results. Run node preview/brief-review-test.mjs for a 207 regression fixture, tied scores, cleanup, replay and selection.
+
+## Phase 55 — Optional local workflow
+
+In Project workflow, load BookNest in an empty tab, select Automatically continue local steps and start the local workflow. Review the six documents and visit all three screens. Confirm design approval to fill missing files and run static, privacy and release checks. If there are no blockers, AKAI tests the supported template in isolation. A pass opens Delivery if you are still in Testing. A failed or unsupported test stays in Testing for review.
+
+Pause stops an automatic test. Resume can retry it. Manual mode remains the default. AI requests, proposed edits, packaging and deployment stay under user control. Run `node preview/workflow-test.mjs` to check transitions and approval gates with local fixtures.
