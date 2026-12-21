@@ -55,6 +55,7 @@ function shelfCases(version){
 }
 
 function createAdaptation(el){
+  const rangeLab=createRangeLab(el)
   const guide=el("adaptGuide"),target=el("adaptTarget"),status=el("adaptStatus"),code=el("adaptCode"),rows=el("adaptRows")
   const run=el("adaptRun")
   const citations=el("adaptEvidence")
@@ -119,7 +120,7 @@ function createAdaptation(el){
     }catch{clearResult();status.textContent="Worker unavailable. No score."}
   }
   reset()
-  return {reset,get dirty(){return !!guide.value}}
+  return {reset(){reset();rangeLab.reset()},get dirty(){return !!guide.value||rangeLab.dirty}}
 }
 
 // Local reference shelf. Retrieval has no access to the simulator or test cases.
@@ -160,4 +161,121 @@ function researchShelf(api,docs=shelfManuals){
   const guide=["Shelf v"+api,...topics.map(([name])=>name+" "+known.get(name)+".")].join("\n")
   compileInventory(guide)
   return {guide,evidence:evidence.join("\n")}
+}
+
+// Only the requested metric and the supplied passage enter the compiler.
+function compileRanges(metric,text){
+  if(!text.trim()||text.length>1600)throw Error("Load an example or enter up to 1,600 characters.")
+  const rules=[]
+  const sentences=text.trim().split(/(?<=\.)\s+|\n+/)
+  const number="(-?[0-9]{1,6}(?:\\.[0-9]{1,4})?)"
+  const bound=new RegExp("^(below|above|at least|at most) "+number+"$")
+  const band=new RegExp("^from "+number+" to "+number+" inclusive$")
+  for(const [i,sentence] of sentences.entries()){
+    const line=sentence.replace(/\s+/g," ").trim()
+    if(!line.toLowerCase().includes(metric.toLowerCase()))continue
+    const bad=()=>Error("Check sentence "+(i+1)+". Use the selected metric, a supported range and one label.")
+    const match=/^(.+?) (?:is classified as|is marked|means) ([A-Za-z][A-Za-z0-9_-]{0,30})\.$/.exec(line)
+    if(!match||!match[1].toLowerCase().startsWith(metric.toLowerCase()+" "))throw bad()
+    const phrase=match[1].slice(metric.length+1)
+    const single=bound.exec(phrase),both=band.exec(phrase)
+    let lo=-Infinity,hi=Infinity,left=false,right=false
+    if(both){lo=Number(both[1]);hi=Number(both[2]);left=right=true}
+    else if(single){
+      const n=Number(single[2])
+      if(single[1]==="below"||single[1]==="at most"){hi=n;right=single[1]==="at most"}
+      else{lo=n;left=single[1]==="at least"}
+    }else throw bad()
+    if(lo>hi||rules.length>=12)throw bad()
+    rules.push({lo,hi,left,right,label:match[2],evidence:"Sentence "+(i+1)+" · "+line})
+  }
+  rules.sort((a,b)=>a.lo-b.lo||a.hi-b.hi)
+  if(!rules.length||rules[0].lo!==-Infinity||rules.at(-1).hi!==Infinity)
+    throw Error("Missing coverage for "+metric+". Include both outer ranges.")
+  for(let i=1;i<rules.length;i++){
+    const a=rules[i-1],b=rules[i]
+    if(a.hi>b.lo||(a.hi===b.lo&&a.right&&b.left))throw Error("Overlapping rules near "+b.lo+". Resolve the conflict.")
+    if(a.hi<b.lo||(!a.right&&!b.left))throw Error("Missing coverage near "+a.hi+". Check the boundary.")
+  }
+  const branches=rules.slice(0,-1).map(r=>"    data "+(r.right?"<=":"<")+" "+r.hi+" ? "+JSON.stringify(r.label)+" :")
+  const source=['function solve(data) {','  return typeof data === "number" ?',...branches,'    '+JSON.stringify(rules.at(-1).label)+' : "Unknown"','}'].join("\n")
+  return {source,evidence:rules.map(r=>r.evidence).join("\n")}
+}
+
+const rangeTasks={
+  parcel:{metric:"Parcel weight",text:"Parcel weight above 2000 is marked Heavy. Delivery time below 2 means Express. Parcel weight below 500 means Light. Parcel weight from 500 to 2000 inclusive is classified as Standard."},
+  tank:{metric:"Tank level",text:"Tank level at least 80 means Full. Pump speed above 25 is marked Fast. Tank level below 80 is classified as Refill."}
+}
+// These independent expectations are used only after compilation.
+function rangeCases(id){
+  const values=id==="parcel"?
+    [[0,"Light"],[499.9,"Light"],[500,"Standard"],[501,"Standard"],[1999,"Standard"],[2000,"Standard"],[2000.1,"Heavy"],[5000,"Heavy"]]:
+    [[0,"Refill"],[25,"Refill"],[79,"Refill"],[79.99,"Refill"],[80,"Full"],[80.01,"Full"],[81,"Full"],[100,"Full"]]
+  return values.concat([["80","Unknown"],[null,"Unknown"]]).map(([input,expected])=>({input,expected}))
+}
+function customRangeCases(text){
+  const lines=text.trim().split(/\r?\n/)
+  if(lines.length>32)throw Error("Use up to 32 independent checks.")
+  return lines.map((line,i)=>{
+    const pair=/^(-?\d{1,7}(?:\.\d{1,5})?)\s+([A-Za-z][A-Za-z0-9_-]{0,30})$/.exec(line.trim())
+    if(!pair)throw Error("Check "+(i+1)+" needs a number and one expected label.")
+    return {input:Number(pair[1]),expected:pair[2]}
+  })
+}
+function createRangeLab(el){
+  const metric=el("rangeMetric"),checks=el("rangeChecks")
+  const dirty=()=>!!(doc.value||metric.value||checks.value)
+  const task=el("rangeTask"),doc=el("rangeText"),status=el("rangeStatus"),code=el("rangeCode")
+  const evidence=el("rangeEvidence"),rows=el("rangeRows"),run=el("rangeRun")
+  let expiry,timer,worker
+  function clearOutput(){
+    clearTimeout(timer);worker?.terminate();worker=null
+    status.textContent=code.value=evidence.textContent=rows.textContent=""
+    code.hidden=evidence.hidden=rows.hidden=true
+    run.disabled=!doc.value.trim()
+  }
+  function edit(){
+    clearOutput();clearTimeout(expiry)
+    el("rangeCustom").hidden=task.value!=="custom"
+    el("rangeLoad").hidden=task.value==="custom"
+    if(dirty())expiry=setTimeout(()=>{reset();status.textContent="Temporary rules expired."},900000)
+  }
+  function reset(){metric.value=checks.value=doc.value="";task.value="parcel";edit()}
+  el("rangeClear").onclick=reset
+  metric.oninput=checks.oninput=doc.oninput=task.onchange=edit
+  el("rangeLoad").onclick=()=>{
+    if(doc.value&&!confirm("Replace this temporary rulebook?"))return
+    doc.value=rangeTasks[task.value].text;edit()
+  }
+  run.onclick=()=>{
+    clearOutput()
+    const custom=task.value==="custom"
+    let draft,cases
+    try{
+      const name=custom?metric.value.trim():rangeTasks[task.value].metric
+      if(!/^[A-Za-z][A-Za-z0-9 -]{0,49}$/.test(name))throw Error("Enter a short metric name starting with a letter.")
+      draft=compileRanges(name,doc.value)
+      cases=custom?customRangeCases(checks.value):rangeCases(task.value)
+    }
+    catch(e){status.textContent=e.message;return}
+    try{
+      const current=worker=new Worker("./solve-worker.js?v=1")
+      const fail=()=>{if(worker===current){clearOutput();status.textContent="Worker unavailable or unsupported draft. No score."}}
+      current.onerror=fail;timer=setTimeout(fail,5000)
+      current.onmessage=({data})=>{
+        if(worker!==current)return
+        if(data.rows?.length!==cases.length||data.rows.some(r=>r.error))return fail()
+        clearOutput()
+        const score=data.rows.filter(r=>r.ok).length
+        status.textContent=score+"/"+cases.length+(custom?" passed against your checks. ":" passed against the original task. ")+(score===cases.length?"":"Review the failed inputs.")
+        code.value=draft.source;evidence.textContent=draft.evidence
+        rows.textContent=data.rows.map((r,i)=>(r.ok?"Pass":"Fail")+" · "+JSON.stringify(cases[i].input)+" → "+r.actual+" · expected "+r.expected).join("\n")
+        code.hidden=evidence.hidden=rows.hidden=false
+      }
+      run.disabled=true;status.textContent="Testing numeric boundaries…"
+      current.postMessage({source:draft.source,cases:JSON.stringify(cases)})
+    }catch{clearOutput();status.textContent="Worker unavailable. No score."}
+  }
+  reset()
+  return {reset,get dirty(){return dirty()}}
 }

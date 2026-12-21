@@ -260,8 +260,8 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
  #welcome h2{font-size:26px}
 }
 </style></head>
-<body><main>
-<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
+<body class="dark"><main>
+<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Light mode</button><button id="exit" hidden>Sign out</button></div></header>
 <div id="intro"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg><span class="tag">INVITATION ONLY</span>
 <h1>What would you like to build?</h1>
 <p>Chat with AKAI to plan your project, design screens and test a prototype.</p>
@@ -620,6 +620,23 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details class="taskCard"><summary>Learn from a new rulebook</summary>
+<div class="stack">
+<p>Choose a fictional task. AKAI finds the relevant sentences, turns numeric ranges into JavaScript and checks the boundary values locally.</p>
+<label>Task<select id="rangeTask"><option value="parcel">Classify parcel weight in grams</option><option value="tank">Classify tank level in litres</option><option value="custom">Try another numeric metric</option></select></label>
+<div class="stack" id="rangeCustom" hidden>
+<label>Metric name<textarea id="rangeMetric" rows="1" maxlength="50" placeholder="Room humidity" autocomplete="off"></textarea></label>
+<label>Independent checks, one number and expected label per line<textarea id="rangeChecks" rows="3" maxlength="1200" placeholder="39 Dry&#10;40 Normal&#10;75 High" autocomplete="off"></textarea></label>
+<small>The rule extractor cannot see these checks. Include exact cutoffs and values on both sides.</small>
+</div>
+<label>Reference text<textarea id="rangeText" rows="6" maxlength="1600" autocomplete="off" spellcheck="false" placeholder="Paste public rules here. For example, Room humidity below 40 means Dry."></textarea></label>
+<div class="row"><button id="rangeLoad">Load example</button><button id="rangeRun" class="primary">Extract and test</button><button id="rangeClear">Clear</button></div>
+<small>Use one sentence per rule. Supported phrases include below, at most, at least, above and from … to … inclusive. Examples use fixed tests. Custom tasks use your checks. No AI request or save. Text expires after 15 minutes without edits.</small>
+<strong role="status" id="rangeStatus"></strong>
+<div class="output" id="rangeEvidence" hidden></div>
+<textarea aria-label="Generated range classifier" id="rangeCode" readonly hidden rows="6"></textarea>
+<div class="output" id="rangeRows" hidden></div>
+</div></details>
 <details class="taskCard"><summary>Learn from an inventory guide</summary>
 <div class="stack">
 <p>Classify a reservation, a stock shortage or a repeated request. The starting code recognizes only successful reservations.</p>
@@ -705,4 +722,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <button id="send" title="Send after reviewing and consenting" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=2"></script><script src="./check.js?v=29"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=3"></script><script src="./check.js?v=29"></script><script src="./chat-shell.js?v=1"></script></body></html>
