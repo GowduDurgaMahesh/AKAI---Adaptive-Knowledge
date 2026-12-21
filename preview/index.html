@@ -112,30 +112,115 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 .taskMeta{color:var(--accent);font-weight:700}
 #taskList{max-height:65vh;overflow:auto;overscroll-behavior:contain}
 #taskList button{flex:1}
+/* Chat and workspace shell */
+body{--ink:#1d1d21;--muted:#65656f;--line:#e6e6ea;--bg:#fff;--soft:#ffedf1;--accent:#dc143c;--rail:#fafafa;font-family:Inter,system-ui,sans-serif}
+body.dark{--ink:#f9f9fa;--muted:#c8c8ce;--panel:#19191e;--bg:#19191e;--soft:#40202b;--accent:#ff6986;--line:#36363c;--rail:#131316}
+main{width:100%;padding:0}
+header{padding:10px 22px;min-height:64px}
+.brand{letter-spacing:.06em;color:var(--accent);gap:9px}
+.mark{width:31px;height:31px;color:var(--accent);display:block}
+header button,#menuToggle{display:inline-flex;align-items:center;justify-content:center;background:transparent;min-height:38px;border:1px solid transparent;font-size:14px;padding:6px 10px;color:var(--muted)}
+#exit{border-color:var(--line);border-radius:22px;padding-inline:16px}
+#intro{text-align:center;max-width:620px;margin:19vh auto 0;padding:0 20px}
+#intro .mark,#welcome .mark{width:49px;height:49px;margin:0 auto 22px}
+#intro p{margin:0 auto 28px;color:var(--muted);max-width:42ch}
+#start{border-radius:30px;padding:13px 26px}
+#message,footer{text-align:center;padding:8px 15px;margin:0;font-size:12px;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
+#intro:not([hidden])~footer{margin-top:15vh}
+#studio{grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;min-height:calc(100dvh - 135px);border-top:1px solid var(--line)}
+#studio.menuOpen{grid-template-columns:262px minmax(0,1fr)}
+#side{background:var(--rail);border-right:1px solid var(--line);padding:20px 14px;gap:3px;align-content:start;overflow-wrap:anywhere}
+#studio #side h1{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:4px 12px 12px}
+#views{display:grid;grid-template-columns:1fr;gap:2px}
+#views button{display:flex;gap:13px;align-items:center;text-align:left;font-size:14px;font-weight:500;min-height:40px}
+#views button[aria-pressed=true]{font-weight:650}
+#views button:hover,#side summary:hover{background:var(--soft)}
+#side .panel{padding:0 9px;border:none;background:none}
+#side summary,#flowMenu>summary{font-size:13px;font-weight:500}
+#side details[open]{padding-bottom:10px}
+#side .stack{gap:9px}
+#side small{font-size:12px}
+#side button{background-color:transparent}
+#side #views button[aria-pressed=true],#side #views button:hover{background:var(--soft)}
+#side .primary{background:var(--accent)}
+#briefSlot:not(:empty){padding:10px 8px}
+#studio #desk{border:none;padding:14px clamp(16px,4vw,60px) 28px;align-content:start;max-width:1140px;width:100%;margin-inline:auto;gap:18px}
+#flowMenu>summary{text-align:right;color:var(--accent)}
+#flowMenu[open]>summary{margin-bottom:8px}
+#studio.chatting #desk{max-width:850px;gap:0}
+#chatPane{gap:0}
+#welcome{text-align:center;padding:clamp(40px,13vh,155px) 0 28px}
+#welcome h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.045em;line-height:1.16;font-weight:600}
+#welcome p{margin-top:12px;font-size:15px}
+#history{max-height:54dvh;overflow:auto;gap:22px;padding:18px 5px}
+.bubble{line-height:1.7;padding:4px 0}
+.bubble b{color:var(--accent)}
+.bubble.mine{justify-self:end;max-width:86%;padding:11px 17px;border-radius:20px 20px 4px 20px}
+#compose{border:1px solid var(--line);border-radius:24px;padding:14px 18px 10px;box-shadow:0 5px 24px #15101c12}
+#desk:has(#controls:not([hidden])) #compose{border-radius:24px 24px 0 0;border-bottom:0;box-shadow:none}
+#desk:has(#compose:focus-within) #compose,#studio.chatting #desk:has(#compose:focus-within) #controls{border-color:var(--accent)}
+#studio.chatting:not(.hasBrief) #controls{display:flex;justify-content:flex-end}
+#studio.chatting #controls{box-shadow:0 12px 18px -12px #18181c18}
+#desk:has(#controls:not([hidden])) #compose{padding-bottom:0}
+#compose textarea{border:none;outline:none;padding:4px 0;resize:vertical;margin:0;min-height:52px;height:68px}
+#compose summary{padding:6px 0;font-size:13px;color:var(--accent)}
+#firstBrief span,.sr,.conversation #welcome,.conversation #follow summary{display:none}
+#studio.chatting #controls{gap:8px;padding:10px 14px 12px;border:1px solid var(--line);border-top:0;border-radius:0 0 24px 24px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#controls>*{grid-column:1/-1}
+#controls label,#controls summary{font-size:13px;overflow-wrap:anywhere}
+#controls summary{padding:4px 0}
+#studio.chatting #controls label{grid-column:1;padding-right:6px}
+#studio.chatting #send{grid-column:2;border-radius:50%;padding:0;width:44px;height:44px;font-size:0;display:grid;place-items:center;background:#dc143c;color:white}
+#studio.chatting #send:enabled:hover,#start:hover{background:#bd0d30;color:#fff}
+#studio.chatting #send:focus-visible{outline-offset:3px}
+#studio.chatting #send:after{content:"";width:20px;height:22px;background:currentColor;clip-path:polygon(0 44%,50% 0,100% 44%,92% 52%,56% 21%,56% 100%,44% 100%,44% 21%,8% 52%)}
+#studio.chatting:not(.hasBrief) #controls label,#studio.chatting:not(.hasBrief) #controls details{display:none}
+#studio.chatting:not(.hasBrief) #send{opacity:.65}
+
+#studio.conversation #compose{margin-top:10px}
+#studio.conversation:not(.hasBrief) #briefSlot{background:var(--soft)}
+#studio.chatting:has(#flowBody:not([hidden])) #welcome{display:none}
+@media(max-width:800px){
+ header{padding:8px;gap:4px;min-height:56px}
+ header .row,.brand{gap:4px}
+ header button,#menuToggle,#exit{font-size:12px;padding:5px 7px}
+ .brand .mark{width:24px;height:24px}
+ #studio.menuOpen{grid-template-columns:1fr}
+ #studio.menuOpen #desk{display:none}
+ #side{border:0}
+ #studio #side{gap:2px}
+ #studio #desk{padding:6px 15px 24px}
+ #welcome{padding:9vh 0 24px}
+ #welcome p{font-size:14px}
+ #studio.chatting #controls label{grid-column:1/-1}
+ #studio.chatting #send{grid-column:1/-1;justify-self:end}
+ #message,footer{font-size:11px}
+ #history{max-height:46dvh}
+}
 </style></head>
 <body><main>
-<header><div class="brand"><span class="logo" aria-hidden="true">A</span>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
-<div id="intro"><span class="tag">INVITATION ONLY</span>
-<h1>Plan a software project</h1>
-<p>Discuss your idea, map the work and edit six project documents. Design screens, generate a static prototype and check its source locally.</p>
+<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Dark mode</button><button id="exit" hidden>Sign out</button></div></header>
+<div id="intro"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg><span class="tag">INVITATION ONLY</span>
+<h1>What would you like to build?</h1>
+<p>Chat with AKAI to plan your project, design screens and test a prototype.</p>
 <button class="primary" id="start" hidden>Continue with GitHub</button></div>
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
-<aside class="stack">
-<h1>Project workspace</h1>
+<aside class="stack" id="side">
+<h1>Workspace</h1>
 <a id="skipViews" href="#views">Skip to project views</a>
-<section class="panel stack">
-<div class="row"><h2>Project brief</h2><span class="tag">₹0 only</span></div>
+<nav id="views" tabindex="-1" aria-label="Project views"><button id="chat" aria-pressed="true"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l1.6-4A9 9 0 1 1 21 11Z"/></svg>Chat</button><button id="research" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Knowledge</button><button id="plan" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h12a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h12M16 16l3 3-3 3"/></svg>Roadmap</button><button id="documents" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5"/></svg>Documents</button><button id="design" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM3 9h18M10 9v12"/></svg>Design</button><button id="code" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Code</button><button id="testing" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>Testing</button><button id="security" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5"/></svg>Security</button><button id="delivery" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5"/></svg>Delivery</button></nav>
+<div id="briefSlot"><label id="briefField"><span>Public project brief</span><textarea aria-label="Public project brief" id="goal" rows="3" maxlength="2000" placeholder="Describe your project…"></textarea></label></div><details class="panel"><summary>Project tools</summary><div class="stack">
 <details><summary>Import a handover</summary>
 <small>Restore a standard handover up to 512 KiB or a private project with source up to 3 MiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
 <label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,text/plain"></label>
 <button id="restore" disabled>Restore in this tab</button></details>
-<label>Public project description<textarea id="goal" rows="6" maxlength="2000" placeholder="What are you building, who is it for and what must it do?"></textarea></label>
+
 <details><summary>Temporary reference notes</summary>
 <label>Public facts or constraints<textarea id="notes" rows="4" maxlength="1200" placeholder="Public notes for the next successful request only."></textarea></label>
 <button id="forget">Forget notes and chat</button></details>
 <small>Unsaved changes last until refresh or sign-out. Save privately or export before leaving.</small>
-<button id="clear">Clear this tab</button></section>
+<button id="clear">Clear this tab</button></div></details>
 <details class="panel"><summary>Private projects</summary>
 <fieldset id="memoryControls" class="stack">
 <small>One handover per project in AKAI Supabase. Refresh to see saved projects and available Studio links. Only your account can open it in AKAI. Up to 10 projects, 1 MiB each. No automatic saves.</small>
@@ -197,9 +282,9 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <small>Track your own progress. Ticking a step runs no code.</small>
 <ol id="steps"></ol></details>
 </aside>
-<section class="panel stack">
-<section class="stack" id="workflow" aria-label="Project workflow">
-<div class="row"><h2>Project workflow</h2><button id="flowStart" class="primary">Start workflow</button><button id="flowPause" hidden>Pause workflow</button></div>
+<section class="panel stack" id="desk">
+<details id="flowMenu"><summary>Project workflow</summary><section class="stack" id="workflow" aria-label="Project workflow">
+<div class="row"><h2>Guided steps</h2><button id="flowStart" class="primary">Start workflow</button><button id="flowPause" hidden>Pause workflow</button></div>
 <p class="sub" id="flowIntro"></p>
 <details><summary>Try all six workspaces without AI</summary><p>BookNest includes six editable documents and a three-screen design. Load it in an empty tab, start the local workflow, review each document and approve the sample design to build. Run the isolated flow test before packaging.</p><button id="auditSample">Load BookNest demo</button><small>Uses a fixed template. Passing the checks does not certify security, train a language model or publish a site.</small></details>
 <div class="stack" id="flowBody" hidden>
@@ -220,8 +305,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button class="primary" id="flowNext" disabled>Continue</button>
 <small>Pause to use the manual AI controls. Download your private project before leaving.</small>
 </div>
-</section>
-<nav id="views" tabindex="-1" aria-label="Project views"><button id="chat" aria-pressed="true">Chat</button><button id="research" aria-pressed="false">Knowledge</button><button id="plan" aria-pressed="false">Roadmap</button><button id="documents" aria-pressed="false">Documents</button><button id="design" aria-pressed="false">Design</button><button id="code" aria-pressed="false">Code</button><button id="testing" aria-pressed="false">Testing</button><button id="security" aria-pressed="false">Security</button><button id="delivery" aria-pressed="false">Delivery</button></nav>
+</section></details>
 <section id="taskMemory" class="taskCard stack" hidden>
 <div class="row"><span class="tag">Task evidence · local</span><button id="memoryBack">Back to knowledge</button></div>
 <h3 id="memoryTaskTitle" tabindex="-1"></h3>
@@ -250,9 +334,9 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <div id="taskHits" class="stack"></div>
 </section>
 <div id="chatPane" class="stack">
-<h2>Coordinator</h2><p class="sub">Describe your idea in the brief. Ask a question or send the brief alone to clarify requirements.</p>
+<div id="welcome"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg><h2>What would you like to build?</h2><p class="sub">Start with a public project brief. You can ask follow-up questions here.</p></div>
 <div id="history" role="log" aria-label="Conversation"></div>
-<label>Message to AKAI<textarea id="turn" rows="3" maxlength="1200" placeholder="What should we decide first?"></textarea></label>
+<div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
 <div id="researchPane" class="stack" hidden>
 <div class="row"><h2>Knowledge gaps</h2><span class="tag">Local analysis · ₹0</span></div>
@@ -555,8 +639,8 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </div></div></section>
 <div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
-<label><input type="checkbox" id="consent">I reviewed the brief, selected references, notes and included messages. I agree to send this text to OpenRouter and the provider serving <strong id="activeRoute"></strong>, which may log it. No private data or credentials.</label>
-<button id="send" class="primary" disabled>Send to coordinator</button>
+<label><input type="checkbox" id="consent">I reviewed the text and agree to send it once to OpenRouter and the provider for <strong id="activeRoute"></strong>. They may log it. No private data or credentials.</label>
+<button id="send" title="Send after reviewing and consenting" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=2"></script><script src="./check.js?v=29"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=2"></script><script src="./check.js?v=29"></script><script src="./chat-shell.js?v=1"></script></body></html>
