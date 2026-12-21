@@ -66,6 +66,7 @@
       el("lookup").focus()
     }
   })
+  const reviewBrief=createBriefReview(el,switchView)
   const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
@@ -246,6 +247,8 @@
   function sync(){
     const {text,count}=context()
     solo.sync();adaptation.sync()
+    const analyzing=view==="chat"&&!studio.hidden&&!workflow.active
+    reviewBrief(analyzing?goal.value:"",analyzing?turn.value:"",catalog,expiry>Date.now()?facts:[],busy||closed)
     acquisition.controls()
     el("buildTasks").disabled=busy||closed
     updateLookup()

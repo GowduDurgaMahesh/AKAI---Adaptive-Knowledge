@@ -187,3 +187,86 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition,updateDr
   match.onclick=()=>{if(!busy()&&guides.length)selectGuides(guides)}
   return {currentPassages:()=>working?acquisition.retrieve(working):[],stopHandoff:handoff.reset,set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
 }
+
+// A local reading of the brief, independent of the task board and model context.
+function inspectBrief(brief,message="",catalog=[],facts=[]){
+  const raw=[brief.trim(),message.trim()].filter(Boolean).join("\n")
+  if(!raw)return []
+  const text=raw.replace(/\b(?:no|without|avoid|exclude|do not use|don't use)\s+(?:an?\s+|the\s+)?(?:external\s+|remote\s+)?(?:apis?|network|payments?|logins?|accounts?|storage|bookings?|reservations?|sqlite|supabase|oauth|python|react|database)\b/gi," ")
+  const items=[]
+  function add(kind,title,question,guide=""){
+    const ref=catalog.find(r=>r.id===guide)
+    const matched=!!ref&&facts.some(f=>f.ref.id===ref.id)
+    items.push({kind,title,question,guide:ref?.title||"",matched})
+  }
+  const unclear=(title,question)=>add("Decide",title,question)
+  const verify=(title,question,guide)=>add("Research",title,question,guide)
+  if(!/\b(?:students?|users?|customers?|staff|admins?|teachers?|patients?|guests?|members?|parents?|owners?|personal use|for myself|for me|for (?:the )?(?:developers|designers|drivers|doctors|teams|clients|readers|employees|shoppers|children)\b)\b/i.test(text))
+    unclear("Audience","Who will use this and what should they be able to do?")
+  if(!/\b(?:web(?:site)?|browser|android|ios|mobile|desktop|windows|linux|terminal|cli|server|api|command line)\b/i.test(text))
+    unclear("Platform","Where should this run first?")
+  const stock=/\b(?:bookings?|book (?:a |the )?(?:seats?|rooms?|tickets?)|reserv\w*|inventory|stock|check[ -]?out books?)\b/i.test(text)
+  const shared=/\b(?:shared|accounts?|sign[ -]?in|logins?|roles?|supabase|postgres\w*|multi[ -]?user|oauth)\b/i.test(text)
+  const local=/\b(?:offline|localstorage|browser storage|local only|on.device)\b/i.test(text)
+  const api=/\b(?:apis?|webhooks?|oauth|http|fetch|mcp)\b/i.test(text)
+  if(stock&&!/\b(?:first (?:request|come|wins)|waiting list|waitlist|only one (?:winner|confirmation|reservation)|reject (?:the )?(?:other|second))\b/i.test(text))
+    unclear("Competing requests","If two people request the last unit, who gets it and what does the other person see?")
+  if(shared&&!/\b(?:only (?:the )?(?:owner|admins?|staff)|own (?:records?|data|profile|bookings?)|read.only|may (?:read|edit)|can (?:edit|delete))\b/i.test(text))
+    unclear("Permissions","Who may read, change or delete each record?")
+  if(local&&shared&&!/\b(?:sync\w*|merge|last write wins|never upload)\b/i.test(text))
+    unclear("Offline changes","When devices reconnect, how should conflicting edits be resolved?")
+  if((local||shared)&&!/\b(?:delete after|expire\w*|retain for|clear on|until sign.out|(?:keep|delete|store|retain|remove) [^.\n]{0,40}\d+ (?:hours?|days?|months?))\b/i.test(text))
+    unclear("Retention","Which records should be kept and when should they be deleted?")
+  if(api&&!/\b(?:https?:\/\/|endpoint|openapi|api v\d+)\b/i.test(text))
+    unclear("API contract","Which service, endpoint and version should the app use?")
+  if(/\b(?:payments?|refunds?|checkout|upi)\b/i.test(text)&&!/\b(?:mock|simulated|sandbox|real payments?|test mode)\b/i.test(text))
+    unclear("Payment scope","Is checkout a simulation or a real transaction?")
+  if(stock)verify("Concurrent updates","Check how the chosen store prevents duplicate confirmations. Test two requests for the last unit.",/\bsqlite\b/i.test(text)?"isolation":"")
+  if(shared)verify("Access control","Check enforcement for a different account and a revoked session.",/\b(?:postgres\w*|supabase|rls)\b/i.test(text)?"rls":"")
+  if(api)verify("Service failures","Check the service contract for timeouts, denied requests and safe retries.",/\b(?:browser|fetch|http|web|rest)\b/i.test(text)?"fetch":"")
+  if(local&&/\b(?:browser|web|localstorage)\b/i.test(text))verify("Browser storage","Check what survives a reload and how stored data can be removed.","storage")
+  if(/\b(?:responsive|mobile web|small screens?)\b/i.test(text))verify("Responsive layout","Check which layout rules keep controls usable at narrow widths.","layout")
+  const topics=assessTask({id:"brief.build",text,check:""})
+  for(const item of topics){
+    if(item.topic==="SQLite parameter binding")verify(item.topic,item.question,item.guide)
+    if(item.topic.endsWith(" compatibility")||item.topic==="Library contract"){
+      if(/Which target|version is installed|version of/.test(item.question))unclear(item.topic,item.question)
+      else verify(item.topic,item.question)
+    }
+  }
+  if(!items.some(i=>i.kind==="Research"))
+    add("Verify","Acceptance test","Define one successful example and one input the feature must reject. Check both before release.")
+  return items.sort((a,b)=>a.kind.localeCompare(b.kind))
+}
+
+function createBriefReview(el,open){
+  const panel=el("briefReview"),title=el("briefSummary"),list=el("briefItems")
+  el("briefKnowledge").onclick=()=>{
+    open("research")
+    el("suggest").focus()
+  }
+  let signature=""
+  return function render(brief,message,catalog,facts,busy){
+    el("briefKnowledge").disabled=busy
+    const key=JSON.stringify([brief,message,catalog.map(c=>c.id),facts.map(f=>f.ref.id)])
+    if(signature===key)return
+    signature=key
+    const items=inspectBrief(brief,message,catalog,facts)
+    list.replaceChildren()
+    panel.hidden=!items.length
+    if(!items.length){panel.open=false;title.textContent="";signature="";return}
+    const decisions=items.filter(i=>i.kind==="Decide").length
+    title.textContent="Brief review · "+decisions+" to clarify · "+(items.length-decisions)+" to check"
+    for(const item of items){
+      const row=document.createElement("li"),heading=document.createElement("strong")
+      heading.textContent=item.kind+" · "+item.title
+      row.append(heading," — "+item.question)
+      if(item.guide){
+        const source=document.createElement("small")
+        source.textContent=(item.matched?"Guide matched · ":"Suggested guide · ")+item.guide
+        row.append(source)
+      }
+      list.append(row)
+    }
+  }
+}
