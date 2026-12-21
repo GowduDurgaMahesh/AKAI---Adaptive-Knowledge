@@ -6,8 +6,8 @@ function requirementIssues(files,design,requirements,privacy){
   const offline=/\b(?:no (?:network (?:calls|access|requests)|external (?:services|requests|apis?))|offline[ -]only|without (?:network access|external services))\b/i
   const privacyRules=privacy.rows
   const add=(file,title,hint,line=1,block=false)=>rows.push({file,title,hint,line,block,requirement:true})
-  const memoryRequired=memory.test(brief)||(!brief&&docs.some(d=>memory.test(d)))
-  const offlineRequired=offline.test(brief)||(!brief&&docs.some(d=>offline.test(d)))
+  const memoryRequired=memory.test(brief)||(docs.some(d=>memory.test(d)))
+  const offlineRequired=offline.test(brief)||(docs.some(d=>offline.test(d)))
   for(const hit of privacyRules){
     if(memoryRequired&&["Persistent device storage","Tab storage","Cookie access"].includes(hit.title))
       add(hit.file,"Memory-only requirement","The project asks for temporary state. Remove browser storage or verify the requirement in the brief.",hit.line,true)

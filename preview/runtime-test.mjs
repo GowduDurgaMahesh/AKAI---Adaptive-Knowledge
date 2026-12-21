@@ -80,3 +80,11 @@ assert.equal(run(unreachable).failure,"coverage")
 console.log("All list entries, simultaneous loans, return isolation, form restoration and fresh-session checks passed")
 assert.throws(()=>ctx.runtimePlan(files,{...design,screens:Array(9).fill(design.screens[0])}))
 assert.throws(()=>ctx.runtimePlan({...files,"rules.js":" ".repeat(100001)+"x"},design))
+
+// Unfamiliar local control. Supply the design explicitly, as no inference is allowed.
+const field={brand:"Trail Count",accent:"teal",direction:"Field observation practice",
+  screens:["form","success"].map((layout,i)=>({layout,title:i?"Finished":"Observation",
+    description:"Practice only",items:["Trail","Bird"],action:i?"Repeat":"Continue",next:1-i}))}
+const trial=run(ctx.runtimePlan(ctx.projectSource(field),field))
+assert.equal(trial.failure,"")
+assert(trial.steps.some(x=>x.startsWith("restore form")))

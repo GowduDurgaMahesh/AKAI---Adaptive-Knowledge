@@ -1,5 +1,7 @@
 # Invite-only coordinator preview
 
+[Phase 45 acceptance audit and BookNest walkthrough](../documentation/PHASE_45_ACCEPTANCE.md) · [Open the invite-only preview](https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/)
+
 This standalone GitHub Pages preview uses the registered GitHub OAuth callback and the AKAI Supabase project. Private saves use a separate handover table linked to Studio accounts. Deploy index.html, check.js, designer.js, builder.js, privacy.js, delivery.js, testing.js, workflow.js, repair.js, runtime.js, runtime.html, runner.js, memory.js, coordination.js, recovery.js, integrations.js, akai-status.mjs and acorn.min.js with a .nojekyll marker on gh-pages. The previous sign-in-only revision is 7129304d06141d3c73099ece8a92cc39ec59e4ac.
 
 Deploy supabase/functions/coordinator as coordinator. The function uses application-level authentication. It forwards the caller's JWT with the publishable API key to the existing akai_access session RPC before any OpenRouter request. This checks the live Supabase session, GitHub subject and active invitation. Gateway legacy JWT verification is off for asymmetric signing compatibility. Never use service role here.

@@ -34,3 +34,7 @@ assert(ctx.compareRepair(broken,design,req,"style.css",memory["style.css"]).allo
 assert(!ctx.compareRepair(broken,design,req,"style.css","still{").allowed)
 assert(!ctx.unexpected)
 console.log("Requirements, redaction, single-file repair comparisons and regression blocking passed")
+const documented={brief:"BookNest",docs:["Memory-only. No external services."]}
+assert(ctx.deliveryChecks(device,design,documented).issues.some(i=>i.block&&i.title==="Memory-only requirement"))
+const online={...memory,"app.js":memory["app.js"]+"\nfetch('https://example.invalid/')"}
+assert(ctx.deliveryChecks(online,design,documented).issues.some(i=>i.block&&i.title==="Offline requirement"))
