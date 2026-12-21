@@ -36,15 +36,22 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     el("designPane").scrollIntoView?.({block:"start"})
     return true
   }
-  function onRuntime(){
+  function onRuntime(event){
     if(starting)return
+    if(event==="start"&&active&&last&&step()==="results"&&!watching){
+      watching={snapshot:last,manual:true}
+      record("Manual test requested")
+      return
+    }
     if(!watching||runtime.running){sync();return}
-    const snapshot=watching
+    const {snapshot,manual}=watching
     watching=null
     if(!active||snapshot!==last||step()!=="results"||state().busy){sync();return}
     snapshot.ran=true
-    record(runtime.passed?"Local test passed · Review delivery":"Local test did not pass · Review Testing")
-    if(runtime.passed&&state().view==="testing"){
+    if(runtime.issue==="stopped")record("Local test stopped")
+    else if(!runtime.passed)record("Local test did not pass · Review Testing")
+    else record(last.blocks?"Local test passed · Delivery still blocked":"Local test passed · Review delivery")
+    if(runtime.passed&&!manual&&!last.blocks&&state().view==="testing"){
       open("delivery")
       el("deliveryStatus").scrollIntoView?.({block:"center"})
     }
@@ -58,7 +65,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
   function launchTest(){
     open("testing")
     record("Local test requested")
-    watching=last;starting=true
+    watching={snapshot:last,manual:false};starting=true
     try{runtime.run()}finally{starting=false}
     onRuntime()
   }
@@ -166,7 +173,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
       s.emptyDraft?"Incomplete":s.reviewPending?"Review drafts":s.docs?"6 reviewed":s.plan?"Planned":designer.value?"Local":"Brief",
       designer.approved?"Approved":designer.value?"Review":"Waiting",
       coder.stale?"Outdated":coder.pending?"Proposal":current?"4 files":"Waiting",
-      testing?"Running":failed?"Review flow":current?last.testing:"Waiting",
+      testing?"Running":failed?"Review flow":current&&last.testing==="Passed"?(passed?"Flow passed":"Static passed"):current?last.testing:"Waiting",
       current?last.privacy:"Waiting",
       current?(last.blocks?"Blocked":passed?"Review":testing?"Testing":"Needs test"):"Waiting"
     ]
@@ -238,7 +245,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
         warnings:release.issues.length-release.blocks,
         testing:tests.some(r=>r.state==="Fail")?"Fix":tests.some(r=>r.state==="Review")?"Review":"Passed",
         privacy:privacyResult.rows.some(r=>r.kind!=="Review")?"Fix":privacyResult.rows.length?"Review":"Checked",
-        summary:"4 files · "+release.passed+"/"+release.total+" static checks passed · "+privacyResult.checked+"/4 files reviewed · "+release.blocks+" blocking findings"}
+        summary:"4 files · "+release.passed+"/"+release.total+" static checks passed · "+privacyResult.checked+"/4 files reviewed · "+release.blocks+(release.blocks===1?" blocking finding":" blocking findings")}
       if(last.blocks&&last.testing==="Fix"&&last.privacy!=="Fix"&&typeof suggestLoanRepair==="function"){
         const files=coder.snapshot()
         last.repair=suggestPageRepair(files,designer.value,tests)||suggestLoanRepair(files,designer.value)

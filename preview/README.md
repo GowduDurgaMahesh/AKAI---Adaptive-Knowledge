@@ -422,3 +422,20 @@ Select Preview loan repair to inspect the source in Code. Discard keeps your ori
 After a failed local build, guided recovery can offer a one-line repair for a mistyped local stylesheet or script filename, a numeric screen destination that differs from the approved design, or one missing CSS brace or parenthesis. It checks the candidate against the generated template, static checks and isolated test requirements. Other HTML differences, ambiguous changes and unsupported scripts require manual review. Unrelated CSS lines remain intact.
 
 Review the proposed file in Code. Confirming an active proposal reruns checks and, if unblocked, one isolated interaction test. Inspect visual styling separately. The isolated test does not render your stylesheet.
+
+## Phase 60 — Six-workspace audit
+
+The Testing stage distinguishes Static passed from Flow passed. Starting a manual test from Delivery or Testing during an active, checked workflow now records the request and outcome in tab history. Stopping a test leaves packaging locked. A manual pass stays in Testing so you can inspect the result. Workflow-launched tests still advance to Delivery when eligible.
+
+| Workspace | Verified locally | Remaining limit |
+| --- | --- | --- |
+| Coordinator | Invitation states, one-use consent, brief and six-draft review | Provider availability and live pricing require separate checks. |
+| Design | Approval after screen review, changes invalidate approval | Screen previews simulate navigation. |
+| Code | Four-file generation, targeted repair, confirmation and undo | Repairs cover recognized template cases only. |
+| Testing | Static checks, isolated flow, stop and restart, stale results | The isolated test skips custom app scripts and HTML. It cannot verify CSS appearance. |
+| Security and privacy | Pattern findings, source redaction and storage review | Human review is required for data use and retention. |
+| Delivery | Release gates, archive contents and local recovery | Packaging is local. Publishing a generated site is a separate action. |
+
+All 23 local preview test suites passed in this audit. Provider, quota, authentication and cloud-memory simulations test application behavior without verifying live service availability. Run node preview/interface-test.mjs from the repository root for the manual BookNest regression and node preview/workflow-test.mjs for automatic steps and repair checks.
+
+To reproduce the manual check, load BookNest in a fresh tab, leave automatic steps off, review all six documents, visit the three screens and approve the sample design. Start the flow test from Delivery and inspect Workflow history. Check the privacy finding for device storage. Confirm that packaging stays off until explicit review. Clear the sample without downloading or publishing it.
