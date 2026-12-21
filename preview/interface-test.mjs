@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","synthesis","learning","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","synthesis","learning","handoff","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -163,6 +163,24 @@ for(const scenario of ["visitor","denied","active"]){
  e.gapTask.value="R1.test";e.gapTask.onchange()
  await e.collectPlan.click()
  const countBeforeExercise=requests.length
+ e.plan.click();e.handoffToggle.click()
+ assert(e.handoffStatus.textContent.includes("1 paused"))
+ const recordTask=id=>{
+   const card=e.taskList.children.find(c=>c.children.some(n=>n.textContent.startsWith(id+" · W")))
+   const input=card.children.find(n=>n["aria-label"]==="Evidence for "+id)
+   input.value="Fictional prerequisite"
+   card.children.at(-1).children.find(n=>n.textContent==="Record result").click()
+ }
+ recordTask("R1.spec");recordTask("R1.data")
+ assert(e.handoffStatus.textContent.includes("1 of 1"))
+ for(const id of ["code","testing","security"]){
+   e[id+"ReviewLink"].click()
+   assert(!e[id+"Pane"].hidden&&!e[id+"Handoff"].hidden)
+   assert.equal(e[id+"Handoff"].children.length,4)
+   e.plan.click()
+ }
+ e.research.click()
+ e.gapTask.value="R1.test";e.gapTask.onchange()
  e.useTask.click()
  assert.equal(e.ruleDrafts.children.length,2)
  assert(e.ruleDrafts.children.every(c=>c.children.some(n=>n.textContent.includes("checks passed"))))
@@ -172,6 +190,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert.equal(requests.length,countBeforeExercise)
  assert(!e.review.textContent.includes("BEGIN IMMEDIATE"))
  now+=900001;window.focus()
+ assert(e.codeHandoff.hidden&&!e.testingHandoff.children.length&&e.securityHandoff.hidden)
  assert(e.ruleLab.hidden&&!e.ruleDrafts.children.length)
  assert(e.exerciseBox.hidden&&!e.exerciseList.children.length)
  input(e.goal,"localStorage library demo")

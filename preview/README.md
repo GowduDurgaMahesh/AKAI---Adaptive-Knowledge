@@ -290,3 +290,13 @@ Only explicit bracketed policies define the requested behaviour. The quantity li
 The first candidate uses stock availability or the general 2xx rule. The evaluator compares its decisions with the explicit policy. A failing quantity narrows the maximum. HTTP differences are grouped by required outcome and merged into contiguous intervals. Up to two repairs are allowed, with the whole suite rerun after each. The browser tests an in-memory decision representation and renders JavaScript from it. Drafts never execute as scripts in the preview. Review the parsed policy and failed examples before using the result. No project changes, network calls for synthesis or task completion.
 
 Run node preview/synthesis-test.mjs to test emitted JavaScript for multiple policies, invalid inputs and additional boundaries. Run node preview/interface-test.mjs to check workspace integration and cleanup. Deploy synthesis.js before learning.js.
+
+## Phase 42 · Workspace coordination
+
+In Roadmap, build the BookNest example from Phase 41 and select Coordinate ready rules. Record actual prerequisite findings for R1.spec and R1.data. The queue lists missing records and pauses unsupported builds. Follow Review guides for R1.build and start Research plan if needed. Only approved guide IDs go to the research service. Return to the planner to check progress. A new guide or recorded prerequisite automatically triggers another local evaluation.
+
+For each ready build, Code produces the complete set of supported policy drafts. Testing checks the emitted functions with a restricted syntax interpreter and additional invalid and boundary inputs. Security shows the allowed syntax finding and remaining integration concerns. The same drafts appear in all three panes. A failure withholds that build’s entire handoff. Other independent builds can continue. No draft is applied, marked complete, attached to a prompt or used for publication. The syntax review covers these rules only. It cannot establish application security, safe retries or correct database access.
+
+Stop and clear handoffs removes the temporary reports. Expiring or clearing evidence, editing the brief or reopening a prerequisite invalidates affected drafts. Manual recording remains separate. Never use a sample check as proof that the full application is ready.
+
+Run node preview/handoff-test.mjs and node preview/interface-test.mjs. Include handoff.js with the preview scripts.

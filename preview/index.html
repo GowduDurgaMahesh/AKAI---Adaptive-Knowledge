@@ -292,6 +292,14 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <details><summary>Optional rules for Code and Testing</summary><p>Try this brief on one line. Use Knowledge gaps on the test task, then Research plan and Open in Testing.</p><p class="output">BookNest SQLite reservations via HTTP API [limit 3] [accept 200,201,204] [retry 429,503]</p></details>
 <button id="buildTasks" class="primary">Build tasks from brief</button>
 <div id="taskSummary" role="status"></div>
+<section class="taskCard stack">
+<div class="row"><h3>Workspace coordination</h3><span class="tag">Local · ₹0</span></div>
+<small>Record prerequisites below. AKAI processes ready SQLite and HTTP rules as evidence arrives. Research needs your click. Drafts stay separate from files and approvals.</small>
+<button id="handoffToggle" disabled>Coordinate ready rules</button>
+<p role="status" id="handoffStatus">Build a roadmap first.</p>
+<div id="handoffLinks" class="row" hidden><button id="codeReviewLink">Review Code drafts</button><button id="testingReviewLink">Review Testing results</button><button id="securityReviewLink">Review Security findings</button></div>
+<div class="stack" id="handoffQueue"></div>
+</section>
 <label>Show tasks<select id="taskFilter" disabled><option value="">All tasks</option><option>Ready</option><option>Waiting</option><option>Blocked</option><option>Recorded</option></select></label>
 <small>Use Knowledge gaps on any task to check missing information. Results are your own records for this brief. They stay in this tab, expire on refresh and do not verify work or grant approval. Reopen affected tasks after file or document changes.</small>
 <div id="taskList" class="stack"></div>
@@ -401,6 +409,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </details>
 </section>
 <section id="securityPane" class="stack" hidden>
+<section class="taskCard stack" tabindex="-1" hidden id="securityHandoff"></section>
 <div class="row"><h2>Security and privacy</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Review possible credentials, external requests, browser storage and data collection. This review stays in this tab. No project code runs during review.</p>
 <div class="stack testSummary">
@@ -425,6 +434,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </details>
 </section>
 <section id="testingPane" class="stack" hidden>
+<section class="taskCard stack" tabindex="-1" hidden id="testingHandoff"></section>
 <div class="row"><h2>Testing workspace</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Check the four source files for missing links, screen flow, CSS delimiters, JavaScript syntax and simple decision rules. These checks never upload or run your code.</p>
 <div class="stack testSummary">
@@ -461,6 +471,7 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 </div>
 </section>
 <section class="stack" id="codePane" hidden>
+<section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
@@ -500,4 +511,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./gaps.js?v=5"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=24"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=6"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=25"></script></body></html>
