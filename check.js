@@ -266,11 +266,11 @@
   window.addEventListener("focus",()=>acquisition.expire())
   window.addEventListener("pagehide",()=>{
     acquisition.clear()
-    gaps.closeMemory()
+    gaps.stopHandoff();gaps.closeMemory()
     gaps.render()
   })
   function switchView(mode){
-    gaps.closeMemory()
+    acquisition.expire();gaps.closeMemory()
     view=mode
     if(view==="design")showGuide()
     el("deliveryPane").hidden=mode!=="delivery"

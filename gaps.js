@@ -76,6 +76,11 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   const panel=el("taskMemory"),query=el("taskQuery"),hits=el("taskHits")
   const use=el("useTask"),release=el("releaseTask")
   const learning=createLearningPanel(el)
+  const handoff=createHandoff(el,{acquisition,busy,open(mode,id){
+    if(id){selected=id;picker.value=id}
+    open(mode)
+    if(id)picker.focus()
+  }})
   function closeMemory(){
     learning.reset()
     working="";panel.hidden=true;query.value="";hits.replaceChildren()
@@ -120,12 +125,13 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   function render(){
     use.hidden=release.hidden=true;list.replaceChildren();guides=[];match.hidden=true
     const task=tasks.find(t=>t.id===selected)
-    if(!task){closeMemory();acquisition.plan([]);el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
+    if(!task){handoff.render([]);closeMemory();acquisition.plan([]);el("gapOverview").textContent="";summary.textContent="Build tasks in Roadmap to see questions for each workspace.";return}
     const info=evidence(),items=assessTask(task,info)
     const total=tasks.flatMap(t=>assessTask(t,info))
     const unverified=total.filter(i=>i.state!=="Checked")
     const queue=researchPlan(tasks,selected,info)
     acquisition.plan(queue)
+    handoff.render(tasks)
     renderMemory()
     const count=acquisition.retrieve(task.id).length
     use.hidden=release.hidden=!count
@@ -179,5 +185,5 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   picker.onchange=()=>{selected=picker.value;render()}
   el("gapBack").onclick=()=>{if(!busy())open("plan")}
   match.onclick=()=>{if(!busy()&&guides.length)selectGuides(guides)}
-  return {set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
+  return {stopHandoff:handoff.reset,set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
 }
