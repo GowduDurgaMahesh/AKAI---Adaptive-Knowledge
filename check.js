@@ -269,9 +269,9 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>acquisition.expire())
   window.addEventListener("pagehide",()=>{
-    acquisition.clear()
+    acquisition.clear();coordination.receipt("",[]);discard()
     behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
-    gaps.render()
+    gaps.render();changed()
   })
   function switchView(mode){
     acquisition.expire();gaps.closeMemory()
@@ -358,6 +358,29 @@
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
     behaviour.reset();solo.reset();designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
+  }
+  el("auditSample").onclick=()=>{
+    if(busy||closed||dirty()||workflow.active||memory?.current){
+      userMessage.textContent="Open an empty AKAI tab for the demo. Existing work was kept."
+      return
+    }
+    goal.value="Build BookNest, a three screen library to check out and return two sample books. No external services."
+    documents=[
+      "BookNest helps a reader track loans on one device. As a reader I can borrow either title and return it without changing the other. Success means both statuses stay correct. Shared accounts are out of scope.",
+      "Use plain HTML, CSS and JavaScript. Deliver index.html, style.css, app.js and rules.js. No external services. Use localStorage for loan IDs when available.",
+      "Catalog → Book details → Confirmation → Catalog. Pick an available title to check out. Reopen a borrowed title to return it. Show a warning if storage fails.",
+      "Use teal actions on a light surface. Give each title a text status and a visible keyboard focus indicator. Provide a route back to the catalog.",
+      "Two fixed titles. Store a list of checked-out item IDs in browser storage. Start empty and fall back to temporary state if storage fails. No reader identity or remote database.",
+      "Review the screens, build four files, test both titles and return one. Review storage and keyboard access. Keep the release local until approved."
+    ]
+    coordination.invalidate();source="ready";doc.value="0";doc.onchange();editor.hidden=false
+    designer.mount({brand:"BookNest",accent:"teal",direction:"A quiet reading room with clear loan status.",screens:[
+      {title:"Catalog",description:"Choose a title to see its loan status.",layout:"list",items:["Sky Atlas","River Notes"],action:"View book",next:1},
+      {title:"Book details",description:"Review your selection.",layout:"detail",items:["One device","No account"],action:"Check out",next:2},
+      {title:"Confirmation",description:"Check the updated status in the catalog.",layout:"success",items:["Loan updated","Review other titles"],action:"Back to catalog",next:0}
+    ]})
+    switchView("documents")
+    userMessage.textContent="BookNest loaded locally. Start the local workflow and review the six sample drafts."
   }
   el("clear").onclick=()=>{
     if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover and source ZIP first if needed."))return
