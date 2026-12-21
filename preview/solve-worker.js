@@ -1,0 +1,138 @@
+// All source is data. Only these operations run, in a disposable worker.
+importScripts("./acorn.min.js?v=1")
+const scalar=x=>x===null||typeof x==="boolean"||Number.isFinite(x)||typeof x==="string"&&x.length<=256
+function requireForm(ok){if(!ok)throw Error("Unsupported syntax. Use a pure solve(data) with simple expressions, an array filter or a single counting loop.")}
+function buildSolve(source){
+  requireForm(typeof source==="string"&&source.length<=12000)
+  const body=acorn.parse(source,{ecmaVersion:2023}).body,fn=body[0],guards=[]
+  requireForm(body.length===1&&fn.type==="FunctionDeclaration"&&fn.id.name==="solve"&&!fn.async&&!fn.generator&&fn.params.length===1&&fn.params[0].type==="Identifier"&&fn.params[0].name==="data")
+  const names=new Set(["data"])
+  const ops=new Map([["===", (a,b)=>a===b],["!==",(a,b)=>a!==b],["<",(a,b)=>a<b],["<=",(a,b)=>a<=b],[">",(a,b)=>a>b],[">=",(a,b)=>a>=b],["+",(a,b)=>a+b],["-",(a,b)=>a-b],["*",(a,b)=>a*b],["%",(a,b)=>a%b],["/",(a,b)=>a/b]])
+  const id=(n,name)=>n?.type==="Identifier"&&n.name===name
+  const member=(n,k)=>n?.type==="MemberExpression"&&!n.computed&&id(n.property,k)
+  const declare=n=>{
+    requireForm(n?.type==="Identifier"&&!names.has(n.name)&&!["Array","Number","solve","arguments"].includes(n.name))
+    names.add(n.name)
+    return n.name
+  }
+  function expr(n,depth=0){
+    requireForm(n&&depth<24)
+    const sub=x=>expr(x,depth+1)
+    if(n.type==="Literal"&&scalar(n.value))return ()=>n.value
+    if(n.type==="Identifier"&&names.has(n.name))return env=>env.get(n.name)
+    if(n.type==="BinaryExpression"&&ops.has(n.operator)){
+      if(n.operator==="==="&&n.left.operator==="typeof"&&n.left.argument?.type==="Identifier"&&n.right.value==="number")
+        guards.push({start:n.start,end:n.end,key:n.left.argument.name})
+      const left=sub(n.left),right=sub(n.right),op=ops.get(n.operator)
+      return env=>op(left(env),right(env))
+    }
+    if(n.type==="LogicalExpression"&&["&&","||"].includes(n.operator)){
+      const a=sub(n.left),b=sub(n.right)
+      return env=>n.operator==="&&"?a(env)&&b(env):a(env)||b(env)
+    }
+    if(n.type==="ConditionalExpression"){
+      const test=sub(n.test),a=sub(n.consequent),b=sub(n.alternate)
+      return env=>test(env)?a(env):b(env)
+    }
+    if(n.type==="UnaryExpression"&&["!","-","typeof"].includes(n.operator)){
+      const a=sub(n.argument)
+      return env=>n.operator==="!"?!a(env):n.operator==="-"?-a(env):typeof a(env)
+    }
+    if(n.type==="CallExpression"&&n.arguments.length===1){
+      const c=n.callee,arg=sub(n.arguments[0])
+      if(member(c,"isArray")&&id(c.object,"Array"))return env=>Array.isArray(arg(env))
+      if(id(c.object,"Number"))for(const k of ["isFinite","isInteger","isSafeInteger"])
+        if(member(c,k))return env=>Number[k](arg(env))
+    }
+    if(member(n,"length")){
+      if(id(n.object,"data"))return env=>env.get("data").length
+      const call=n.object
+      requireForm(depth<=2&&call.type==="CallExpression"&&member(call.callee,"filter")&&id(call.callee.object,"data")&&call.arguments.length===1)
+      const arrow=call.arguments[0]
+      requireForm(arrow.type==="ArrowFunctionExpression"&&!arrow.async&&arrow.params.length===1)
+      const key=declare(arrow.params[0]),predicate=sub(arrow.body)
+      names.delete(key)
+      return env=>env.get("data").filter(x=>predicate(env.set(key,x))).length
+    }
+    requireForm(false)
+  }
+  const stmts=fn.body.body.slice()
+  const single=n=>n?.type==="BlockStatement"&&n.body.length===1?n.body[0]:n
+  let early
+  if(stmts[0]?.type==="IfStatement"){
+    const s=stmts.shift(),ret=single(s.consequent)
+    requireForm(!s.alternate&&ret?.type==="ReturnStatement")
+    early={test:expr(s.test),value:expr(ret.argument)}
+  }
+  const ret=stmts.pop()
+  requireForm(ret?.type==="ReturnStatement")
+  let loop
+  function variable(n){
+    requireForm(n?.type==="VariableDeclaration"&&n.declarations.length===1)
+    return n.declarations[0]
+  }
+  if(stmts.length){
+    requireForm(stmts[0].kind!=="const")
+    const count=variable(stmts.shift()),key=declare(count.id),s=stmts.shift()
+    requireForm(!stmts.length&&count.init?.value===0&&s)
+    const lines=s.body?.type==="BlockStatement"?s.body.body.slice():[s.body]
+    let item
+    if(s.type==="ForOfStatement"){
+      requireForm(!s.await&&id(s.right,"data")&&["let","const","var"].includes(s.left.kind))
+      item=declare(variable(s.left).id)
+    }else{
+      requireForm(s.type==="ForStatement"&&s.init?.kind!=="const")
+      const i=variable(s.init),index=declare(i.id)
+      requireForm(i.init?.value===0&&s.test?.operator==="<"&&id(s.test.left,index)&&member(s.test.right,"length")&&id(s.test.right.object,"data")&&s.update?.operator==="++"&&id(s.update.argument,index))
+      const local=variable(lines.shift())
+      requireForm(local.init?.type==="MemberExpression"&&local.init.computed&&id(local.init.object,"data")&&id(local.init.property,index))
+      item=declare(local.id)
+      names.delete(index)
+    }
+    const branch=lines[0],inc=single(branch?.consequent)?.expression
+    requireForm(lines.length===1&&branch.type==="IfStatement"&&!branch.alternate&&
+      (inc?.operator==="++"&&id(inc.argument,key)||inc?.operator==="+="&&id(inc.left,key)&&inc.right.value===1))
+    const test=expr(branch.test)
+    names.delete(item)
+    loop=env=>{
+      const data=env.get("data")
+      if(!Array.isArray(data))throw Error()
+      env.set(key,0)
+      for(const x of data)if(test(env.set(item,x)))env.set(key,env.get(key)+1)
+    }
+  }
+  const output=expr(ret.argument)
+  return {guards,run(data){
+    const env=new Map([["data",data]])
+    if(early?.test(env))return early.value(env)
+    if(loop)loop(env)
+    return output(env)
+  }}
+}
+function compareSolve(source,cases){
+  if(!Array.isArray(cases)||!cases.length||cases.length>32||cases.some(c=>!c||!scalar(c.expected)||!(scalar(c.input)||Array.isArray(c.input)&&c.input.length<=128&&c.input.every(scalar))))
+    throw Error("Use 1–32 cases. Inputs must be scalars or flat arrays of up to 128 scalars. Expected results must be scalars. Strings may contain up to 256 characters.")
+  function test(program){
+    return cases.map(({input,expected})=>{
+      try{
+        const actual=program.run(input)
+        if(!scalar(actual))throw Error()
+        return {actual,expected,ok:actual===expected}
+      }catch{return {error:true,expected,ok:false}}
+    })
+  }
+  const program=buildSolve(source),rows=test(program)
+  const result={rows}
+  const fractional=rows.some((r,i)=>!r.ok&&Array.isArray(cases[i].input)&&cases[i].input.some(v=>Number.isFinite(v)&&!Number.isInteger(v)))
+  if(fractional&&program.guards.length===1){
+    const g=program.guards[0]
+    const fixed=source.slice(0,g.start)+"Number.isInteger("+g.key+")"+source.slice(g.end)
+    const after=test(buildSolve(fixed))
+    if(after.every(r=>r.ok))Object.assign(result,{fixed,after})
+  }
+  return result
+}
+self.onmessage=({data})=>{
+  try{self.postMessage(compareSolve(data.source,JSON.parse(data.cases)))}
+  catch(e){self.postMessage({error:e instanceof SyntaxError?"Check JavaScript or JSON syntax.":e.message||"Unsupported function."})}
+}

@@ -308,3 +308,13 @@ Open Code and expand Draft a standalone Python or JavaScript function. This isol
 The selected guide enables a fixed reviewed summary keyed by guide ID. Raw excerpts, project brief, chat, source, prior answers and private saves are never automatically included. The coding coordinator adds its fixed function contract and uses the existing free-only checks. Responses stay in the open tab. A new successful draft replaces the previous standalone response. JavaScript parsing and Python format heuristics cannot prove correctness or safety. Nothing runs or auto-applies. If findings appear, prepare a new request with fixed diagnostic text, review it and consent again. Recollect a guide if needed. Clear function draft to discard local input and output.
 
 Deploy function-draft.js with the preview and coding.ts with the existing coordinator. Run node preview/test.mjs and node preview/interface-test.mjs.
+
+## Phase 44 · Local behaviour tests
+
+Open Code → Test JavaScript behaviour locally. Load the latest JavaScript draft, paste a function or use the fictional BookNest example. Supply JSON objects with input and expected fields in one array. Choose Run local tests. Each result compares a scalar with strict equality. Invalid or unsupported results count as failures. Editing the input, stopping, clearing or leaving the page discards active work. The local test copy is separate from the original draft. Clear local tests to remove it.
+
+A disposable browser worker parses one synchronous solve(data) using the bundled Acorn parser. A restricted interpreter handles scalar expressions, numeric predicates, data.filter(...).length and single counting loops in supported forms. It never evaluates source as a native script. Unsupported syntax stops the run. Python, arbitrary scripts, nested input objects and application integration are outside this runner. The runner accepts at most 12,000 source characters, 32 cases, 128 scalar array entries per input and 256 characters per string. A five-second timeout includes loading the worker.
+
+When a fractional input fails and exactly one supported typeof number comparison exists, AKAI tries Number.isInteger locally. The suggestion appears only if every supplied case passes the new version. This does not establish the intended behaviour for unseen inputs. No source is replaced. Test cases and results stay outside AI requests, handovers, project files and release gates.
+
+Deploy behaviour.js and solve-worker.js alongside acorn.min.js. Run node preview/behaviour-test.mjs and node preview/interface-test.mjs from the repository root.

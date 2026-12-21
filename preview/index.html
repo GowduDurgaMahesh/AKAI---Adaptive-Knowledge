@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>AKAI · Project coordinator</title>
 <style>
 *{box-sizing:border-box}
@@ -485,11 +485,24 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <label><input type="checkbox" id="soloConsent"> Send this message and language choice once via OpenRouter to <strong id="soloRecipient"></strong>. The provider may log it. I reviewed the public text.</label>
 <div class="row"><button class="primary" id="soloSend" disabled>Draft function · ₹0 only</button><button id="soloClear">Clear function draft</button></div>
 <div id="soloOutput" class="stack" hidden>
-<label>Latest draft · never executed<textarea id="soloResult" readonly rows="9" spellcheck="false"></textarea></label>
+<label>Latest draft · review only<textarea id="soloResult" readonly rows="9" spellcheck="false"></textarea></label>
 <p role="status" id="soloFindings"></p>
 <button id="soloRepair">Prepare correction from findings</button>
 <small>Correction requests include the original instruction and fixed diagnostic messages. Source stays in the tab. Review and consent again before sending.</small>
 </div></div></details>
+<details class="taskCard">
+<summary>Test JavaScript behaviour locally</summary>
+<div class="stack">
+<p>Compare solve(data) with your expected results. A temporary worker interprets simple JavaScript expressions, array filters and counting loops. Python and arbitrary scripts are unsupported.</p>
+<div class="row"><button id="probeLoad">Use latest JavaScript draft</button><button id="probeSample">Load BookNest example</button></div>
+<label>Function to test<textarea id="probeSource" rows="7" maxlength="12000" spellcheck="false" autocomplete="off"></textarea></label>
+<label>JSON test cases<textarea id="probeCases" rows="6" placeholder='[{"input":[200,404],"expected":1}]' maxlength="24000" autocomplete="off" spellcheck="false"></textarea></label>
+<small>Use up to 32 cases with simple values or flat input arrays. Tests stay in this tab. Editing either field clears the previous results.</small>
+<div class="row"><button id="probeRun" class="primary" disabled>Run local tests</button><button id="probeStop" hidden>Stop tests</button><button id="probeClear">Clear local tests</button></div>
+<strong id="probeStatus" role="status"></strong>
+<ol id="probeList"></ol>
+<section class="stack" id="probeFix" hidden><h3>Proposed integer check</h3><small>Replacing one number check with Number.isInteger passed the supplied cases. Review the change before copying. The original stays unchanged.</small><pre class="output" id="probeCode"></pre></section>
+</div></details>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
 <div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download unchecked source ZIP</button></div>
@@ -528,4 +541,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./check.js?v=26"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./check.js?v=27"></script></body></html>
