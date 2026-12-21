@@ -358,3 +358,5 @@ The first interpretation uses a stricter JavaScript instruction. If the coordina
 Choose Prepare one correction to add a fixed instruction for the observed failure. Review the new prompt and approve it separately. The correction includes neither the first draft nor test values. There is no automatic retry. Provider, access, network, pricing and worker failures do not offer this correction. Each unchanged attempt sequence ends after success or one correction. Editing, clearing or expiring the passage resets the sequence and invalidates outstanding results. The local counter does not replace server quota enforcement.
 
 Run node preview/adaptation-test.mjs for simulated recovery and restricted worker tests. Live provider output can vary.
+
+A model draft containing just one conditional expression inside solve(data) can omit return. AKAI tries inserting that keyword locally and interprets the candidate using the same restricted worker. Only a candidate passing all checks replaces the displayed draft. The original remains visible for comparison. This does not change project files or request another generation.

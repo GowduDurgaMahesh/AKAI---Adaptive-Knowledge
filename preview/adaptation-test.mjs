@@ -242,3 +242,21 @@ assert(e.meaningSend.disabled&&!e.meaningConsent.checked&&e.meaningRepair.hidden
 assert(!e.meaningReview.textContent.includes("Correction:"))
 semantic.reset()
 console.log("Maximum prompt length, interpreter outage and edit after correction passed")
+ctx.acorn=engine.acorn
+const capturedTank={path:"solution.js",content:`function solve(data){typeof data === 'number' ? data >= 80 ? "Full" : "Refill" : "Unknown"}`}
+assert.throws(()=>engine.buildSolve(capturedTank.content))
+semantic.reset();e.meaningTask.value="tank";e.meaningLoad.onclick()
+await mockInterpretation(capturedTank)
+assert.match(e.meaningStatus.textContent,/Added return locally. 10\/10/)
+assert.equal(e.meaningCode.value,capturedTank.content.replace("{typeof","{return typeof"))
+assert(e.meaningRows.textContent.includes(capturedTank.content))
+assert(e.meaningRepair.hidden&&e.meaningSend.disabled)
+semantic.reset();e.meaningTask.value="tank";e.meaningLoad.onclick()
+const wrongTank={...capturedTank,content:capturedTank.content.replace('80','90')}
+await mockInterpretation(wrongTank)
+assert.equal(e.meaningCode.value,wrongTank.content)
+assert(!e.meaningRepair.hidden)
+for(const other of [response.content,'function solve(data){data; data?1:2}', 'function solve(data){data+1}', 'function other(data){data?1:2}'])
+  assert.equal(ctx.missingReturnCandidate(other),null)
+semantic.reset()
+console.log("Captured tank replay passed 10/10 after local return insertion. Wrong threshold and other forms rejected.")
