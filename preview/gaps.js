@@ -380,13 +380,58 @@ function numericFetchMismatch(source,cases){
   if(!cases.every(c=>Number.isInteger(c.input)&&typeof c.expected==="boolean"))return null
   return cases.map(c=>({actual:c.input.ok,ok:c.input.ok===c.expected}))
 }
+function createFetchAudit(el,expire){
+  const panel=el("auditFetchBox"),status=el("auditFetchStatus"),report=el("auditFetchRows")
+  const label=el("auditFetchLabel"),source=el("auditFetchSource"),replay=el("auditFetchReplay")
+  let worker=null,timeout
+  function stop(){clearTimeout(timeout);worker?.terminate();worker=null}
+  function clear(){
+    stop();panel.hidden=label.hidden=report.hidden=true
+    report.textContent=status.textContent=source.value=""
+  }
+  function run(sources,example=false){
+    clear();panel.hidden=false
+    const prefix=example?"Phase 53 replay · ":"Current drafts · "
+    status.textContent=prefix+"Checking 400 integer statuses…"
+    function failed(){stop();status.textContent=prefix+"Checks unavailable. No draft selected."}
+    try{
+      const current=worker=new Worker("./solve-worker.js?v=2")
+      current.onerror=()=>{if(worker===current)failed()}
+      timeout=setTimeout(failed,5000)
+      current.onmessage=({data})=>{
+        expire()
+        if(worker!==current)return
+        if(!Array.isArray(data?.scores)||data.total!==400)return failed()
+        stop()
+        const winner=data.scores.find(s=>s.name===data.winner&&s.passed===400)
+        status.textContent=prefix+(winner?winner.name+" selected · 400/400":"No fully passing draft. Nothing selected.")
+        report.textContent=data.scores.map(s=>s.name+" · "+s.sample+"/16 original checks · "+s.passed+"/400 total"+
+          (s.firstFailure===null?"":" · First failure at "+s.firstFailure)+
+          (s.name.startsWith("Local")?"\n"+s.source:"")).join("\n")
+        if(data.scores.length<2||!data.scores.some(s=>s.name==="Baseline")||!data.scores.some(s=>s.name==="With note"))
+          report.textContent+="\nOne or more drafts could not be scored."
+        report.hidden=false
+        if(winner){label.hidden=false;source.value=winner.source}
+      }
+      current.postMessage({mode:"fetch-audit",sources})
+    }catch{failed()}
+  }
+  replay.onclick=()=>{
+    expire()
+    if(replay.disabled||replay.hidden)return
+    run(["function solve(data){return data >= 200 && data < 300}","function solve(data){return data.ok}"],true)
+  }
+  return {run,clear,lock(blocked,started){replay.disabled=blocked;replay.hidden=started}}
+}
 function createFetchTrial(el,{model,request},expire){
+  const audit=createFetchAudit(el,expire)
   const panel=el("fetchTrial"),prompt=el("trialPrompt"),consent=el("trialConsent"),send=el("trialSend")
   const status=el("trialStatus"),output=el("trialResults"),recipient=el("trialModel")
   const allowed="nvidia/nemotron-3.5-lightning:free"
   let epoch=0,available=false,locked=true,pending=false,worker,timer,approved="",results=[],cases=[]
   function update(){
     panel.hidden=!available
+    audit.lock(locked||pending||!available,results.length>0)
     if(!available)return
     const done=results.length===2,guided=results.length===1,route=model()
     const text=done?"":fetchTrialPrompt(guided)
@@ -401,7 +446,7 @@ function createFetchTrial(el,{model,request},expire){
     return key
   }
   function reset(){
-    epoch++;clearTimeout(timer);worker?.terminate();worker=null
+    audit.clear();epoch++;clearTimeout(timer);worker?.terminate();worker=null
     available=pending=false;approved="";results=[];cases=[]
     prompt.textContent=status.textContent=output.textContent=recipient.textContent=el("trialStage").textContent=""
     consent.checked=false;consent.disabled=send.disabled=output.hidden=true
@@ -416,6 +461,7 @@ function createFetchTrial(el,{model,request},expire){
     output.hidden=false
     status.textContent=report.at(-1).split("\n")[0]
     if(results.length===2){
+      audit.run(results.map(r=>r.rows?r.source:null))
       const [a,b]=results
       if(a.rows&&b.rows){
         const delta=b.score-a.score
@@ -436,6 +482,7 @@ function createFetchTrial(el,{model,request},expire){
   send.onclick=async()=>{
     expire();update()
     if(!available||send.disabled)return
+    audit.clear()
     const id=epoch,text=prompt.textContent
     try{if(!cases.length)cases=fetchTrialCases()}catch{status.textContent="Browser checks unavailable. Nothing sent.";return}
     approved="";pending=true;update();status.textContent="Waiting for one free draft…"

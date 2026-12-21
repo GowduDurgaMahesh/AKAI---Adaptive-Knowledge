@@ -103,7 +103,7 @@ ctx.Worker=class{
   terminate(){this.ended=true}
   finish(){engine.self.onmessage({data:this.data});this.onmessage({data:reply})}
 }
-ctx.Response=Response
+engine.Response=ctx.Response=Response
 const sent=[],remote={model:()=>route,request:prompt=>{sent.push(prompt);return new Promise(r=>finish=r)}}
 const paired=ctx.createBriefReview(el,()=>{},loader,remote)
 const query="Private marker: web app with HTTP API"
@@ -117,12 +117,13 @@ const approve=()=>{ok.checked=true;ok.onchange()}
 const raw="Use response.ok here. Do not copy these words."
 const perfect="function solve(data){return data >= 200 && data < 300}"
 const partial="function solve(data){return data === 200}"
+let lastCases
 const runTrial=async source=>{
   approve();assert(!send.disabled)
   const req=send.onclick()
   assert(!ok.checked&&send.disabled)
   finish({path:"solution.js",content:source})
-  await req;job.finish()
+  await req;lastCases=job.data.cases;job.finish();if(job.data.mode==="fetch-audit")job.finish()
   assert(send.disabled&&!ok.checked)
 }
 await offer("Unrelated passage");assert(trial.hidden)
@@ -133,7 +134,7 @@ assert(send.disabled&&!ok.checked)
 route="nvidia/nemotron-3.5-lightning:free";paired(query,"",testCatalog,[],false)
 await runTrial(partial);const firstCases=job.data.cases
 await runTrial(perfect)
-assert.equal(firstCases,job.data.cases)
+assert.equal(firstCases,lastCases)
 assert.match(report.textContent,/10\/16.*16\/16.*6 more/)
 assert(sent[1].startsWith(sent[0])&&!sent[0].includes("Response.ok")&&sent[1].includes("Response.ok"))
 assert(!sent.join("").includes("Private marker")&&!sent.join("").includes("Do not copy")&&!sent[1].includes(partial))
@@ -166,3 +167,28 @@ assert.match(el("trialResults").textContent,/Input mismatch/)
 assert.equal(sent.at(-1).includes("200 through 299"),true)
 assert(!sent.at(-2).includes("200 through 299"))
 console.log("Captured Fetch drafts replayed: 16/16 baseline, 0/16 numeric input mismatch")
+assert.equal(job.data.mode,"fetch-audit")
+job.finish()
+assert.match(el("auditFetchStatus").textContent,/Baseline selected · 400\/400/)
+assert.match(el("auditFetchRows").textContent,/With note · 0\/16 original checks · 0\/400/)
+assert.match(el("auditFetchRows").textContent,/Local correction of data.ok · 16\/16 original checks · 400\/400/)
+const hiddenFault="function solve(data){return data>=200 && data<300 && !(data===207)}"
+const result54=engine.auditFetchDrafts([hiddenFault,partial])
+assert.equal(result54.scores[0].sample,16)
+assert.equal(result54.scores[0].passed,399)
+assert.equal(result54.scores[0].firstFailure,207)
+assert.match(result54.winner,/Local replacement/)
+assert.equal(engine.auditFetchDrafts([partial,perfect]).winner,"With note")
+assert.equal(engine.auditFetchDrafts([perfect,perfect]).winner,"Baseline")
+assert.equal(engine.auditFetchDrafts([null,"malformed"]).winner,"")
+assert.equal(engine.auditFetchDrafts([null,originalGuided]).winner,"Local correction of data.ok")
+paired.clear();assert(!el("auditFetchSource").value&&el("auditFetchBox").hidden)
+await offer(raw)
+const beforeReplay=sent.length
+el("auditFetchReplay").onclick();job.finish()
+assert.equal(sent.length,beforeReplay)
+assert.match(el("auditFetchStatus").textContent,/Phase 53 replay · Baseline selected/)
+el("auditFetchReplay").onclick();const abandoned=job
+paired.clear();abandoned.finish()
+assert(abandoned.ended&&el("auditFetchBox").hidden&&!el("auditFetchSource").value)
+console.log("400-status verification, 207 regression, correction, ties, offline replay and cancellation passed")

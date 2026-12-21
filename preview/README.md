@@ -388,3 +388,11 @@ Review each outgoing instruction separately. Both standalone JavaScript calls re
 The paired calls keep their own retrieved passage until its original expiry. Clearing passages, changing the brief or message, sending another kind of model request or leaving the page drops the comparison. Run node preview/brief-review-test.mjs from the repository root to test simulated replies and cleanup.
 
 A live guided draft returned data.ok for a numeric input. The original interpreter declined the operation. AKAI now diagnoses the exact single-property form locally without running model code. It checks the value of that property on each numeric fixture. The revised instruction clarifies the input type and the reviewed note explains the numeric range. This revision has local coverage only.
+
+## Phase 54 · Local correction and selection
+
+After the two Fetch drafts, a separate restricted worker checks all 400 integer response statuses from 200 through 599 using the browser’s Response.ok as the expected boolean. The original 16 cases are a subset. The first failure and both scores are shown. A scorable failure triggers a local replacement based on the reviewed numeric rule, tested against the same statuses. The exact data.ok mismatch is recognized without executing arbitrary code. Other unsupported drafts stay unscored.
+
+Only a fully passing candidate is selected. Ties favour the baseline, then the guided draft, then the local replacement. Selection lasts only for the current comparison. No project file is changed. This corrects the fixed HTTP status task, with no claim about other inputs, network errors or arbitrary programs.
+
+After retrieving the Fetch passage and before starting a model request, use Replay the earlier data.ok failure locally to compare the captured Phase 53 pair without an AI call. Starting a new comparison replaces that replay. Editing the request, clearing passages and expiry erase the results. Run node preview/brief-review-test.mjs for a 207 regression fixture, tied scores, cleanup, replay and selection.
