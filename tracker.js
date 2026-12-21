@@ -44,54 +44,120 @@ function mountTracker(root,spec){
     input.required=type!=="check"&&type!=="date"
     wrapper.append(make("span",label),input);form.append(wrapper);inputs.push(input)
   }
-  const save=make("button","Add record"),cancel=button("Cancel edit",reset)
-  save.type="submit";save.className="primary";cancel.hidden=true
+  const save=make("button","Add record"),cancel=button("Cancel",()=>{
+    if(draft()&&!confirm("Discard this unfinished form?"))return
+    const row=editing
+    reset()
+    if(row)inspect(row,editOrigin)
+    else show(records)
+  })
+  save.type="submit";save.className="primary"
   form.append(save,cancel)
   function reset(){
-    editing=null;form.reset();save.textContent="Add record";cancel.hidden=true;error.textContent=""
+    editing=null;form.reset();save.textContent="Add record";cancel.textContent="Cancel";error.textContent=""
   }
   const format=(v,t)=>t==="money"?"₹"+(v/100).toFixed(2):String(v)
-  function draw(){
-    list.replaceChildren()
-    const query=search.value.trim().toLowerCase()
-    const visible=rows.filter(row=>row.some((v,i)=>format(v,fields[i].type).toLowerCase().includes(query)))
-    const totals=[visible.length+" of "+rows.length+" records"]
-    fields.forEach(({type,label},i)=>{
+  const overview=make("section"),records=make("section"),detail=make("section"),editor=make("section")
+  const nav=make("nav"),heading=make("h3"),metrics=make("div"),recent=make("div")
+  const pages=[overview,records,detail,editor]
+  let selected=null,origin=records,editOrigin=records
+  const draft=()=>!!editing||inputs.some(i=>i.type==="checkbox"?i.checked:i.value||i.validity?.badInput)
+  const home=button("Overview",()=>show(overview)),browse=button("Records",()=>show(records))
+  const write=button("New record",()=>show(editor))
+  nav.setAttribute("aria-label","Tracker screens")
+  nav.append(home,browse,write)
+  heading.tabIndex=-1
+  metrics.className="metrics"
+  overview.append(metrics,make("h4","Recently added"),recent)
+  records.append(search,summary,list)
+  editor.append(form,error)
+  function show(page,focus=true){
+    for(const panel of pages)panel.hidden=panel!==page
+    for(const [b,active] of [[home,page===overview],[browse,page===records||page===detail],[write,page===editor]]){
+      b.setAttribute("aria-pressed",String(active))
+    }
+    heading.textContent=page===overview?"Overview":page===records?"Records":page===detail?"Record details":editing?"Edit record":"New record"
+    draw()
+    if(focus)(page===editor?inputs[0]:heading).focus()
+  }
+  function inspect(row,from){
+    selected=row;origin=from;show(detail)
+  }
+  function renderDetail(){
+    detail.replaceChildren()
+    if(!selected)return
+    const row=selected
+    detail.append(make("h4",row[0]))
+    fields.forEach(({label,type},i)=>{
+      const value=type==="check"?(row[i]?"Yes":"No"):format(row[i],type)||"—"
+      const line=make("article")
+      line.append(make("strong",label),make("span",value));detail.append(line)
+    })
+    const edit=button("Edit",()=>{
+      if(editing===row)return show(editor)
+      if(draft()&&!confirm("Discard the unfinished form and edit this record?"))return
+      reset();editing=row;editOrigin=origin;save.textContent="Save changes";cancel.textContent="Cancel edit"
+      inputs.forEach((input,i)=>{
+        if(input.type==="checkbox")input.checked=row[i]
+        else input.value=fields[i].type==="money"?(row[i]/100).toFixed(2):row[i]
+      })
+      show(editor)
+    })
+    edit.className="primary"
+    const actions=make("div");actions.className="recordActions"
+    actions.append(button(origin===overview?"Back to overview":"Back to records",()=>show(origin)),edit,button("Remove",()=>{
+      if(!confirm("Remove this record?"))return
+      if(editing===row)reset()
+      rows.splice(rows.indexOf(row),1);selected=null;show(origin)
+    }))
+    detail.append(actions)
+  }
+  function totalsFor(group){
+    const totals=[]
+    fields.forEach(({label,type},i)=>{
       if(["check","count","money"].includes(type)){
-        const total=visible.reduce((sum,row)=>sum+Number(row[i]),0)
-        totals.push(label+" · "+format(total,type)+(type==="check"?" / "+visible.length:""))
+        const sum=group.reduce((n,row)=>n+Number(row[i]),0)
+        totals.push([label,format(sum,type)+(type==="check"?" / "+group.length:"")])
       }
     })
-    summary.textContent=totals.join("   ·   ")
-    if(!visible.length)list.append(make("p",rows.length?"No matches.":"Add your first record above."))
-    for(const row of visible){
-      const item=make("article")
-      item.append(make("strong",row[0]))
-      fields.forEach(({label,type},i)=>{
-        if(!i)return
-        if(type==="check"){
-          const box=make("input"),wrap=make("label",label)
-          box.type="checkbox";box.checked=row[i];box.disabled=editing===row
-          box.onchange=()=>{row[i]=box.checked;draw()}
-          wrap.append(box);item.append(wrap)
-        }else item.append(make("span",label+" · "+(format(row[i],type)||"—")))
-      })
-      const edit=button("Edit",()=>{
-        editing=row;save.textContent="Save changes";cancel.hidden=false
-        inputs.forEach((input,i)=>{
-          if(input.type==="checkbox")input.checked=row[i]
-          else input.value=fields[i].type==="money"?(row[i]/100).toFixed(2):row[i]
-        })
-        draw();inputs[0].focus()
-      })
-      edit.disabled=!!editing
-      item.append(edit,button("Remove",()=>{
-        if(!confirm("Remove this record?"))return
-        if(editing===row)reset()
-        rows.splice(rows.indexOf(row),1);draw()
-      }))
-      list.append(item)
+    return totals
+  }
+  function draw(){
+    write.textContent=editing?"Resume edit":draft()?"Resume draft":"New record"
+    metrics.replaceChildren()
+    for(const [label,value] of [["All records",String(rows.length)],...totalsFor(rows)]){
+      const tile=make("div")
+      tile.append(make("span",label),make("strong",value));metrics.append(tile)
     }
+    recent.replaceChildren()
+    if(!rows.length)recent.append(make("p","Choose New record to add your first entry."))
+    for(const row of rows.slice(-3).reverse())recent.append(card(row,overview))
+    renderDetail()
+    filter()
+  }
+  function card(row,from){
+    const item=make("article")
+    item.append(make("strong",row[0]))
+    fields.forEach(({label,type},i)=>{
+      if(!i)return
+      if(type==="check"){
+        const box=make("input"),wrap=make("label",label)
+        box.type="checkbox";box.checked=row[i];box.disabled=editing===row
+        box.onchange=()=>{row[i]=box.checked;draw()}
+        wrap.append(box);item.append(wrap)
+      }else item.append(make("span",label+" · "+(format(row[i],type)||"—")))
+    })
+    const view=button("Details",()=>inspect(row,from))
+    view.setAttribute("aria-label","Details for "+row[0]);item.append(view)
+    return item
+  }
+  function filter(){
+    const query=search.value.trim().toLowerCase()
+    const visible=rows.filter(row=>row.some((v,i)=>format(v,fields[i].type).toLowerCase().includes(query)))
+    summary.textContent=[visible.length+" of "+rows.length+" records",...totalsFor(visible).map(pair=>pair.join(" · "))].join("   ·   ")
+    list.replaceChildren()
+    if(!visible.length)list.append(make("p",rows.length?"No matches.":"Choose New record to add your first entry."))
+    for(const row of visible)list.append(card(row,records))
   }
   form.onsubmit=event=>{
     event.preventDefault()
@@ -108,11 +174,13 @@ function mountTracker(root,spec){
     if(editing)rows[rows.indexOf(editing)]=values
     else if(rows.length<500)rows.push(values)
     else{error.textContent="This session supports up to 500 records.";return}
-    reset();search.value="";draw();inputs[0].focus()
+    const from=editing?editOrigin:records
+    if(!editing)search.value=""
+    reset();inspect(values,from)
   }
-  search.oninput=draw
-  root.replaceChildren(make("h2",spec.name),form,error,search,summary,list,make("small","Temporary records · Reloading clears all entries."));draw()
-  return ()=>rows.length>0||inputs.some(i=>i.type==="checkbox"?i.checked:i.value)
+  search.oninput=filter
+  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,make("small","Temporary records · Reloading clears all entries."));show(overview,false)
+  return ()=>rows.length>0||draft()
 }
 function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
