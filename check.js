@@ -71,7 +71,7 @@
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
     quota:scope=>ask({action:"quota",scope})})
   const behaviour=createBehaviour(el)
-  const adaptation=createAdaptation(el)
+  const adaptation=createAdaptation(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active})
   const solo=createFunctionDraft(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active,
     passages:()=>gaps.currentPassages()})
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
@@ -245,7 +245,7 @@
   }
   function sync(){
     const {text,count}=context()
-    solo.sync()
+    solo.sync();adaptation.sync()
     acquisition.controls()
     el("buildTasks").disabled=busy||closed
     updateLookup()
