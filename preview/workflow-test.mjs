@@ -80,3 +80,38 @@ for(const blocked of [0,1]){
   assert.match(f.el("flowEvents").textContent,blocked?/Delivery blocked/:/did not pass/)
 }
 console.log("Workflow history ordering, privacy, limit, clearing, reset and failure checks passed")
+for(const [issue,target] of Object.entries({custom:"code",files:"code",rules:"code",design:"design",coverage:"design",proposal:"testing",interaction:"testing",unavailable:"testing",timeout:"retry",incomplete:"retry",stopped:"retry"})){
+  const f=fixture()
+  f.review();f.approve();f.runtime.issue=issue;f.finish(false)
+  assert.equal(f.el("flowGuide").hidden,false)
+  f.state.busy=true;f.wf.sync();f.el("flowRecover").click()
+  assert.equal(f.calls.length,5)
+  f.state.busy=false;f.wf.sync();f.el("flowRecover").click()
+  if(target==="retry"){
+    f.el("flowRecover").click()
+    assert.equal(f.calls.length,6)
+    assert.equal(f.runtime.running,true)
+    f.runtime.issue="";f.finish(true)
+    assert.equal(f.state.view,"delivery")
+    assert.equal(f.el("flowGuide").hidden,true)
+  }else{
+    assert.equal(f.calls.length,5)
+    assert.equal(f.state.view,target)
+  }
+  f.coder.version++;f.wf.sync()
+  assert.equal(f.el("flowGuide").hidden,true)
+  assert.equal(f.el("flowAdvice").textContent,"")
+}
+const blocked=fixture(true,1)
+blocked.review();blocked.approve()
+assert.match(blocked.el("flowRecover").textContent,/blockers/)
+assert(!blocked.calls.includes("run"))
+const loadRuntime=vm.runInNewContext(readFileSync(new URL("./runtime.js",import.meta.url),"utf8")+"\ncreateRuntime")
+const nodes={},node=id=>nodes[id]??={replaceChildren(){}}
+const coder={version:1,snapshot(){return {}}}
+const runtime=loadRuntime(node,{approved:true,value:{screens:[]}},coder,()=>false,()=>{})
+runtime.run()
+assert.equal(runtime.issue,"design")
+coder.version++;runtime.sync()
+assert.equal(runtime.issue,"")
+console.log("Recovery routing, busy guard, single retry, stale guidance, blockers and runtime reset passed")

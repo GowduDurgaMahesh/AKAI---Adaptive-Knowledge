@@ -406,3 +406,7 @@ Pause stops an automatic test. Resume can retry it. Manual mode remains the defa
 ## Phase 56 — Workflow history
 
 Open Project workflow and start a workflow. Workflow history shows the last 12 local milestones with tab-local clock times, newest first. Pausing keeps the history visible. Clear history removes these entries without changing the project or stopping checks. Restarting the page or resetting the project clears the list. Entries contain fixed labels only and are excluded from project saves. Check current workflow status before delivery because earlier results can become outdated.
+
+## Phase 57 — Guided recovery
+
+Project workflow shows a suggested next step for the current revision. Review blocking findings, unsupported templates, screen links or rules in the relevant workspace. A stopped, incomplete or timed-out test offers a single local retry per click. The guide does not edit source, approve proposals or send AI requests. A passing BookNest run can still require privacy review. Use Review privacy findings to inspect device storage before packaging.
