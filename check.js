@@ -41,7 +41,7 @@
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
   const acquisition=createAcquisition(el,{
-    busy:()=>busy||closed,refresh:()=>gaps.render(),
+    busy:()=>busy||closed,refresh:()=>{gaps.render();solo.sync()},
     async load(ids,signal){
       const res=await fetch(origin+"/functions/v1/coordinator",{
         method:"POST",headers,redirect:"error",cache:"no-store",
@@ -55,7 +55,7 @@
       return (await res.json()).results
     }
   })
-  const gaps=createGapPanel(el,{acquisition,
+  const gaps=createGapPanel(el,{acquisition,updateDraft:()=>solo.sync(),
     open:switchView,busy:()=>busy||closed,
     evidence:()=>({catalog,facts:expiry>Date.now()?facts:[],checks:tester?.currentChecks||[],
       flow:runtime?.passed,version:designer.approved?coder.version:null}),
@@ -70,6 +70,8 @@
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
     quota:scope=>ask({action:"quota",scope})})
+  const solo=createFunctionDraft(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active,
+    passages:()=>gaps.currentPassages()})
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
   let tester,privacy,delivery,repair,runtime,memory,integrations,recovery
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
@@ -241,6 +243,7 @@
   }
   function sync(){
     const {text,count}=context()
+    solo.sync()
     acquisition.controls()
     el("buildTasks").disabled=busy||closed
     updateLookup()
@@ -266,11 +269,12 @@
   window.addEventListener("focus",()=>acquisition.expire())
   window.addEventListener("pagehide",()=>{
     acquisition.clear()
-    gaps.stopHandoff();gaps.closeMemory()
+    solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render()
   })
   function switchView(mode){
     acquisition.expire();gaps.closeMemory()
+    solo.invalidate()
     view=mode
     if(view==="design")showGuide()
     el("deliveryPane").hidden=mode!=="delivery"
@@ -302,7 +306,7 @@
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
     if(field===goal){
-      acquisition.clear();taskBoard.changed()
+      acquisition.clear();taskBoard.changed();solo.invalidate()
       if(documents.length)coordination.invalidate()
       designer.resetApproval();workflow.invalidate()
       if(facts.length)discard("Brief changed. Match sources again.")
@@ -347,11 +351,11 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
-    designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
+    solo.reset();designer.clear();coder.clear();documents=[];editor.hidden=true;source="";planSource="";steps.forEach(s=>s.checked=false)
     forget();rank(false);switchView("chat")
   }
   el("clear").onclick=()=>{
@@ -396,6 +400,11 @@
       }
       if(body.action==="quota"){userMessage.textContent=data.message;return}
       if(body.action==="code"){
+        if(["solution.js","solution.py"].includes(body.path)){
+          if(data.path!==body.path||typeof data.content!=="string"||!data.content.trim()||data.content.length>20001)throw Error()
+          userMessage.textContent="Standalone draft ready. Review the local findings."
+          return data
+        }
         coordination.receipt("",[])
         notes.value="";discard("Temporary sources cleared after generation.")
         coder.receive(data)

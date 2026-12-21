@@ -473,6 +473,23 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details class="taskCard" id="soloPanel">
+<summary>Draft a standalone Python or JavaScript function</summary>
+<div class="stack">
+<small>For one calculation with a single input named data. This tab keeps the draft separate from your project and handover. To use a guide, open Code from a researched task. Only its reviewed summary can be attached.</small>
+<label>Function language<select id="soloPath"><option value="solution.js">JavaScript</option><option value="solution.py">Python</option></select></label>
+<label>Public function instruction<textarea id="soloGoal" autocomplete="off" maxlength="1500" rows="4" placeholder="Given a list of book records, return the titles with available copies."></textarea></label>
+<label>Optional public guide summary<select id="soloGuide"></select></label>
+<strong>Outgoing user message</strong><div class="output" id="soloReview"></div>
+<small id="soloCount"></small>
+<label><input type="checkbox" id="soloConsent"> Send this message and language choice once via OpenRouter to <strong id="soloRecipient"></strong>. The provider may log it. I reviewed the public text.</label>
+<div class="row"><button class="primary" id="soloSend" disabled>Draft function · ₹0 only</button><button id="soloClear">Clear function draft</button></div>
+<div id="soloOutput" class="stack" hidden>
+<label>Latest draft · never executed<textarea id="soloResult" readonly rows="9" spellcheck="false"></textarea></label>
+<p role="status" id="soloFindings"></p>
+<button id="soloRepair">Prepare correction from findings</button>
+<small>Correction requests include the original instruction and fixed diagnostic messages. Source stays in the tab. Review and consent again before sending.</small>
+</div></div></details>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
 <div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download unchecked source ZIP</button></div>
@@ -511,4 +528,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=6"></script><script src="./acquire.js?v=3"></script><script src="./check.js?v=25"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=1"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=1"></script><script src="./check.js?v=26"></script></body></html>
