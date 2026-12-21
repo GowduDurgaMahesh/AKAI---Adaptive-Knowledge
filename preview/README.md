@@ -378,3 +378,11 @@ Each matching passage is shown as plain text with its source, time and related t
 These excerpts stay in the current tab, separate from manually selected notes, AI requests, handovers and saves. Editing the brief or message, clearing sources, starting a model request or leaving the page discards them. All batches for the same brief share the first batch’s 15-minute deadline. Clear passages cancels a pending retrieval and discards older results.
 
 Run node preview/brief-review-test.mjs for routing, scope changes, unsupported versions, batch limits, partial results, expiry and cancellation.
+
+## Phase 53 · Paired Fetch comparison
+
+In Chat, try “Build a web booking app with a REST API.” Expand Brief review and retrieve the Fetch errors guide. A live match for response.ok enables Compare code with and without the Fetch guide. This comparison is limited to the built-in fictional HTTP task. A fixed, reviewed guide note is enabled by the match. No raw webpage text is inserted into prompts.
+
+Review each outgoing instruction separately. Both standalone JavaScript calls require free Nemotron and fresh consent. The second prompt appends only the approved note. The browser derives expected values from Response.ok for the same 16 status codes and checks both unmodified drafts using the restricted interpreter. Scores, per-status results and draft code stay in the tab. An unsupported or missing draft makes the comparison inconclusive. Two samples cannot isolate the effect of the guide from model variability.
+
+The paired calls keep their own retrieved passage until its original expiry. Clearing passages, changing the brief or message, sending another kind of model request or leaving the page drops the comparison. Run node preview/brief-review-test.mjs from the repository root to test simulated replies and cleanup.

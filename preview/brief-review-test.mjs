@@ -92,3 +92,60 @@ work=fetchGuides();el("briefRelease").onclick();finish(ids.map(match));await wor
 assert(signal.aborted&&!out.children.length)
 review.clear()
 console.log("Guide IDs, cancellation, stale replies, version routing, partial failures, batches, expiry and cleanup passed")
+
+// Run the real restricted interpreter with simulated provider replies.
+let job,reply,route="nvidia/nemotron-3.5-lightning:free"
+const engine=vm.createContext({self:{postMessage:r=>reply=r},importScripts(){}},{codeGeneration:{strings:false,wasm:false}})
+for(const file of ["acorn.min","solve-worker"])vm.runInContext(readFileSync("preview/"+file+".js","utf8"),engine)
+ctx.Worker=class{
+  constructor(){job=this}
+  postMessage(data){this.data=data}
+  terminate(){this.ended=true}
+  finish(){engine.self.onmessage({data:this.data});this.onmessage({data:reply})}
+}
+ctx.Response=Response
+const sent=[],remote={model:()=>route,request:prompt=>{sent.push(prompt);return new Promise(r=>finish=r)}}
+const paired=ctx.createBriefReview(el,()=>{},loader,remote)
+const query="Private marker: web app with HTTP API"
+const offer=async excerpt=>{
+  paired(query,"",testCatalog,[],false)
+  const task=fetchGuides()
+  finish([{...match("fetch"),excerpt}]);await task
+}
+const trial=el("fetchTrial"),ok=el("trialConsent"),send=el("trialSend"),report=el("trialStatus")
+const approve=()=>{ok.checked=true;ok.onchange()}
+const raw="Use response.ok here. Do not copy these words."
+const perfect="function solve(data){return data >= 200 && data < 300}"
+const partial="function solve(data){return data === 200}"
+const runTrial=async source=>{
+  approve();assert(!send.disabled)
+  const req=send.onclick()
+  assert(!ok.checked&&send.disabled)
+  finish({path:"solution.js",content:source})
+  await req;job.finish()
+  assert(send.disabled&&!ok.checked)
+}
+await offer("Unrelated passage");assert(trial.hidden)
+paired.clear();await offer(raw)
+assert(!trial.hidden&&send.disabled)
+approve();route="other";paired(query,"",testCatalog,[],false)
+assert(send.disabled&&!ok.checked)
+route="nvidia/nemotron-3.5-lightning:free";paired(query,"",testCatalog,[],false)
+await runTrial(partial);const firstCases=job.data.cases
+await runTrial(perfect)
+assert.equal(firstCases,job.data.cases)
+assert.match(report.textContent,/10\/16.*16\/16.*6 more/)
+assert(sent[1].startsWith(sent[0])&&!sent[0].includes("Response.ok")&&sent[1].includes("Response.ok"))
+assert(!sent.join("").includes("Private marker")&&!sent.join("").includes("Do not copy")&&!sent[1].includes(partial))
+assert.equal(sent.length,2);assert(send.hidden)
+for(const [a,b,pattern] of [[perfect,perfect,/No change/],[perfect,partial,/6 fewer/],[partial,"not code",/incomplete/]]){
+  paired.clear();await offer(raw);await runTrial(a);await runTrial(b);assert.match(report.textContent,pattern)
+}
+paired.clear();await offer(raw);approve()
+const pending=send.onclick();paired("changed","",testCatalog,[],false)
+finish({path:"solution.js",content:perfect});await pending
+assert(trial.hidden&&!report.textContent&&!el("trialResults").textContent)
+await offer(raw);approve();clock+=900001
+const count=sent.length;await send.onclick()
+assert(trial.hidden&&!ok.checked&&sent.length===count)
+console.log("Paired HTTP checks, tie, gain, regression, invalid draft, scope, consent and expiry passed")

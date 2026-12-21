@@ -67,7 +67,10 @@
       el("lookup").focus()
     }
   })
-  const reviewBrief=createBriefReview(el,switchView,lookupOptions.load)
+  const reviewBrief=createBriefReview(el,switchView,lookupOptions.load,{
+    model:()=>coordination.route("code"),
+    request:goal=>ask({action:"code",path:"solution.js",goal,publicConsent:true},true,false,true)
+  })
   const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
@@ -407,10 +410,11 @@
     title.textContent=who;item.append(title,text);historyBox.append(item)
     historyBox.scrollTop=historyBox.scrollHeight
   }
-  async function ask(body,guided=false,reportFormat=false){
+  async function ask(body,guided=false,reportFormat=false,guideTrial=false){
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     if(body.publicConsent===true){
-      reviewBrief.clear();acquisition.clear();gaps.render()
+      if(!guideTrial)reviewBrief.clear()
+      acquisition.clear();gaps.render()
       const approvedModel=coordination.route(body.action)
       if(approvedModel!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel}
     }
