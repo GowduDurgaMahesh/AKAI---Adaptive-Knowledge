@@ -57,6 +57,8 @@ function shelfCases(version){
 function createAdaptation(el){
   const guide=el("adaptGuide"),target=el("adaptTarget"),status=el("adaptStatus"),code=el("adaptCode"),rows=el("adaptRows")
   const run=el("adaptRun")
+  const citations=el("adaptEvidence")
+  function forgetEvidence(){citations.hidden=true;citations.textContent=""}
   let worker,timeout,expiry
   function clearResult(){
     clearTimeout(timeout);worker?.terminate();worker=null
@@ -65,10 +67,10 @@ function createAdaptation(el){
     run.disabled=!guide.value.trim()
   }
   function reset(){
-    clearTimeout(expiry);guide.value="";target.value="2";clearResult()
+    forgetEvidence();clearTimeout(expiry);guide.value="";target.value="2";clearResult()
   }
   function edit(){
-    clearResult();clearTimeout(expiry)
+    forgetEvidence();clearResult();clearTimeout(expiry)
     if(guide.value)expiry=setTimeout(()=>{reset();status.textContent="Guide and results expired."},900000)
   }
   guide.oninput=target.onchange=edit
@@ -78,6 +80,16 @@ function createAdaptation(el){
     target.value=String(v)
     guide.value="Shelf v"+v+"\nReserved returns true.\n"+(v===1?"Shortage returns false.\nDuplicate returns EXISTS.":"Shortage throws NoCopies.\nDuplicate returns REPLAY.")
     edit()
+  }
+  el("adaptResearch").onclick=()=>{
+    if(guide.value&&!confirm("Replace this temporary guide and clear its results?"))return
+    guide.value="";edit()
+    try{
+      const result=researchShelf(Number(target.value))
+      guide.value=result.guide;edit()
+      citations.textContent=result.evidence;citations.hidden=false
+      run.onclick()
+    }catch(e){status.textContent=e.message}
   }
   run.onclick=()=>{
     clearResult()
@@ -108,4 +120,44 @@ function createAdaptation(el){
   }
   reset()
   return {reset,get dirty(){return !!guide.value}}
+}
+
+// Local reference shelf. Retrieval has no access to the simulator or test cases.
+const shelfManuals=[
+  {api:1,method:"take",title:"Reservations",body:"A successful reservation returns true. If stock is insufficient, the service returns false."},
+  {api:2,method:"take",title:"Retrying a request",body:"When a request ID is reused, the service replies with REPLAY. Keep the original receipt."},
+  {api:2,method:"release",title:"Cancellations",body:"A repeated request returns CANCELLED."},
+  {api:1,method:"take",title:"Request IDs",body:"A repeated request returns EXISTS. Use a new ID for each purchase."},
+  {api:2,method:"take",title:"Stock limits",body:"If there are too few copies, the service raises NoCopies."},
+  {api:2,method:"take",title:"Confirmation",body:"On success, the service returns true."}
+]
+function researchShelf(api,docs=shelfManuals){
+  const known=new Map([["Reserved","returns true"]])
+  const topics=[
+    ["Reserved",/^(?:A successful reservation|On success, the service) /],
+    ["Shortage",/^If (?:stock is insufficient|there are too few copies), the service /],
+    ["Duplicate",/^(?:A repeated request|When a request ID is reused, the service) /]
+  ]
+  const missing=topics.filter(([name])=>!known.has(name)).map(([name])=>name)
+  const evidence=["Missing from baseline · "+missing.join(", ")]
+  const found=new Set()
+  for(const doc of docs){
+    if(doc.api!==api||doc.method!=="take")continue
+    for(const sentence of doc.body.split(/(?<=\.)\s+/)){
+      for(const [name,prefix] of topics){
+        if(!prefix.test(sentence))continue
+        const signal=/^(returns|replies with|raises|throws) (true|false|[A-Z][A-Za-z_]{1,23})\.$/.exec(sentence.replace(prefix,""))
+        if(!signal)throw Error("Unsupported wording in "+doc.title+". No draft generated.")
+        const rule=(["raises","throws"].includes(signal[1])?"throws ":"returns ")+signal[2]
+        if(known.has(name)&&known.get(name)!==rule)throw Error("Conflicting evidence for "+name+". No draft generated.")
+        known.set(name,rule);found.add(name)
+        evidence.push(name+" · Shelf v"+api+" / take / "+doc.title+" — "+sentence)
+      }
+    }
+  }
+  const absent=topics.filter(([name])=>!found.has(name)).map(([name])=>name)
+  if(absent.length)throw Error("Missing documentation for "+absent.join(", ")+". No draft generated.")
+  const guide=["Shelf v"+api,...topics.map(([name])=>name+" "+known.get(name)+".")].join("\n")
+  compileInventory(guide)
+  return {guide,evidence:evidence.join("\n")}
 }
