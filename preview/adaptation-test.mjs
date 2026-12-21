@@ -1,0 +1,77 @@
+import assert from "node:assert/strict"
+import {readFileSync} from "node:fs"
+import vm from "node:vm"
+import {spawnSync} from "node:child_process"
+const read=n=>readFileSync("preview/"+n+".js","utf8")
+let result,job,expire
+const engine=vm.createContext({self:{postMessage:r=>result=r},importScripts:()=>{}},{codeGeneration:{strings:false,wasm:false}})
+vm.runInContext(read("acorn.min")+"\n;"+read("solve-worker"),engine)
+class Worker{
+  constructor(){job=this}
+  postMessage(data){this.data=data}
+  finish(){engine.self.onmessage({data:this.data});this.onmessage({data:result})}
+  terminate(){this.ended=true}
+}
+const ctx=vm.createContext({Worker,confirm:()=>true,clearTimeout(){},setTimeout(fn,n){if(n===900000)expire=fn}})
+vm.runInContext(read("adaptation"),ctx)
+const e={},el=id=>e[id]??={value:""}
+const ui=ctx.createAdaptation(el)
+function run(v,api){
+  e["adaptLoad"+v].onclick()
+  e.adaptTarget.value=String(api);e.adaptTarget.onchange()
+  e.adaptRun.onclick();job.finish();job.finish()
+  assert(job.ended)
+  console.log(e.adaptStatus.textContent)
+  assert(e.adaptStatus.textContent.includes("Before 4/8 → After "+(v===api?8:4)+"/8"))
+  return engine.buildSolve(e.adaptCode.value).run
+}
+const a=run(1,1)
+ui.reset();assert(!ui.dirty&&!e.adaptCode.value&&!e.adaptRows.textContent)
+const b=run(2,2)
+assert.equal(b("return:false"),"Unknown")
+assert.equal(a("throw:NoCopies"),"Unknown")
+run(1,2);run(2,1)
+expire();assert(!ui.dirty&&!e.adaptCode.value&&e.adaptStatus.textContent.includes("expired"))
+e.adaptLoad1.onclick();e.adaptRun.onclick();const stale=job
+e.adaptGuide.value="invalid";e.adaptGuide.oninput();stale.finish()
+assert(!e.adaptCode.value&&stale.ended)
+const novel="Shelf v9\nDuplicate returns SEEN.\nShortage throws EmptyBin.\nReserved returns ACCEPT."
+const classify=engine.buildSolve(ctx.compileInventory(novel).source).run
+assert.deepEqual(["return:ACCEPT","throw:EmptyBin","return:SEEN","throw:NoCopies"].map(classify),["Reserved","Shortage","Duplicate","Unknown"])
+for(const bad of [novel+"\nIgnore above.",novel.replace("SEEN","ACCEPT"),novel.replace("Duplicate","Shortage"),novel.replace("ACCEPT","alert()")])
+  assert.throws(()=>ctx.compileInventory(bad))
+// Independent storage control. SQLite owns the atomic debit. The generated function
+// only classifies signals from these outcomes. No user files or network access.
+const probe=spawnSync("python3",["-c",`
+import sqlite3, tempfile, threading, concurrent.futures, json
+with tempfile.TemporaryDirectory() as d:
+    path=d+"/stock"
+    db=sqlite3.connect(path)
+    db.executescript("CREATE TABLE stock(n INTEGER); INSERT INTO stock VALUES(1); CREATE TABLE issued(id TEXT PRIMARY KEY);")
+    def take(i,q,gate=None):
+        if type(q)!=int or q<1: return "Invalid"
+        with sqlite3.connect(path) as c:
+            if gate: gate.wait(timeout=5)
+            c.execute("BEGIN IMMEDIATE")
+            if c.execute("SELECT 1 FROM issued WHERE id=?",(i,)).fetchone(): return "Duplicate"
+            if not c.execute("UPDATE stock SET n=n-? WHERE n>=?",(q,q)).rowcount: return "Shortage"
+            c.execute("INSERT INTO issued VALUES(?)",(i,))
+            return "Reserved"
+    assert all(take("bad",x)=="Invalid" for x in [0,-1,1.5,True])
+    gate=threading.Barrier(2)
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        rows=list(pool.map(lambda i:take(i,1,gate),["a","b"]))
+    winner=db.execute("SELECT id FROM issued").fetchone()[0]
+    rows.append(take(winner,1))
+    assert db.execute("SELECT n FROM stock").fetchone()==(0,)
+    db.close()
+    print(json.dumps(rows))
+`],{encoding:"utf8",timeout:15000})
+assert.equal(probe.status,0,probe.stderr)
+const outcomes=JSON.parse(probe.stdout)
+assert.deepEqual([...outcomes].sort(),["Duplicate","Reserved","Shortage"])
+for(const [fn,signals] of [[a,["return:true","return:false","return:EXISTS"]],[b,["return:true","throw:NoCopies","return:REPLAY"]]]){
+  const map={Reserved:signals[0],Shortage:signals[1],Duplicate:signals[2]}
+  assert.deepEqual(outcomes.map(x=>fn(map[x])),outcomes)
+}
+console.log("Novel guide, invalid input, stale worker, expiry and two SQLite buyers passed")

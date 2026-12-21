@@ -320,3 +320,13 @@ A disposable browser worker parses one synchronous solve(data) using the bundled
 When a fractional input fails and exactly one supported typeof number comparison exists, AKAI tries Number.isInteger locally. The suggestion appears only if every supplied case passes the new version. This does not establish the intended behaviour for unseen inputs. No source is replaced. Test cases and results stay outside AI requests, handovers, project files and release gates.
 
 Deploy behaviour.js and solve-worker.js alongside acorn.min.js. Run node preview/behaviour-test.mjs and node preview/interface-test.mjs from the repository root.
+
+## Phase 46 · Guide-driven JavaScript
+
+Open Code → Learn from an inventory guide. Load Shelf v1, inspect the three rules and choose Generate and compare. Change only Test API to Shelf v2 and repeat. Clear the guide and load Shelf v2. The expected sequence is 8/8, 4/8, 8/8 against a fixed 4/8 baseline that recognizes success and treats other signals as unknown.
+
+The compiler receives only four lines. The version is a label. A rule names Reserved, Shortage or Duplicate and specifies a return value or named exception. Ambiguous signals and extra instructions are rejected. The worker interprets the generated solve(data) against separate fixtures covering eight events, including two unexpected signals. The cases are withheld from compilation but visible in the public source. This measures structured rule application. It does not demonstrate general document understanding, model training or independent database implementation.
+
+Guide edits invalidate scores. Clear, tab reset, page exit and a 15-minute inactivity timer discard the guide and output. No connection or project save is required for the exercise once the signed-in page and worker assets are loaded.
+
+Run `node preview/adaptation-test.mjs` with Node 24 and Python 3 with sqlite3. The test also changes the vocabulary, checks cleanup and runs an independent temporary SQLite fixture. SQLite serializes two buyers for one copy. The adapter classifies simulated API replies derived from the outcomes. The database and quantity validation are test infrastructure.

@@ -474,6 +474,19 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details class="taskCard"><summary>Learn from an inventory guide</summary>
+<div class="stack">
+<p>Compare a baseline that recognizes only success with a JavaScript draft built from three rules. Choose a fictional guide, then change the test API to check for a mismatch.</p>
+<div class="row"><button id="adaptLoad1">Load Shelf v1</button><button id="adaptLoad2">Load Shelf v2</button></div>
+<label>Local guide<textarea id="adaptGuide" rows="4" maxlength="500" autocomplete="off" spellcheck="false"></textarea></label>
+<small>Use the sample format. Signals may be true, false, uppercase reply codes or named exceptions. This limited parser runs locally without an AI request. Inputs expire after 15 minutes without edits.</small>
+<label>Test API<select id="adaptTarget"><option value="1">Shelf v1</option><option value="2">Shelf v2</option></select></label>
+<div class="row"><button class="primary" id="adaptRun" disabled>Generate and compare</button><button id="adaptClear">Clear guide and results</button></div>
+<strong role="status" id="adaptStatus"></strong>
+<div class="output" id="adaptRows" hidden></div>
+<textarea aria-label="Generated signal classifier" id="adaptCode" readonly hidden rows="7"></textarea>
+<small>Only signal handling is tested. The simulated service manages stock and request IDs. No project files change.</small>
+</div></details>
 <details class="taskCard" id="soloPanel">
 <summary>Draft a standalone Python or JavaScript function</summary>
 <div class="stack">
@@ -542,4 +555,4 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 <button id="send" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./check.js?v=28"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=1"></script><script src="./check.js?v=29"></script></body></html>
