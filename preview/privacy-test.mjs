@@ -67,3 +67,7 @@ for(const path of Object.keys(files)){
   assert(scan.rows.some(row=>row.file===path&&row.title==="Possible credential"))
   assert(!JSON.stringify(scan).includes(fakeRevisionKey))
 }
+
+const risks=ctx.privacyReview({...temporary,"index.html":'<input type="file">',"app.js":'debugger; fetch("http://fictional.invalid")'})
+for(const title of ["Unencrypted address","Debugger statement","File selection"])assert(risks.rows.some(item=>item.title===title),title)
+assert(!ctx.privacyReview({...temporary,"app.js":'// debugger;\nconst url="https://fictional.invalid"'}).rows.some(item=>/Debugger statement|Unencrypted address/.test(item.title)))

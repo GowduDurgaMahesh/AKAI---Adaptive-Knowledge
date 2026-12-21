@@ -471,3 +471,13 @@ Open **Import and export** in a generated tracker or its standalone HTML file. C
 Choose a UTF-8 file or paste its contents and preview it. The preview shows counts and up to three rows. Confirm Append records to keep both sets including duplicates, or Replace records to discard current rows. Imports pause device saving and leave the prior saved copy unchanged until you resume. Finish any open form first.
 
 Files must contain 1–500 records and fit within 2.5 MB. JSON requires version 1 and matching ordered fields. CSV needs the displayed headers in order, rupees with up to two decimal places, whole counts, optional YYYY-MM-DD dates and true/false flags. CSV export prefixes formula-like text and leading apostrophes with an apostrophe. Import reverses that convention, so prefer JSON for literal text. Files are processed locally.
+
+## Phase 65 — Workspace shortcuts and release checks
+
+The dark workspace uses a plum background, a wider writing area and three cards for Design, the local tracker builder and Security. Roadmap, Model settings and Delivery use the existing controls. Selecting a shortcut does not send an AI request, start an export or grant approval. Light mode remains available.
+
+Security and privacy → Run local review now flags HTTP/WS references, HTML file inputs and JavaScript debugger statements in the four template files. These are review hints. A namespace URL can be harmless, and dynamic references can be missed. The separate manual list describes backend and hosting checks. It does not certify any deployment or scan standalone tracker downloads.
+
+Tracker file selection requires a CSV or JSON extension, UTF-8 content and a matching format before the existing schema and record checks. Binary NUL characters are rejected. Rebuild a standalone tracker to get these changes.
+
+Run node preview/chat-shell-test.mjs, node preview/privacy-test.mjs and node preview/tracker-test.mjs for the new checks. The shell tests simulate desktop and mobile navigation without rendering a browser.

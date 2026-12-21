@@ -326,6 +326,40 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #trackerName,#trackerLookup{display:block;width:100%;border-radius:24px;background:var(--bg);color:var(--ink);padding:10px 15px;border:1px solid var(--edge)}
 #trackerPanel{min-width:0}
 #trackerSource{font:13px/1.5 monospace}
+
+/* Plum workspace */
+body.dark{
+ --bg:#100d15;--panel:#17121d;--rail:#0c0a10;--soft:#2c2035;--edge:#52405e;--line:#362a40;
+ --accent:#e3bcff;--muted:#c7bbd1;--ring:#d6a5ff;--halo:#ad60ed30;
+ --crimson:#873cc0;--rose:#7227a8;--ruby:#511d76;--blush:#dfafff;--wine:#27123c;--petal:#f4daff
+}
+.dark #studio.chatting,.dark:has(#intro:not([hidden])){
+ background:radial-gradient(ellipse 78% 65% at 86% 2%,#46254f 0%,transparent 90%),var(--bg)
+}
+.dark #studio.chatting #desk{background:transparent}
+.dark .orb{background:radial-gradient(ellipse 38% 19% at 40% 10%,white,transparent),radial-gradient(circle at 45% 75%,#160f44 10%,#5b1b81 46%,#e69fff 75%,#382056);box-shadow:inset 0 -4px 7px #7aa6ff,inset 0 2px 3px white,0 6px 34px #b145d955}
+.dark .orb:after{border-color:transparent}
+.dark #side #views button[aria-pressed=true]{background:#312539;box-shadow:inset 3px 0 #d99fff;border-radius:12px}
+#studio.chatting #welcome{padding:clamp(26px,7vh,90px) 0 30px}
+#studio.chatting #desk #compose{border-radius:24px;padding-block:16px}
+#studio.chatting #goal{min-height:84px}
+#studio.chatting #desk #send{top:-63px}
+#launch,#quick{display:none}
+#studio.chatting:not(.conversation):not(.hasBrief):has(#flowBody[hidden]) #launch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+#studio.chatting:not(.conversation) #quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#quick button{font-size:13px;padding:7px 14px;background:var(--rail);border:1px solid var(--line);color:var(--ink)}
+#launch button{display:grid;gap:6px;align-content:start;min-width:0;text-align:left;border:1px solid var(--line);background:var(--rail);color:var(--ink);border-radius:19px;padding:18px;font-size:15px}
+#launch svg{width:24px;height:24px;color:var(--accent);margin-bottom:8px}
+#launch small{font-size:13px;line-height:1.45;color:var(--muted);font-weight:400}
+#launch button:hover,#quick button:hover{border-color:var(--ring);background:var(--soft)}
+#releaseGuide li{margin:10px 0}
+@media(max-width:620px){
+ #studio.chatting:not(.conversation):not(.hasBrief):has(#flowBody[hidden]) #launch{grid-template-columns:minmax(0,1fr);gap:8px}
+ #launch button{grid-template-columns:28px 1fr;gap:2px 10px;padding:12px 16px}
+ #launch svg{grid-row:1/3;align-self:center;margin:0}
+ #quick button{padding:7px 10px;min-height:42px}
+ #studio.chatting #goal{min-height:64px}
+}
 </style><style id="trackerStyles">
 .tracker{display:grid;gap:15px;min-width:0;padding:clamp(14px,3vw,26px);border:1px solid #693040;border-radius:26px;background:linear-gradient(155deg,#2b010b,#130f12 52%);color:#ffe7ea;color-scheme:dark;overflow-wrap:anywhere}
 .tracker :is(small,label,span){color:#edd2d7;font-size:14px}
@@ -430,7 +464,7 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <a download href="./akai-status.mjs">Download Node status client (.mjs)</a>
 <small>Use Node 20+ with AKAI_REVISION_KEY set privately in the environment. Run node akai-status.mjs for REST or add --mcp for local stdio. Never put keys in chat.</small>
 </div></details>
-<details class="panel"><summary>Model prices, keys and quota</summary>
+<details id="modelPanel" class="panel"><summary>Model prices, keys and quota</summary>
 <div class="stack">
 <div id="routeSummary" class="output"></div>
 <small>04 Testing · 05 Privacy · 06 Delivery run locally without keys. The server selects credentials for each model request. No paid fallback.</small>
@@ -514,6 +548,9 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <div id="chatPane" class="stack">
 <div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>What would you like to build?</h2><p class="sub">Start with a public project brief. You can ask follow-up questions here.</p></div>
 <div id="history" role="log" aria-label="Conversation"></div>
+<div id="quick" role="group" aria-label="Project shortcuts">
+<button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
+</div>
 <div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
 <div id="researchPane" class="stack" hidden>
@@ -675,6 +712,14 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <section class="taskCard stack" tabindex="-1" hidden id="securityHandoff"></section>
 <div class="row"><h2>Security and privacy</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Review possible credentials, external requests, browser storage and data collection. This review stays in this tab. No project code runs during review.</p>
+<details id="releaseGuide" class="taskCard"><summary>Before publishing · Manual checks</summary>
+<p>These checks require evidence from your hosting or backend. The local scan cannot verify them.</p>
+<ul>
+<li>Check every protected API and admin action on the server. Confirm a second account cannot read or change the first account’s records or private files. Check database row policies and private buckets.</li>
+<li>Validate inputs and file contents on the server, use parameterized queries and cap request rates. Add abuse protection to public forms when needed.</li>
+<li>Require HTTPS, restrict allowed origins and verify response security headers. Check signed webhook requests before processing events.</li>
+<li>Log privileged changes without secrets. Disable production debugging, update dependencies and arrange a separate code review.</li>
+</ul></details>
 <div class="stack testSummary">
 <strong id="privacyState" role="status"></strong>
 <small id="privacyPrior"></small>
@@ -910,6 +955,10 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 </section>
 <button id="briefKnowledge">Review guides in Knowledge</button>
 </details>
+</div><div id="launch" role="group" aria-label="Explore workspaces">
+<button id="openDesign"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 9h18M10 9v11"/></svg><strong>Design screens</strong><small>Review layouts and approve a prototype.</small></button>
+<button id="openTracker"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 10h18M3 15h18M10 4v16"/></svg><strong>Build a tracker</strong><small>Create a local task, expense or inventory app.</small></button>
+<button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=5"></script><script src="./check.js?v=37"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=6"></script><script src="./check.js?v=37"></script><script src="./chat-shell.js?v=2"></script></body></html>

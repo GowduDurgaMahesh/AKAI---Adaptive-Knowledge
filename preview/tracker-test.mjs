@@ -185,3 +185,20 @@ console.log("Device consent, reopening, pause, conflicts, quotas, blocked storag
  preview.onclick();replace.onclick();assert.match(total.textContent,/1 of 1/)
 }
 console.log("CSV and JSON round trips, limits, validation, cancellation, draft and stale import checks passed")
+
+{
+ ctx.TextDecoder=TextDecoder
+ make("Inventory")
+ const [,,,,picker,data,info,,,]=host.children.at(-2).children
+ async function select(name,content){
+   const buffer=new TextEncoder().encode(content)
+   picker.files=[{name,size:buffer.length,arrayBuffer:async()=>buffer.buffer}]
+   await picker.onchange()
+ }
+ const csv="Item,Quantity\nBook,3"
+ await select("bad.html",csv);assert.match(info.textContent,/Choose a/)
+ await select("bad.json",csv);assert.match(info.textContent,/do not match/)
+ await select("bad.csv","{}");assert.match(info.textContent,/do not match/)
+ await select("bad.csv",csv+"\0");assert.equal(data.value,"")
+ await select("stock.CSV",csv);assert.match(info.textContent,/Incoming 1/)
+}

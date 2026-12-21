@@ -28,7 +28,9 @@ function privacyReview(files){
         fix,"Possible credential","Remove private values from client files. If a real secret was shared, revoke it with its provider.")
       check(/[\w.+-]{1,64}@[\w.-]{1,180}\.[a-z]{2,24}\b/i,review,"Possible email address","Replace real contact details with sample data before sharing.")
       check(/\b(?:https?:\/\/|wss?:\/\/)|(?:src|href|action)\s*=\s*["']?\/\//i,review,"External address","Check the destination and why it is needed. An address alone does not prove a request.")
+      check(/\b(?:http|ws):\/\//i,review,"Unencrypted address","Check whether this address receives data. Use HTTPS or WSS for remote traffic. Namespace identifiers alone do not send data.")
       if(file==="index.html"){
+        check(/<input\b[^>]*?\btype\s*=\s*["']?file\b/i,review,"File selection","Limit size, check allowed formats and validate file contents before use. Repeat checks on the server for uploads.")
         const clean=text.replace(/<!--[\s\S]*?-->/g,s=>s.replace(/[^\r\n]/g," "))
         const policy=/<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">/i
         if(!policy.test(clean))review("Template policy changed","Compare the content security policy with the generated HTML. The exact default tag was not found.",1)
@@ -50,6 +52,7 @@ function privacyReview(files){
           const key=n=>n?.type==="Identifier"?n.name:n?.type==="MemberExpression"?
             (n.computed?n.property.value:n.property.name):undefined
           const name=key(node)
+          if(node.type==="DebuggerStatement")review("Debugger statement","Remove debugging breakpoints before release.",line)
           if(["localStorage","indexedDB","caches"].includes(name))review("Persistent device storage","Review what survives a reload, who uses this device and how saved data can be cleared.",line)
           if(name==="sessionStorage")review("Tab storage","Check whether the tab needs to keep these values across reloads.",line)
           if(name==="cookie")review("Cookie access","Check purpose, scope and expiry. Keep sensitive values out of browser scripts.",line)
