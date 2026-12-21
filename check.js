@@ -40,7 +40,7 @@
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
-  const acquisition=createAcquisition(el,{
+  const lookupOptions={
     busy:()=>busy||closed,refresh:()=>{gaps.render();solo.sync()},
     async load(ids,signal){
       const res=await fetch(origin+"/functions/v1/coordinator",{
@@ -54,7 +54,8 @@
       if(!res.ok)throw Error()
       return (await res.json()).results
     }
-  })
+  }
+  const acquisition=createAcquisition(el,lookupOptions)
   const gaps=createGapPanel(el,{acquisition,updateDraft:()=>solo.sync(),
     open:switchView,busy:()=>busy||closed,
     evidence:()=>({catalog,facts:expiry>Date.now()?facts:[],checks:tester?.currentChecks||[],
@@ -66,7 +67,7 @@
       el("lookup").focus()
     }
   })
-  const reviewBrief=createBriefReview(el,switchView)
+  const reviewBrief=createBriefReview(el,switchView,lookupOptions.load)
   const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,
@@ -218,7 +219,7 @@
     status.textContent=facts.length+" of "+results.length+" matched. "+(facts.length?"Select notes for a manual request. Expires at "+new Date(expiry).toLocaleTimeString()+".":"No notes available.")
   }
   el("suggest").onclick=()=>rank(true)
-  el("drop").onclick=()=>{acquisition.clear();coordination.receipt("",[]);discard("Sources cleared.");changed()}
+  el("drop").onclick=()=>{reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard("Sources cleared.");changed()}
   el("lookup").onclick=()=>{
     const ids=choices.filter(c=>c.box.checked).map(c=>c.ref.id)
     if(!busy&&!closed&&ids.length&&ids.length<=3)return ask({action:"research",ids})
@@ -248,7 +249,7 @@
     const {text,count}=context()
     solo.sync();adaptation.sync()
     const analyzing=view==="chat"&&!studio.hidden&&!workflow.active
-    reviewBrief(analyzing?goal.value:"",analyzing?turn.value:"",catalog,expiry>Date.now()?facts:[],busy||closed)
+    reviewBrief(goal.value,turn.value,catalog,expiry>Date.now()?facts:[],busy||closed,analyzing)
     acquisition.controls()
     el("buildTasks").disabled=busy||closed
     updateLookup()
@@ -271,9 +272,9 @@
     el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
   }
   function changed(){consent.checked=false;sync()}
-  window.addEventListener("focus",()=>acquisition.expire())
+  window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    acquisition.clear();coordination.receipt("",[]);discard()
+    reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
@@ -347,7 +348,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
-    acquisition.clear()
+    reviewBrief.clear();acquisition.clear()
     coordination.receipt("",[]);discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
@@ -409,7 +410,7 @@
   async function ask(body,guided=false,reportFormat=false){
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(body))){userMessage.textContent="Remove the private revision key before sending.";return false}
     if(body.publicConsent===true){
-      acquisition.clear();gaps.render()
+      reviewBrief.clear();acquisition.clear();gaps.render()
       const approvedModel=coordination.route(body.action)
       if(approvedModel!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel}
     }
