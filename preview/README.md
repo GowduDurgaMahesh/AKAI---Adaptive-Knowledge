@@ -350,3 +350,11 @@ This is a local parser for fixed English comparison phrases and numeric inputs. 
 In Code → Interpret a rulebook with Nemotron, choose a task, load its fictional passage and review the outgoing instruction. The local parser first reports whether its supported phrases cover the metric. One approval requests one standalone JavaScript interpretation using the existing free coding route. No automatic retry or paid fallback. OpenRouter and the provider may log public instructions. The provider receives the language choice and public instruction. The example answers stay in the browser.
 
 The restricted worker compares the proposed function with ten fixed checks per task. Parcel sorting requires unit conversion and inclusive endpoints. The tank monitor uses a threshold written in words. Edits keep the original test expectations. Results show behaviour on these checks only. No generated function is installed in the project. Clear, tab reset, page exit and a fifteen-minute edit timeout discard the panel state locally. A sent request cannot be recalled. The local adaptation test uses a simulated response.
+
+## Phase 50 · Reviewed correction for Nemotron rulebooks
+
+The first interpretation uses a stricter JavaScript instruction. If the coordinator explicitly rejects the file format, the panel reports that no draft reached the browser. The rejection does not reveal the underlying model text. Syntax errors, unsupported operations and failed behavioural checks have separate messages.
+
+Choose Prepare one correction to add a fixed instruction for the observed failure. Review the new prompt and approve it separately. The correction includes neither the first draft nor test values. There is no automatic retry. Provider, access, network, pricing and worker failures do not offer this correction. Each unchanged attempt sequence ends after success or one correction. Editing, clearing or expiring the passage resets the sequence and invalidates outstanding results. The local counter does not replace server quota enforcement.
+
+Run node preview/adaptation-test.mjs for simulated recovery and restricted worker tests. Live provider output can vary.

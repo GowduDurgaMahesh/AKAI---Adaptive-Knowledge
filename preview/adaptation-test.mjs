@@ -166,7 +166,79 @@ const response={path:"solution.js",content:'function solve(data){return typeof d
 resolveDraft(response);await sent;job.finish()
 assert.match(e.meaningStatus.textContent,/10\/10/)
 assert(e.meaningSend.disabled)
-approveOnce();const discardPending=e.meaningSend.onclick()
+e.meaningText.oninput();approveOnce();const discardPending=e.meaningSend.onclick()
 expire();resolveDraft(response);await discardPending
 assert(!semantic.dirty&&!e.meaningRows.textContent&&!e.meaningReview.textContent)
 console.log("Simulated response, one-use approval, route change, local tests and stale response passed")
+
+async function mockInterpretation(response){
+  approveOnce()
+  assert(!e.meaningSend.disabled)
+  const request=e.meaningSend.onclick()
+  resolveDraft(response);await request
+  if(response?.content)job.finish()
+}
+for(const [bad,reason,fix] of [
+  [{failure:"format"},/Format rejected/,/Start with function/],
+  [{path:"solution.js",content:"function solve(data) {"},/did not parse/,/balanced/],
+  [{path:"solution.js",content:"function solve(data){return Math.ceil(data)}"},/unsupported operations/,/only comparisons/],
+  [{path:"solution.js",content:'function solve(data){return "Wrong"}'},/0\/10/,/boundary equality/]
+]){
+  semantic.reset();e.meaningLoad.onclick()
+  await mockInterpretation(bad)
+  assert.match(e.meaningStatus.textContent,reason)
+  assert(!e.meaningRepair.hidden&&e.meaningSend.disabled)
+  const original=bodySent
+  e.meaningRepair.onclick()
+  assert.equal(bodySent,original)
+  assert(e.meaningSend.disabled&&!e.meaningConsent.checked)
+  assert.match(e.meaningReview.textContent,fix)
+  assert.doesNotMatch(e.meaningReview.textContent,/499\.9|Math\.ceil|Wrong|2000\.1/)
+  await mockInterpretation(response)
+  assert.match(e.meaningStatus.textContent,/Correction · 10\/10/)
+  assert(e.meaningRepair.hidden&&e.meaningConsent.disabled&&e.meaningSend.disabled)
+}
+semantic.reset();e.meaningLoad.onclick()
+await mockInterpretation(undefined)
+assert(e.meaningRepair.hidden&&e.meaningSend.disabled)
+semantic.reset();e.meaningLoad.onclick()
+await mockInterpretation({failure:"format"})
+e.meaningRepair.onclick()
+await mockInterpretation({failure:"format"})
+assert(e.meaningRepair.hidden&&e.meaningSend.disabled)
+semantic.reset()
+console.log("Format, syntax, unsupported code, incorrect results, no-draft stop and one correction limit passed")
+
+// Exercise the standalone request adapter with synthetic server replies only.
+const client=read("check")
+const requestFn=client.slice(client.indexOf("async function ask("),client.indexOf("  send.onclick=()=>",client.indexOf("async function ask(")))
+const mockClient=vm.createContext({
+  busy:false,closed:false,headers:{},origin:"",sync(){},changed(){},userMessage:{},
+  coordination:{route:()=>recipient},acquisition:{clear(){}},gaps:{render(){}},
+  AbortSignal,fetch:async()=>({ok:false,status:502,json:async()=>({message:mockClient.message})})
+})
+vm.runInContext(requestFn,mockClient)
+const body={action:"code",path:"solution.js",publicConsent:true,goal:"Fictional test"}
+mockClient.message="The proposed file failed basic format checks. Your source is unchanged."
+assert.equal((await mockClient.ask(body,true,true)).failure,"format")
+assert.equal(await mockClient.ask(body,true),undefined)
+mockClient.message="Provider omitted cost. Route paused."
+assert.equal(await mockClient.ask(body,true,true),undefined)
+assert.equal(mockClient.busy,false)
+console.log("Format-only signal, other callers and provider pause passed")
+for(const mode of ["format","syntax","unsupported","behaviour"]){
+ const prompt=ctx.meaningPrompt("parcel","x".repeat(950),mode)
+ assert(prompt.length<=1500)
+}
+semantic.reset();e.meaningLoad.onclick();approveOnce()
+const testUnavailable=e.meaningSend.onclick();resolveDraft(response);await testUnavailable
+job.onerror()
+assert.match(e.meaningStatus.textContent,/interpreter unavailable/)
+assert(e.meaningRepair.hidden)
+semantic.reset();e.meaningLoad.onclick();await mockInterpretation({failure:"format"})
+e.meaningRepair.onclick();approveOnce()
+e.meaningText.value="New passage";e.meaningText.oninput()
+assert(e.meaningSend.disabled&&!e.meaningConsent.checked&&e.meaningRepair.hidden)
+assert(!e.meaningReview.textContent.includes("Correction:"))
+semantic.reset()
+console.log("Maximum prompt length, interpreter outage and edit after correction passed")
