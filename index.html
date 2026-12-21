@@ -754,9 +754,22 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <small>Only the listed guide IDs go to the lookup service. Passages expire after 15 minutes or when you edit the brief or message. Review each match before relying on it.</small>
 <strong id="briefReceipt" role="status"></strong>
 <div class="stack" id="briefPassages"></div>
+<details id="fetchTrial" class="taskCard" hidden>
+<summary>Compare code with and without the Fetch guide</summary>
+<div class="stack">
+<p>Try the same fictional booking task twice. The second request adds a fixed note only after the MDN passage matches. The browser tests both drafts against the same local cases.</p>
+<small>Only the instruction below and JavaScript language choice are sent. The raw passage, project, prior draft and tests stay local. No project files change.</small>
+<strong id="trialStage"></strong>
+<div class="output" id="trialPrompt"></div>
+<label id="trialPermission"><input type="checkbox" id="trialConsent"> I reviewed this instruction and agree to send it once via OpenRouter to <strong id="trialModel"></strong>. The provider may log it.</label>
+<button class="primary" id="trialSend" disabled>Generate baseline · ₹0 only</button>
+<strong role="status" id="trialStatus"></strong>
+<div class="output" id="trialResults" hidden></div>
+<small>Two samples cannot establish cause. Clearing passages, editing the request or guide expiry clears this comparison.</small>
+</div></details>
 </section>
 <button id="briefKnowledge">Review guides in Knowledge</button>
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=9"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=33"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=10"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=34"></script><script src="./chat-shell.js?v=1"></script></body></html>

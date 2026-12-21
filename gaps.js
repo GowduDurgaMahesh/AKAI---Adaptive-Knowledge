@@ -240,8 +240,8 @@ function inspectBrief(brief,message="",catalog=[],facts=[]){
   return items.sort((a,b)=>a.kind.localeCompare(b.kind))
 }
 
-function createBriefReview(el,open,load){
-  const retrieval=createBriefRetrieval(el,load)
+function createBriefReview(el,open,load,trialOptions){
+  const retrieval=createBriefRetrieval(el,load,trialOptions)
   const panel=el("briefReview"),title=el("briefSummary"),list=el("briefItems")
   el("briefKnowledge").onclick=()=>{
     open("research")
@@ -279,16 +279,18 @@ function createBriefReview(el,open,load){
 }
 
 // Separate from project notes, chat context, and task-board research.
-function createBriefRetrieval(el,load){
+function createBriefRetrieval(el,load,trialOptions){
   const box=el("briefGuides"),preview=el("briefPlan"),run=el("briefFetch"),release=el("briefRelease")
   const output=el("briefPassages"),status=el("briefReceipt")
   let scope="",queue=[],active=null,locked=false,timer=null,until=0
   const records=new Map()
+  const trial=trialOptions?createFetchTrial(el,trialOptions,expire):null
   function batch(){
     const remaining=queue.filter(q=>!records.has(q.ref.id))
     return (remaining.length?remaining:queue.filter(q=>!records.get(q.ref.id)?.excerpt)).slice(0,3)
   }
   function update(){
+    trial?.lock(locked||!!active)
     const next=batch()
     box.hidden=!queue.length
     run.hidden=!next.length
@@ -301,6 +303,7 @@ function createBriefRetrieval(el,load){
   function clear(message=""){
     active?.abort();active=null
     clearTimeout(timer);timer=null;until=0
+    trial?.reset()
     records.clear();output.replaceChildren();status.textContent=message;update()
   }
   function expire(){
@@ -321,6 +324,7 @@ function createBriefRetrieval(el,load){
       }else note.textContent=entry.status==="unmatched"?"Expected phrase missing. No passage kept.":"Guide unavailable. No passage kept."
       row.append(link,note,detail);output.append(row)
     }
+    trial?.offer(records.get("fetch"))
     status.textContent=count+" of "+queue.length+" guides matched"+(records.size<queue.length?" · "+(queue.length-records.size)+" pending":"")+"."
   }
   release.onclick=()=>clear("Temporary passages cleared.")
@@ -357,5 +361,101 @@ function createBriefRetrieval(el,load){
     }
     queue=[...unique.values()]
     clear()
+  }}
+}
+
+// The excerpt enables a reviewed rule. It is never interpolated into a prompt.
+function fetchTrialPrompt(withGuide){
+  const task="For a fictional booking app, classify the integer HTTP status of a resolved Fetch response. Return a boolean indicating whether it was successful. Output only raw JavaScript beginning with function solve(data){return and ending with }. Use a single boolean expression with comparisons and logical operators. No calls, comments or Markdown."
+  return task+(withGuide?"\nReviewed MDN Fetch note: Check Response.ok before treating a resolved request as successful. HTTP errors can still resolve the promise.":"")
+}
+function fetchTrialCases(){
+  return [200,201,204,206,226,250,299,300,301,304,400,401,404,429,500,503].map(input=>({
+    input,expected:new Response(null,{status:input}).ok
+  }))
+}
+function createFetchTrial(el,{model,request},expire){
+  const panel=el("fetchTrial"),prompt=el("trialPrompt"),consent=el("trialConsent"),send=el("trialSend")
+  const status=el("trialStatus"),output=el("trialResults"),recipient=el("trialModel")
+  const allowed="nvidia/nemotron-3.5-lightning:free"
+  let epoch=0,available=false,locked=true,pending=false,worker,timer,approved="",results=[],cases=[]
+  function update(){
+    panel.hidden=!available
+    if(!available)return
+    const done=results.length===2,guided=results.length===1,route=model()
+    const text=done?"":fetchTrialPrompt(guided)
+    const key=JSON.stringify([epoch,results.length,route,text])
+    if(approved!==key){approved="";consent.checked=false}
+    prompt.textContent=text;recipient.textContent=route===allowed?route:"Select free Nemotron in Code model settings"
+    el("trialStage").textContent=done?"Comparison complete":guided?"2 of 2 · With reviewed note":"1 of 2 · Without guide"
+    prompt.hidden=send.hidden=el("trialPermission").hidden=done
+    send.textContent=guided?"Generate with guide · ₹0 only":"Generate baseline · ₹0 only"
+    consent.disabled=done||locked||pending||route!==allowed
+    send.disabled=consent.disabled||!consent.checked||approved!==key
+    return key
+  }
+  function reset(){
+    epoch++;clearTimeout(timer);worker?.terminate();worker=null
+    available=pending=false;approved="";results=[];cases=[]
+    prompt.textContent=status.textContent=output.textContent=recipient.textContent=el("trialStage").textContent=""
+    consent.checked=false;consent.disabled=send.disabled=output.hidden=true
+    panel.open=false;update()
+  }
+  function finish(id,source,rows,reason){
+    if(id!==epoch)return
+    clearTimeout(timer);worker?.terminate();worker=null;pending=false
+    const score=rows?rows.filter(r=>r.ok).length:null
+    results.push({source,rows,score,reason})
+    const report=results.map((r,i)=>(i?"With note":"Baseline")+" · "+(r.rows?r.score+"/"+cases.length:r.reason)+(r.source?"\n"+r.source:""))
+    output.hidden=false
+    status.textContent=report.at(-1).split("\n")[0]
+    if(results.length===2){
+      const [a,b]=results
+      if(a.rows&&b.rows){
+        const delta=b.score-a.score
+        status.textContent="Baseline "+a.score+"/"+cases.length+" → With note "+b.score+"/"+cases.length+" · "+(delta===0?"No change in score":Math.abs(delta)+(delta>0?" more passed":" fewer passed"))
+        report.push("Status · Expected · Baseline · With note\n"+cases.map((c,i)=>[c.input,c.expected,JSON.stringify(a.rows[i].actual),JSON.stringify(b.rows[i].actual)].join(" · ")).join("\n"))
+      }else status.textContent="Comparison incomplete. Both drafts must be scorable."
+    }
+    output.textContent=report.join("\n\n");update()
+  }
+  consent.onchange=()=>{
+    expire()
+    const checked=consent.checked,shown=prompt.textContent,route=recipient.textContent,key=update()
+    if(available&&checked&&!consent.disabled&&shown===prompt.textContent&&route===allowed){
+      approved=key;consent.checked=true
+    }
+    update()
+  }
+  send.onclick=async()=>{
+    expire();update()
+    if(!available||send.disabled)return
+    const id=epoch,text=prompt.textContent
+    try{if(!cases.length)cases=fetchTrialCases()}catch{status.textContent="Browser checks unavailable. Nothing sent.";return}
+    approved="";pending=true;update();status.textContent="Waiting for one free draft…"
+    try{
+      const data=await request(text)
+      expire();if(epoch!==id)return
+      if(data?.path!=="solution.js"||typeof data.content!=="string"||!data.content.trim())
+        return finish(id,"",null,"No draft. Check coordinator status.")
+      const source=data.content
+      const current=worker=new Worker("./solve-worker.js?v=1")
+      function fail(){
+        if(worker===current)finish(id,source,null,"Unscored · draft unsupported or interpreter unavailable")
+      }
+      current.onerror=fail;timer=setTimeout(fail,5000)
+      current.onmessage=({data})=>{
+        expire()
+        if(worker!==current||epoch!==id)return
+        if(!Array.isArray(data?.rows)||data.rows.length!==cases.length||data.rows.some(r=>r.error))return fail()
+        finish(id,source,data.rows,"")
+      }
+      current.postMessage({source,cases:JSON.stringify(cases)})
+    }catch{finish(id,"",null,"Request or interpreter unavailable")}
+  }
+  reset()
+  return {reset,lock(value){locked=value;update()},offer(record){
+    if(!record?.excerpt||!/\bresponse\.ok\b/i.test(record.excerpt))return reset()
+    available=true;update()
   }}
 }
