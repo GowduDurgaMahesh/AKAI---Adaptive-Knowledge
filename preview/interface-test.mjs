@@ -4,7 +4,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 const html=readFileSync("preview/index.html","utf8")
-const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","synthesis","learning","handoff","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
+const script=["acorn.min","testing","privacy","delivery","workflow","repair","runtime","memory","compatibility","recovery","integrations","coordination","tasks","execution","synthesis","learning","handoff","function-draft","gaps","acquire"].map(f=>readFileSync("preview/"+f+".js","utf8")).join("\n;")+"\n;"+readFileSync("preview/builder.js","utf8")+"\n"+readFileSync("preview/designer.js","utf8")+"\n"+readFileSync("preview/check.js","utf8")
 class Element {
   hidden=true;value="";textContent="";children=[];
   focus(){}
@@ -193,6 +193,35 @@ for(const scenario of ["visitor","denied","active"]){
  assert(e.codeHandoff.hidden&&!e.testingHandoff.children.length&&e.securityHandoff.hidden)
  assert(e.ruleLab.hidden&&!e.ruleDrafts.children.length)
  assert(e.exerciseBox.hidden&&!e.exerciseList.children.length)
+ input(e.goal,"Fictional BookNest HTTP API")
+ e.plan.click();e.buildTasks.click();e.research.click()
+ e.gapTask.value="R1.build";e.gapTask.onchange();await e.collectPlan.click()
+ e.useTask.click()
+ assert(!e.soloGuide.disabled)
+ e.soloGuide.value="fetch";e.soloGuide.onchange()
+ input(e.soloGoal,"Return a status decision")
+ assert(e.soloReview.textContent.includes("Check response.ok"))
+ const oldProposal=proposal,oldFail=fail;fail=false
+ proposal="function solve(data){console.log(data)}"
+ e.soloConsent.checked=true;e.soloConsent.onchange()
+ assert(!e.soloSend.disabled)
+ const publicMessage=e.soloReview.textContent
+ await e.soloSend.click()
+ assert.deepEqual(requests.at(-1),{action:"code",path:"solution.js",goal:publicMessage,publicConsent:true})
+ assert(!publicMessage.includes("BookNest")&&!publicMessage.includes("Public excerpt only"))
+ assert(!e.soloRepair.disabled&&e.soloSend.disabled&&!e.soloConsent.checked)
+ e.soloRepair.click()
+ assert(!e.soloReview.textContent.includes("console.log")&&e.soloReview.textContent.includes("Revision request"))
+ assert(e.soloSend.disabled)
+ e.soloPath.value="solution.py";e.soloPath.onchange()
+ proposal="def solve(data):\n    return len(data)"
+ input(e.soloGoal,"Count records")
+ e.soloConsent.checked=true;e.soloConsent.onchange()
+ await e.soloSend.click()
+ assert(e.soloFindings.textContent.includes("Python format checks passed"))
+ assert(!e.candidate.value&&!e.fileSource.value)
+ e.soloClear.click();assert(!e.soloResult.value&&!e.soloGoal.value)
+ proposal=oldProposal;fail=oldFail
  input(e.goal,"localStorage library demo")
  e.plan.click();e.buildTasks.click();e.research.click()
  e.gapTask.value="R1.build";e.gapTask.onchange()

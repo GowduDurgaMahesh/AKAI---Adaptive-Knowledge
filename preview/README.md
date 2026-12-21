@@ -300,3 +300,11 @@ For each ready build, Code produces the complete set of supported policy drafts.
 Stop and clear handoffs removes the temporary reports. Expiring or clearing evidence, editing the brief or reopening a prerequisite invalidates affected drafts. Manual recording remains separate. Never use a sample check as proof that the full application is ready.
 
 Run node preview/handoff-test.mjs and node preview/interface-test.mjs. Include handoff.js with the preview scripts.
+
+## Phase 43 · Standalone function drafts
+
+Open Code and expand Draft a standalone Python or JavaScript function. This isolated scratchpad does not unlock the project workbench. For a guide, first build a roadmap for a public HTTP API, open its build task in Knowledge, run Research plan and open Code from that task. Pick a summary and enter the public function instruction separately. Inspect the displayed user message, recipient and language before consenting. Research is optional. Each send clears plan research. A new request may consume another free quota slot.
+
+The selected guide enables a fixed reviewed summary keyed by guide ID. Raw excerpts, project brief, chat, source, prior answers and private saves are never automatically included. The coding coordinator adds its fixed function contract and uses the existing free-only checks. Responses stay in the open tab. A new successful draft replaces the previous standalone response. JavaScript parsing and Python format heuristics cannot prove correctness or safety. Nothing runs or auto-applies. If findings appear, prepare a new request with fixed diagnostic text, review it and consent again. Recollect a guide if needed. Clear function draft to discard local input and output.
+
+Deploy function-draft.js with the preview and coding.ts with the existing coordinator. Run node preview/test.mjs and node preview/interface-test.mjs.

@@ -69,7 +69,7 @@ function assessTask(task,{facts=[],checks=[],flow=false}={}){
   return items
 }
 
-function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
+function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition,updateDraft}){
   const picker=el("gapTask"),list=el("gapList"),summary=el("gapSummary"),match=el("gapGuides")
   let tasks=[],selected="",guides=[],working=""
   const views=["documents","design","code","testing","security","delivery"]
@@ -115,7 +115,7 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
     acquisition.expire()
     selected=id;picker.value=id
     open(views[task.owner])
-    working=id;render()
+    working=id;render();updateDraft()
     if(!panel.hidden)el("memoryTaskTitle").focus()
   }
   query.oninput=()=>{acquisition.expire();renderMemory(true)}
@@ -185,5 +185,5 @@ function createGapPanel(el,{open,evidence,selectGuides,busy,acquisition}){
   picker.onchange=()=>{selected=picker.value;render()}
   el("gapBack").onclick=()=>{if(!busy())open("plan")}
   match.onclick=()=>{if(!busy()&&guides.length)selectGuides(guides)}
-  return {stopHandoff:handoff.reset,set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
+  return {currentPassages:()=>working?acquisition.retrieve(working):[],stopHandoff:handoff.reset,set,render,workspace,closeMemory,show(id){selected=id;picker.value=id;open("research");render();picker.focus()}}
 }

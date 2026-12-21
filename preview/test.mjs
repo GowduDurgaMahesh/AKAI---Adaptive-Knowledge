@@ -97,6 +97,13 @@ for(const [path,answer] of [["rules.js",rule],["style.css","body {color:black}"]
  assert.equal(r.response.content,answer+"\n")
  assert.equal(r.response.path,path)
 }
+for(const [path,answer] of [["solution.js","function solve(data) { return data.length }"],["solution.py","def solve(data):\n    return len(data)"]]){
+ const req={...coding,path}
+ assert.equal((await check(req,{answer})).status,200)
+ for(const opt of [{answer,cost:1},{answer,missing:true},{answer:"not a function"},{answer,free:false}])
+   assert.notEqual((await check(req,opt)).status,200)
+ assert.equal((await check({...req,publicConsent:false},{answer})).status,400)
+}
 for(const patch of [{path:"../other.js"},{path:"index.html"},{publicConsent:false},{source:"private"},{goal:"x".repeat(1501)}]){
  const r=await check({...coding,...patch});assert.equal(r.calls.length,1);assert.equal(r.status,400)
 }
