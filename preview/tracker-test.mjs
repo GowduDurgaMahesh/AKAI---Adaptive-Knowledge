@@ -19,7 +19,7 @@ const make=brief=>{
   const {name,fields}=api.trackerDraft(brief)
   const def=api.trackerSpec(name,fields)
   const html=api.trackerHTML(def)
-  assert(!/fetch\(|localStorage|sessionStorage|PRIVATE/.test(html))
+  assert(!/fetch\(|sessionStorage|PRIVATE/.test(html))
   assert(html.includes(".tracker form"))
   vm.runInNewContext(html.split("<script>")[1].split("</script>")[0],ctx)
   return controls(host)
@@ -98,3 +98,60 @@ assert(!el("trackerSource").value.includes("UNSAVED"))
 allow=false;el("trackerClear").onclick();assert(tracker.dirty)
 tracker.reset();assert(!tracker.dirty);assert(!el("trackerSource").value)
 console.log("Connected tracker screens, draft recovery, validation, edits, search, totals, confirmation and cleanup passed")
+
+let reads=0,writes=0,denied=false,full=false
+const db=new Map()
+ctx.localStorage={
+  getItem(k){reads++;if(denied)throw Error();return db.get(k)??null},
+  setItem(k,v){if(full)throw Error();writes++;db.set(k,v)},
+  removeItem(k){if(denied)throw Error();db.delete(k)}
+}
+function device(root){
+ const [status,,buttons]=root.children.at(-1).children
+ const [enable,pause,load,remove]=buttons.children
+ return {status,enable,pause,load,remove}
+}
+const schema="Inventory called Parts"
+const one=make(schema),first=device(host)
+one.write.onclick();fill(one.form,"Cable","6");submit(one.form)
+assert.equal(reads,0);assert.equal(writes,0)
+allow=false;first.enable.onclick();assert.equal(reads,0);assert.equal(writes,0)
+allow=true;first.enable.onclick();assert.equal(db.size,1)
+const key=[...db.keys()][0]
+assert(key.includes("standalone"))
+one.write.onclick();fill(one.form,"Sensor","4");submit(one.form)
+assert.equal(writes,2)
+first.pause.onclick();one.write.onclick();fill(one.form,"Unsaved","8");submit(one.form)
+assert.equal(writes,2)
+const two=make(schema),second=device(host)
+assert.equal(reads,2)
+second.load.onclick();assert.match(two.total.textContent,/Quantity · 10/);assert(!second.enable.hidden)
+two.browse.onclick();two.open();two.action("Edit");fill(two.form,"Cable","7");submit(two.form)
+assert.equal(writes,2);second.enable.onclick();assert.equal(writes,3)
+first.enable.onclick();assert.match(first.status.textContent,/differs/);assert.equal(writes,3)
+first.remove.onclick();assert.equal(db.size,1)
+two.action("Remove");assert.equal(JSON.parse(db.get(key)).rows.length,1)
+full=true;two.write.onclick();fill(two.form,"Switch","3");submit(two.form)
+assert.match(second.status.textContent,/paused/);assert.match(two.total.textContent,/Quantity · 7/)
+assert.equal(JSON.parse(db.get(key)).rows.length,1)
+full=false;second.enable.onclick()
+allow=false;second.remove.onclick();assert(db.has(key))
+allow=true;second.remove.onclick();assert(!db.has(key));assert.match(two.total.textContent,/Quantity · 7/)
+denied=true;second.enable.onclick();assert.match(second.status.textContent,/unavailable/)
+denied=false
+for(const raw of ["broken",JSON.stringify({version:1,spec:api.trackerSpec("Parts","Item:text, Quantity:count"),rows:[["Test",-4]]})]){
+ db.set(key,raw);second.load.onclick()
+ assert.match(second.status.textContent,/damaged/)
+ assert.equal(db.get(key),raw)
+}
+el("trackerBrief").value=schema;el("trackerPlan").onclick();el("trackerBuild").onclick()
+const preview=el("trackerRoot"),app=controls(preview)
+app.write.onclick();fill(app.form,"Demo","21");submit(app.form);device(preview).enable.onclick()
+assert.equal(db.size,2);tracker.reset()
+el("trackerLookup").value="Parts";el("trackerOpen").onclick()
+assert.match(controls(preview).total.textContent,/Quantity · 21/)
+assert(!el("trackerSource").value.includes("Demo"))
+device(preview).remove.onclick();assert.equal(db.size,1);assert(db.has(key))
+tracker.reset();el("trackerLookup").value="Parts";el("trackerOpen").onclick()
+assert.match(el("trackerMessage").textContent,/No saved tracker/)
+console.log("Device consent, reopening, pause, conflicts, quotas, blocked storage, validation, isolation and scoped deletion passed")

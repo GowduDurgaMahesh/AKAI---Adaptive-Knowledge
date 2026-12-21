@@ -453,3 +453,13 @@ Run node preview/tracker-test.mjs to exercise the emitted scripts with a simulat
 Generate a tracker in Code. Overview shows totals for all records and the three most recent additions. Records shows search results and totals for the matching rows. Open Details from either list to edit or remove a record. New record opens the editor. While you have an unfinished entry, Resume draft or Resume edit brings you back to it. Replacing a draft, removing a record or cancelling an unfinished form requires confirmation.
 
 All four screens share one collection in memory. A filter survives viewing and editing. Adding a record clears the filter so the new entry is visible. The preview and standalone HTML use the same navigation code. Neither retains records after a reload or transfers them to another tab. Run node preview/tracker-test.mjs to verify navigation, draft recovery, filtered and full totals, editing, cancellation and cleanup.
+
+## Phase 63 — Optional device storage
+
+Trackers start in temporary mode. Enable device saving and confirm to store the reviewed name, fields and completed records in this browser. Adds, edits, removals and checkbox changes then update the copy. Search filters, unfinished forms and the raw brief are excluded. Pause saving leaves the last copy untouched. Clearing the tracker or signing out clears the preview, while saved device copies remain.
+
+In Code → Build a tracker from a brief → Reopen a saved tracker, enter the exact app name. The standalone app has an Open device copy button and a separate storage namespace. Reopening leaves writes paused until you resume. Delete device copy removes just that saved snapshot after confirmation. Clear the tracker separately to remove the on-screen records.
+
+Copies are unencrypted, scoped to the browser profile and site, and independent of GitHub login. Use unique names and avoid sensitive or shared-device data. File URL support varies. Site data cleanup can erase saved copies. A stale snapshot check reduces accidental overwrites but is not a multi-tab transaction. If storage fails, changes stay in memory and a warning appears. There is no cloud sync.
+
+Run node preview/tracker-test.mjs for opt-in, reload, conflict detection, invalid records, storage failure, preview isolation and deletion checks.

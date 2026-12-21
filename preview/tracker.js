@@ -25,11 +25,107 @@ function trackerSpec(name,raw){
   return {name,fields}
 }
 
+// One named snapshot per browser origin and app context. Never enumerate other keys.
+function trackerDevice(name,context){
+  const key="akai.tracker.v1."+context+"."+name
+  let prior=null
+  function read(){
+    try{return localStorage.getItem(key)}
+    catch{throw Error("Browser storage unavailable. No changes saved.")}
+  }
+  function load(expected){
+    const raw=read()
+    if(raw===null)throw Error("No saved tracker with this name in this browser.")
+    try{
+      if(raw.length>2500000)throw Error()
+      const data=JSON.parse(raw)
+      const fields=data.spec.fields
+      if(!Array.isArray(fields)||fields.length>6)throw Error()
+      const spec=trackerSpec(name,fields.map(f=>f.label+":"+f.type).join(","))
+      if(data.version!==1||JSON.stringify(spec)!==JSON.stringify(data.spec)||
+        (expected&&JSON.stringify(spec)!==JSON.stringify(expected)))throw Error()
+      const valid=(v,i)=>{
+        switch(fields[i].type){
+          case "text":return typeof v==="string"&&v.length<=120&&!!v.trim()
+          case "date":return v===""||typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&v>="0001-01-01"&&new Date(v).toISOString().slice(0,10)===v
+          case "check":return typeof v==="boolean"
+          case "money":return Number.isSafeInteger(v)&&v>=0&&v<=99999999900
+          case "count":return Number.isSafeInteger(v)&&v>=0&&v<=999999999
+        }
+      }
+      if(!Array.isArray(data.rows)||data.rows.length>500||!data.rows.every(row=>Array.isArray(row)&&row.length===fields.length&&row.every(valid)))throw Error()
+      prior=raw
+      return {spec,rows:data.rows}
+    }catch{throw Error("Saved data is damaged or has different fields. The device copy was left unchanged.")}
+  }
+  function check(){
+    if(read()!==prior)throw Error("Device copy differs. Open the saved tracker or use another name. Nothing was overwritten.")
+  }
+  function save(spec,rows){
+    check()
+    const raw=JSON.stringify({version:1,spec,rows})
+    if(raw.length>2500000)throw Error("Tracker exceeds the local size limit.")
+    try{localStorage.setItem(key,raw)}
+    catch{throw Error("Storage full or unavailable. Changes are temporary.")}
+    prior=raw
+  }
+  function remove(){
+    check()
+    if(prior===null)return
+    try{localStorage.removeItem(key)}
+    catch{throw Error("The browser could not delete the device copy.")}
+    prior=null
+  }
+  return {load,save,remove,get known(){return prior!==null}}
+}
+
 // Shared by the preview and the standalone file. No user-supplied script runs.
-function mountTracker(root,spec){
-  const rows=[],inputs=[]
+function mountTracker(root,spec,store,initial=[]){
+  const rows=initial,inputs=[]
   const make=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n}
   const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b}
+  const device=store||trackerDevice(spec.name,"standalone")
+  const storage=make("section"),state=make("p"),actions=make("div")
+  state.setAttribute("role","status");actions.className="recordActions"
+  let saving=false
+  function status(message){
+    state.textContent=message
+    enable.hidden=saving;pause.hidden=!saving;forget.hidden=!device.known
+    enable.textContent=device.known?"Resume device saving":"Enable device saving"
+  }
+  function persist(){
+    if(!saving)return
+    try{
+      device.save(spec,rows)
+      status("Saved on this device · "+rows.length+" records. Unfinished forms stay temporary.")
+    }catch(e){saving=false;status("Saving paused. "+e.message)}
+  }
+  const enable=button("Enable device saving",()=>{
+    if(!confirm("Save the app name, fields and current records in this browser and automatically save future record changes? Anyone with access to this browser profile or site storage may read them."))return
+    saving=true;persist()
+  })
+  const pause=button("Pause saving",()=>{
+    saving=false;status("Saving paused. New changes are temporary. The device copy remains.")
+  })
+  const restore=button("Open device copy",()=>{
+    if((draft()||rows.length)&&!confirm("Replace this view with the saved records? Unsaved changes will be lost."))return
+    try{
+      const saved=device.load(spec)
+      rows.splice(0,rows.length,...saved.rows)
+      reset();selected=null;search.value="";saving=false;show(overview)
+      status("Device copy opened. Resume device saving to keep new changes.")
+    }catch(e){saving=false;status(e.message)}
+  })
+  const forget=button("Delete device copy",()=>{
+    if(!device.known||!confirm("Delete only the saved copy of "+spec.name+" from this browser? The records on screen will stay temporary."))return
+    saving=false
+    try{device.remove();status("Device copy deleted. Records in this tab are temporary.")}
+    catch(e){status("Saving paused. "+e.message)}
+  })
+  actions.append(enable,pause,restore,forget)
+  storage.className="deviceStore"
+  storage.append(state,make("small","Local to this browser and site, unencrypted and separate from cloud memory. Avoid sensitive data. Clearing site data removes saved copies."),actions)
+  status(device.known?"Device copy opened. Resume device saving to keep new changes.":"Temporary · Reloading clears unsaved records.")
   const form=make("form"),search=make("input"),summary=make("p"),list=make("div"),error=make("p")
   const {fields}=spec
   let editing=null
@@ -40,6 +136,7 @@ function mountTracker(root,spec){
     const input=make("input"),wrapper=make("label")
     input.type=({text:"text",date:"date",count:"number",money:"number",check:"checkbox"})[type]
     if(type==="text")input.maxLength=120
+    if(type==="date"){input.min="0001-01-01";input.max="9999-12-31"}
     if(type==="count"||type==="money"){input.min="0";input.max="999999999";input.step=type==="count"?"1":"0.01"}
     input.required=type!=="check"&&type!=="date"
     wrapper.append(make("span",label),input);form.append(wrapper);inputs.push(input)
@@ -108,7 +205,7 @@ function mountTracker(root,spec){
     actions.append(button(origin===overview?"Back to overview":"Back to records",()=>show(origin)),edit,button("Remove",()=>{
       if(!confirm("Remove this record?"))return
       if(editing===row)reset()
-      rows.splice(rows.indexOf(row),1);selected=null;show(origin)
+      rows.splice(rows.indexOf(row),1);persist();selected=null;show(origin)
     }))
     detail.append(actions)
   }
@@ -143,7 +240,7 @@ function mountTracker(root,spec){
       if(type==="check"){
         const box=make("input"),wrap=make("label",label)
         box.type="checkbox";box.checked=row[i];box.disabled=editing===row
-        box.onchange=()=>{row[i]=box.checked;draw()}
+        box.onchange=()=>{row[i]=box.checked;persist();draw()}
         wrap.append(box);item.append(wrap)
       }else item.append(make("span",label+" · "+(format(row[i],type)||"—")))
     })
@@ -176,15 +273,15 @@ function mountTracker(root,spec){
     else{error.textContent="This session supports up to 500 records.";return}
     const from=editing?editOrigin:records
     if(!editing)search.value=""
-    reset();inspect(values,from)
+    persist();reset();inspect(values,from)
   }
   search.oninput=filter
-  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,make("small","Temporary records · Reloading clears all entries."));show(overview,false)
+  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,storage);show(overview,false)
   return ()=>rows.length>0||draft()
 }
 function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;background:#100d10;color:#fff;font:16px/1.5 system-ui;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;background:#100d10;color:#fff;font:16px/1.5 system-ui;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>'+trackerSpec.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
 }
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
@@ -195,7 +292,27 @@ function createTracker(el){
     el("trackerView").open=false
   }
   function reset(){
-    erase();brief.value=name.value=fields.value=msg.textContent="";el("trackerConfig").hidden=true
+    erase();el("trackerLookup").value="";brief.value=name.value=fields.value=msg.textContent="";el("trackerConfig").hidden=true
+  }
+  function display(spec,store,initial){
+    const code=trackerHTML(spec)
+    erase()
+    hasRecords=mountTracker(root,spec,store,initial)
+    source.value=code;output.hidden=false
+    msg.textContent="Ready to try. The standalone source excludes your records."
+  }
+  el("trackerOpen").onclick=()=>{
+    try{
+      const key=el("trackerLookup").value.trim()
+      if(!key)throw Error("Enter the exact saved app name.")
+      if((hasRecords()||brief.value||name.value||fields.value)&&!confirm("Replace this preview and its form with the saved tracker? Unsaved changes will be lost."))return
+      const store=trackerDevice(key,"preview")
+      const {spec,rows}=store.load()
+      display(spec,store,rows)
+      brief.value=""
+      name.value=spec.name;fields.value=spec.fields.map(f=>f.label+":"+f.type).join(", ")
+      el("trackerConfig").hidden=false
+    }catch(e){msg.textContent=e.message}
   }
   el("trackerPlan").onclick=()=>{
     try{
@@ -209,13 +326,11 @@ function createTracker(el){
     try{
       const spec=trackerSpec(name.value,fields.value)
       if(hasRecords()&&!confirm("Replace this app and clear its temporary records?"))return
-      const code=trackerHTML(spec)
-      erase();hasRecords=mountTracker(root,spec);source.value=code;output.hidden=false
-      msg.textContent="Ready to try. The standalone source excludes your records."
+      display(spec,trackerDevice(spec.name,"preview"))
     }catch(e){msg.textContent=e.message}
   }
   brief.oninput=()=>{el("trackerConfig").hidden=true;msg.textContent="Review fields again after changing the brief. Any existing app stays unchanged."}
   name.oninput=fields.oninput=()=>{msg.textContent="Generate again to apply changes. Any existing app stays unchanged."}
-  el("trackerClear").onclick=()=>{if(!hasRecords()||confirm("Clear this tracker and its temporary records?"))reset()}
+  el("trackerClear").onclick=()=>{if(!hasRecords()||confirm("Clear this preview and its temporary records? Saved device copies stay on this browser."))reset()}
   return {reset,get dirty(){return !!brief.value||!!name.value||!!fields.value||!output.hidden}}
 }
