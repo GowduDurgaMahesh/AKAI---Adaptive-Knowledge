@@ -481,3 +481,30 @@ Security and privacy → Run local review now flags HTTP/WS references, HTML fil
 Tracker file selection requires a CSV or JSON extension, UTF-8 content and a matching format before the existing schema and record checks. Binary NUL characters are rejected. Rebuild a standalone tracker to get these changes.
 
 Run node preview/chat-shell-test.mjs, node preview/privacy-test.mjs and node preview/tracker-test.mjs for the new checks. The shell tests simulate desktop and mobile navigation without rendering a browser.
+
+## Rust coordinator core
+
+The invite-only web preview now runs a Rust library compiled to WebAssembly. It handles workflow stage selection, document review gates, model step permission, automatic testing eligibility, delivery actions, two-request stock exercises and quantity rule evaluation. Rust receives flags, counts and a fixed exercise schedule. The module has no host imports or persistent state. It cannot send prompts, approve designs or publish a project.
+
+JavaScript still owns the UI, authentication, requests, source generation and remaining application logic. Supabase functions remain TypeScript. Server-side checks remain authoritative. This migration applies to the preview branch. Local Studio on main is separate.
+
+The startup script loads a small generated module from the same origin. The page permits WebAssembly compilation through wasm-unsafe-eval while ordinary JavaScript string evaluation remains blocked. When the module cannot initialize, sign-in stays disabled. The footer displays “Rust core ready” after the startup checks pass.
+
+### Rebuilding
+
+From the repository root with Rust 1.100.1 and Node 24, install the WebAssembly target once. Cargo uses no third-party crates.
+
+~~~sh
+rustup target add wasm32-unknown-unknown
+cargo test --manifest-path rust-core/Cargo.toml --locked --offline
+node rust-core/build.mjs
+node rust-core/build.mjs --check
+node preview/core-test.mjs
+node preview/workflow-test.mjs
+node preview/interface-test.mjs
+node preview/execution-test.mjs
+node preview/synthesis-test.mjs
+node preview/handoff-test.mjs
+~~~
+
+Commit the generated preview/akai-core.js with the Rust sources. Update its cache version in index.html whenever its bytes change. Publish the page, generated module and dependent browser scripts together. Roll back the same set together. Users need a WebAssembly-enabled browser and no Rust installation.

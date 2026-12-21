@@ -1,7 +1,8 @@
 import vm from "node:vm"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
-const create=vm.runInNewContext(readFileSync(new URL("./workflow.js",import.meta.url),"utf8")+"\ncreateWorkflow")
+const coreScript=readFileSync(new URL("./akai-core.js",import.meta.url),"utf8")+"\n;"
+const create=vm.runInNewContext(coreScript+readFileSync(new URL("./workflow.js",import.meta.url),"utf8")+"\ncreateWorkflow")
 function fixture(auto=true,blocks=0){
   const nodes={}
   const el=id=>nodes[id]??={value:"",checked:false,click(){if(!this.disabled)this.onclick?.()},focus(){}}
@@ -117,7 +118,7 @@ assert.equal(runtime.issue,"")
 console.log("Recovery routing, busy guard, single retry, stale guidance, blockers and runtime reset passed")
 
 const source=name=>readFileSync(new URL("./"+name+".js",import.meta.url),"utf8")
-const loan=vm.runInNewContext(["acorn.min","builder","testing","runtime","workflow"].map(source).join("\n;\n")+"\n;({projectSource,suggestLoanRepair,createWorkflow,runtimePlan,inspectProject,suggestPageRepair})")
+const loan=vm.runInNewContext(["akai-core","acorn.min","builder","testing","runtime","workflow"].map(source).join("\n;\n")+"\n;({projectSource,suggestLoanRepair,createWorkflow,runtimePlan,inspectProject,suggestPageRepair})")
 const design={brand:"BookNest",accent:"teal",screens:["list","detail","success"].map((layout,i)=>({layout,title:"Book",description:"Sample",action:i===1?"Check out":"Next",next:(i+1)%3,items:["Title"]}))}
 const original=loan.projectSource(design)
 const broken={...original,"rules.js":original["rules.js"].replace("allowed:false","allowed:true")}

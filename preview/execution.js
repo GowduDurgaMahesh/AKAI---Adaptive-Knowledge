@@ -39,18 +39,8 @@ def reserve(path, item, request_id):
 // Each letter is the next step of one request. Enumerate both serial
 // orders and all four overlapping read/write schedules for two requests.
 function reservationTrial(units,ids,order,atomic){
-  const reads=new Map(),decisions=new Map(),responses=[]
-  for(const actor of order){
-    const key=ids[actor==="A"?0:1]
-    if(!reads.has(actor)){reads.set(actor,units);continue}
-    if(atomic&&decisions.has(key)){responses.push(decisions.get(key));continue}
-    const stock=atomic?units:reads.get(actor)
-    const ok=stock>0
-    if(ok)units=stock-1
-    decisions.set(key,ok)
-    responses.push(ok)
-  }
-  return [responses.filter(Boolean).length,units,decisions.size]
+  const schedule=Array.from(order).reduce((bits,actor,i)=>actor==="B"?bits|(1<<i):bits,0)
+  return akaiCore.reservation(units,schedule,ids[0]===ids[1],atomic)
 }
 function reservationCases(atomic){
   const cases=[]

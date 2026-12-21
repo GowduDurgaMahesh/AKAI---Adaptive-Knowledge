@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process"
 import vm from "node:vm"
 const source=readFileSync("preview/execution.js","utf8")
 assert(!/\b(fetch\s*\(|localStorage|sessionStorage|innerHTML|eval\s*\(|indexedDB)/.test(source))
-const {reservationCases,responseCases,executionPlans,reservationPython}=vm.runInNewContext(source+"\n;({reservationCases,responseCases,executionPlans,reservationPython})",{Response})
+const {reservationCases,responseCases,executionPlans,reservationPython}=vm.runInNewContext(readFileSync("preview/akai-core.js","utf8")+"\n;"+source+"\n;({reservationCases,responseCases,executionPlans,reservationPython})",{Response})
 for(const [run,base,total] of [[reservationCases,4,10],[responseCases,4,8]]){
   const before=run(false),after=run(true)
   assert.equal(before.filter(r=>r.ok).length,base)

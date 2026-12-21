@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import vm from "node:vm"
 import {readFileSync} from "node:fs"
 const code=["acorn.min","tasks","learning","execution","synthesis","handoff"].map(n=>readFileSync("preview/"+n+".js","utf8")).join("\n;")
-const {taskPlan,taskStates,coordinateRules,verifyHandoff,inspectRule,invalidateTasks}=vm.runInNewContext(code+"\n;({taskPlan,taskStates,coordinateRules,verifyHandoff,inspectRule,invalidateTasks})")
+const {taskPlan,taskStates,coordinateRules,verifyHandoff,inspectRule,invalidateTasks}=vm.runInNewContext(readFileSync("preview/akai-core.js","utf8")+"\n;"+code+"\n;({taskPlan,taskStates,coordinateRules,verifyHandoff,inspectRule,invalidateTasks})")
 const text="BookNest SQLite reservations via HTTP API [limit 3] [accept 200,201,204] [retry 429,503]"
 const tasks=taskPlan("R1: "+text+"\nR2: HTTP API [accept 200] [after R1]\nR3: HTTP API [accept 204]")
 const expires=Date.now()+900000

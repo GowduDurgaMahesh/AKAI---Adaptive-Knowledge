@@ -9,6 +9,13 @@
  if(window.top!==window.self||!['http://localhost:5173/auth/callback','https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/'].includes(callback)){
   userMessage.textContent='Open AKAI at the registered callback address.';return
  }
+ if(typeof akaiCore==="undefined"||!akaiCore){
+  start.disabled=true
+  sessionStorage.removeItem(storage)
+  userMessage.textContent="AKAI could not load its Rust engine. Enable WebAssembly in a supported browser and reload."
+  return
+ }
+ el("coreStatus").textContent="Rust core ready · "
  const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
  start.onclick=async()=>{
   start.disabled=true

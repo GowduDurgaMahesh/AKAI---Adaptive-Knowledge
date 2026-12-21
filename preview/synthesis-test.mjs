@@ -3,7 +3,7 @@ import vm from "node:vm"
 import {readFileSync} from "node:fs"
 const src=readFileSync("preview/synthesis.js","utf8")
 assert(!/\b(fetch\s*\(|localStorage|sessionStorage|innerHTML|eval\s*\(|indexedDB|Function\s*\()/.test(src))
-const solve=vm.runInNewContext(src+"\nsynthesizeRule")
+const solve=vm.runInNewContext(readFileSync("preview/akai-core.js","utf8")+"\n;"+src+"\nsynthesizeRule")
 for(const [kind,bad] of [
  ["fetch",""],["fetch","[accept 200,200]"],["fetch","[accept 200] [retry 200]"],
  ["fetch","[accept 200] [retry 600]"],["fetch","[accept 200] [accept 201]"],

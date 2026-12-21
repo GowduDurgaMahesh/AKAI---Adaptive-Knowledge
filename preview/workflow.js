@@ -58,7 +58,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     sync()
   }
   function testLocally(){
-    if(!active||!automatic||!last||last.blocks||runtime.running||step()!=="results")return
+    if(!akaiCore.canTest(active,automatic,last&&step()==="results",last?.blocks,runtime.running))return
     if(runtime.passed){last.ran=true;open("delivery");return}
     launchTest()
   }
@@ -79,18 +79,10 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
   function step(){
     if(inflight)return inflight
     const s=state()
-    if(s.emptyDraft)return "incomplete"
-    if(s.reviewPending)return "review"
-    if(designer.value){
-      if(!designer.approved)return "approve"
-      if(coder.stale||coder.pending)return "resolve"
-      if(last&&last.version===coder.version&&last.revision===designer.revision)return "results"
-      return "local"
-    }
-    if(!brief())return "brief"
-    if(s.outdated&&accepted!==brief())return "changed"
-    if(s.docs)return "design"
-    return s.plan?"documents":"plan"
+    const text=brief()
+    return akaiCore.stage(s.emptyDraft,s.reviewPending,designer.value,designer.approved,
+      coder.stale,coder.pending,last&&last.version===coder.version&&last.revision===designer.revision,
+      text,s.outdated,accepted===text,s.docs,s.plan)
   }
   // Derive guidance from the current revision, never from project text or prior events.
   function guidance(){
@@ -195,7 +187,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     el("flowReport").textContent=current?last.summary+(passed?" · Flow passed":testing?" · Testing interactions":failed?" · Flow needs attention":""):""
     if(!active||!ai||locked)consent.checked=false
     consent.disabled=locked
-    next.disabled=locked||!active||(ai&&!consent.checked)
+    next.disabled=!akaiCore.canAdvance(active,locked,ai,consent.checked)
     title.textContent=ai?requests[stage][0]:({
       review:"Document review",approve:"Design review",resolve:"Source needs attention",results:"Release review",
       brief:"Project brief",incomplete:"Incomplete draft",changed:"Brief changed",local:"Local build"
