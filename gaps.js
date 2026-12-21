@@ -366,13 +366,19 @@ function createBriefRetrieval(el,load,trialOptions){
 
 // The excerpt enables a reviewed rule. It is never interpolated into a prompt.
 function fetchTrialPrompt(withGuide){
-  const task="For a fictional booking app, classify the integer HTTP status of a resolved Fetch response. Return a boolean indicating whether it was successful. Output only raw JavaScript beginning with function solve(data){return and ending with }. Use a single boolean expression with comparisons and logical operators. No calls, comments or Markdown."
-  return task+(withGuide?"\nReviewed MDN Fetch note: Check Response.ok before treating a resolved request as successful. HTTP errors can still resolve the promise.":"")
+  const task="For a fictional booking app, classify the integer HTTP status of a resolved Fetch response. The parameter data is the status number itself. Do not read object properties. Return a boolean indicating whether it was successful. Output only raw JavaScript beginning with function solve(data){return and ending with }. Use a single boolean expression with comparisons and logical operators. No calls, comments or Markdown."
+  return task+(withGuide?"\nReviewed MDN Fetch note: Response.ok is true for HTTP status codes 200 through 299. HTTP errors can still resolve the promise. Apply this rule to the numeric status.":"")
 }
 function fetchTrialCases(){
   return [200,201,204,206,226,250,299,300,301,304,400,401,404,429,500,503].map(input=>({
     input,expected:new Response(null,{status:input}).ok
   }))
+}
+// Recognize only the exact property read. Do not evaluate arbitrary model code.
+function numericFetchMismatch(source,cases){
+  if(!/^\s*function\s+solve\s*\(\s*data\s*\)\s*\{\s*return[ \t]+data\s*\.\s*ok\s*;?\s*\}\s*;?\s*$/.test(source))return null
+  if(!cases.every(c=>Number.isInteger(c.input)&&typeof c.expected==="boolean"))return null
+  return cases.map(c=>({actual:c.input.ok,ok:c.input.ok===c.expected}))
 }
 function createFetchTrial(el,{model,request},expire){
   const panel=el("fetchTrial"),prompt=el("trialPrompt"),consent=el("trialConsent"),send=el("trialSend")
@@ -406,7 +412,7 @@ function createFetchTrial(el,{model,request},expire){
     clearTimeout(timer);worker?.terminate();worker=null;pending=false
     const score=rows?rows.filter(r=>r.ok).length:null
     results.push({source,rows,score,reason})
-    const report=results.map((r,i)=>(i?"With note":"Baseline")+" · "+(r.rows?r.score+"/"+cases.length:r.reason)+(r.source?"\n"+r.source:""))
+    const report=results.map((r,i)=>(i?"With note":"Baseline")+" · "+(r.rows?r.score+"/"+cases.length+(r.reason?" · "+r.reason:""):r.reason)+(r.source?"\n"+r.source:""))
     output.hidden=false
     status.textContent=report.at(-1).split("\n")[0]
     if(results.length===2){
@@ -414,7 +420,7 @@ function createFetchTrial(el,{model,request},expire){
       if(a.rows&&b.rows){
         const delta=b.score-a.score
         status.textContent="Baseline "+a.score+"/"+cases.length+" → With note "+b.score+"/"+cases.length+" · "+(delta===0?"No change in score":Math.abs(delta)+(delta>0?" more passed":" fewer passed"))
-        report.push("Status · Expected · Baseline · With note\n"+cases.map((c,i)=>[c.input,c.expected,JSON.stringify(a.rows[i].actual),JSON.stringify(b.rows[i].actual)].join(" · ")).join("\n"))
+        report.push("Status · Expected · Baseline · With note\n"+cases.map((c,i)=>[c.input,c.expected,JSON.stringify(a.rows[i].actual)??"undefined",JSON.stringify(b.rows[i].actual)??"undefined"].join(" · ")).join("\n"))
       }else status.textContent="Comparison incomplete. Both drafts must be scorable."
     }
     output.textContent=report.join("\n\n");update()
@@ -439,6 +445,8 @@ function createFetchTrial(el,{model,request},expire){
       if(data?.path!=="solution.js"||typeof data.content!=="string"||!data.content.trim())
         return finish(id,"",null,"No draft. Check coordinator status.")
       const source=data.content
+      const mismatch=numericFetchMismatch(source,cases)
+      if(mismatch)return finish(id,source,mismatch,"Input mismatch. The status number has no .ok property. Checked locally without running model code.")
       const current=worker=new Worker("./solve-worker.js?v=1")
       function fail(){
         if(worker===current)finish(id,source,null,"Unscored · draft unsupported or interpreter unavailable")
