@@ -189,7 +189,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
   function run(prefix=""){
     sync()
     if(start.disabled)return
-    issue="";passed=false;notify();resetFix();results.replaceChildren()
+    issue="";passed=false;notify("start");resetFix();results.replaceChildren()
     version=coder.version
     let plan
     try{plan=runtimePlan(coder.snapshot(),designer.value)}

@@ -83,7 +83,7 @@
   let tester,privacy,delivery,repair,runtime,memory,integrations,recovery
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
-  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,()=>{delivery?.sync();workflow?.onRuntime()})
+  runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,event=>{delivery?.sync();workflow?.onRuntime(event)})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
   delivery=createDelivery(el,designer,coder,()=>busy||closed,switchView,makeHandover,requirements,runtime,()=>recovery?.sync())
