@@ -416,3 +416,9 @@ Project workflow shows a suggested next step for the current revision. Review bl
 When a library template fails a static loan check, the workflow looks for one unambiguous boolean edit in rules.js. It compares six decisions without executing the file. Custom HTML or app scripts, ambiguous branches, multiple wrong loan decisions and edits affecting a second decision are excluded. Review intentional restrictions and messages yourself.
 
 Select Preview loan repair to inspect the source in Code. Discard keeps your original file. Applying and confirming while the workflow is active reruns checks and requests one isolated test if no blockers remain. Undo last proposal restores the previous file until another edit. Pausing suppresses the workflow retest. No release is approved automatically.
+
+## Phase 59 — Page and stylesheet repairs
+
+After a failed local build, guided recovery can offer a one-line repair for a mistyped local stylesheet or script filename, a numeric screen destination that differs from the approved design, or one missing CSS brace or parenthesis. It checks the candidate against the generated template, static checks and isolated test requirements. Other HTML differences, ambiguous changes and unsupported scripts require manual review. Unrelated CSS lines remain intact.
+
+Review the proposed file in Code. Confirming an active proposal reruns checks and, if unblocked, one isolated interaction test. Inspect visual styling separately. The isolated test does not render your stylesheet.

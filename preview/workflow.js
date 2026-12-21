@@ -96,7 +96,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     if(stage!=="results")return
     if(last.blocks){
       if(last.privacy==="Fix")return ["Privacy findings need attention","Inspect the flagged files before running checks again.","security","privacyRows","Review privacy findings"]
-      if(last.repair)return ["Loan rule suggestion",last.repair.reason,"repair","proposal","Preview loan repair"]
+      if(last.repair)return ["Suggested change to "+last.repair.path,last.repair.reason,"repair","proposal","Preview "+last.repair.kind+" repair"]
       if(last.testing==="Fix")return ["Static checks failed","Open the failed checks, review the affected files in Code and rerun checks.","testing","testResults","Inspect failed checks"]
       return ["Delivery blocked","Inspect the blocking findings before editing any files.","delivery","deliveryStatus","Inspect blockers"]
     }
@@ -122,14 +122,14 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     if(view==="repair"){
       const {repair,version,revision}=last
       open("code")
-      coder.preview("rules.js",repair.value,()=>{
+      coder.preview(repair.path,repair.value,()=>{
         if(!active||state().busy||designer.revision!==revision||coder.version!==version+1||
-           step()!=="local"||coder.snapshot()["rules.js"]!==repair.value)return
-        record("Loan repair approved · Rechecking")
+           step()!=="local"||coder.snapshot()[repair.path]!==repair.value)return
+        record("Repair approved · Rechecking")
         local(true)
       })
       if(coder.pending){
-        record("Loan repair previewed")
+        record("Repair previewed")
         const note=el("flowProposal")
         note.hidden=false
         note.textContent=repair.reason+" Applying while the workflow is active reruns local checks and one isolated test if unblocked. Undo is available in Code."
@@ -240,7 +240,8 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
         privacy:privacyResult.rows.some(r=>r.kind!=="Review")?"Fix":privacyResult.rows.length?"Review":"Checked",
         summary:"4 files · "+release.passed+"/"+release.total+" static checks passed · "+privacyResult.checked+"/4 files reviewed · "+release.blocks+" blocking findings"}
       if(last.blocks&&last.testing==="Fix"&&last.privacy!=="Fix"&&typeof suggestLoanRepair==="function"){
-        last.repair=suggestLoanRepair(coder.snapshot(),designer.value)
+        const files=coder.snapshot()
+        last.repair=suggestPageRepair(files,designer.value,tests)||suggestLoanRepair(files,designer.value)
       }
       record(last.blocks?"Delivery blocked · Review findings":last.warnings?"Checks complete · Review warnings":"Checks complete · No blockers")
       if(retest&&!last.blocks)launchTest()

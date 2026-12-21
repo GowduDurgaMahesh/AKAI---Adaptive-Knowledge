@@ -117,7 +117,7 @@ assert.equal(runtime.issue,"")
 console.log("Recovery routing, busy guard, single retry, stale guidance, blockers and runtime reset passed")
 
 const source=name=>readFileSync(new URL("./"+name+".js",import.meta.url),"utf8")
-const loan=vm.runInNewContext(["acorn.min","builder","testing","runtime","workflow"].map(source).join("\n;\n")+"\n;({projectSource,suggestLoanRepair,createWorkflow,runtimePlan})")
+const loan=vm.runInNewContext(["acorn.min","builder","testing","runtime","workflow"].map(source).join("\n;\n")+"\n;({projectSource,suggestLoanRepair,createWorkflow,runtimePlan,inspectProject,suggestPageRepair})")
 const design={brand:"BookNest",accent:"teal",screens:["list","detail","success"].map((layout,i)=>({layout,title:"Book",description:"Sample",action:i===1?"Check out":"Next",next:(i+1)%3,items:["Title"]}))}
 const original=loan.projectSource(design)
 const broken={...original,"rules.js":original["rules.js"].replace("allowed:false","allowed:true")}
@@ -126,31 +126,69 @@ assert.equal(suggest(broken).value,original["rules.js"])
 for(const files of [original,{...broken,"app.js":"custom"},{...broken,"rules.js":"malformed"},{...original,"rules.js":original["rules.js"].replaceAll("allowed:false","allowed:true")}])assert.equal(suggest(files),null)
 const shared={...broken,"rules.js":'function decide(input){\nif(input.action==="return" && !input.active)return {allowed:false,message:""}\nreturn {allowed:true,message:""}\n}'}
 assert.equal(suggest(shared),null)
-for(const mode of ["accept","pause","reject","stale","blocked"]){
+for(const [path,kind,damaged] of [
+  ["rules.js","loan",broken],
+  ["index.html","link",{...original,"index.html":original["index.html"].replace('href="style.css"','href="styles.css"')}],
+  ["style.css","CSS",{...original,"style.css":original["style.css"].replace("}","")}]
+])for(const mode of ["accept","pause","reject","stale","blocked"]){
   const nodes={},el=id=>nodes[id]??={value:"",focus(){}}
   const state={view:"code"},designer={approved:true,value:design,revision:1}
-  let files={...broken},candidate,tests=0,checks=0
-  const coder={version:1,snapshot:()=>files,fillMissing(){},preview(path,value,apply){
-    assert.equal(path,"rules.js");candidate={value,apply};coder.pending=true;wf.sync()
+  let files={...damaged},candidate,tests=0,checks=0
+  const coder={version:1,snapshot:()=>files,fillMissing(){},preview(file,value,apply){
+    assert.equal(file,path);candidate={value,apply};coder.pending=true;wf.sync()
   }}
   const runtime={run(){tests++;runtime.passed=true}}
   const wf=loan.createWorkflow(el,{state:()=>state,designer,coder,runtime,
-    tester:{run(){checks++;return [{state:files["rules.js"]===original["rules.js"]?"Pass":"Fail"}]}},
+    tester:{run(){checks++;return loan.inspectProject(files,design)}},
     privacy:{run:()=>({rows:[],checked:4})},
     delivery:{run(){const blocks=Number(checks===1||mode==="blocked");return {blocks,issues:Array(blocks),passed:22-blocks,total:22}}},
     open(view){state.view=view;wf.sync()},refresh(){wf.sync()},sendBrief(){assert.fail()}})
   wf.sync();el("flowStart").onclick()
-  assert.equal(el("flowRecover").textContent,"Preview loan repair")
+  assert.equal(el("flowRecover").textContent,"Preview "+kind+" repair")
   el("flowRecover").onclick()
-  assert.equal(candidate.value,original["rules.js"])
-  assert.equal(files["rules.js"],broken["rules.js"])
+  assert.equal(candidate.value,original[path])
+  assert.equal(files[path],damaged[path])
   assert.equal(tests,0)
   if(mode==="pause")el("flowPause").onclick()
   coder.pending=false
   if(mode==="reject"){wf.sync();assert.equal(tests,0);continue}
   if(mode==="stale")designer.revision++
-  files["rules.js"]=candidate.value;coder.version++;wf.sync();candidate.apply()
+  files[path]=candidate.value;coder.version++;wf.sync();candidate.apply()
   assert.equal(tests,Number(mode==="accept"))
   assert.equal(checks,["accept","blocked"].includes(mode)?2:1)
 }
-console.log("Loan repair preview, scope, approval, pause, rejection, stale revision and retest passed")
+console.log("Loan, HTML and CSS repair preview, scope, approval, pause, rejection, stale revision and retest passed")
+
+for(const sample of [design,{...design,brand:"Field Notes",screens:design.screens.map(s=>({...s,action:"Next"}))}]){
+  const base=loan.projectSource(sample)
+  const repair=files=>loan.suggestPageRepair(files,sample,loan.inspectProject(files,sample))
+  const page=base["index.html"],css=base["style.css"]
+  const typo=page.replace('href="style.css"','href="styles.css"')
+  const cases=[
+    ["link","index.html",typo],
+    ["link","index.html",page.replace('src="rules.js"','src="rule.js"')],
+    ["link","index.html",page.replace('src="app.js"','src="ap.js"')],
+    ["navigation","index.html",page.replace('"next": 1','"next": 0')],
+    ["navigation","index.html",page.replace('"next": 2','"next": 7')],
+    ["CSS","style.css",css.replace("}","")],
+    ["CSS","style.css",css.replace(")","")]
+  ]
+  for(const [kind,path,text] of cases){
+    const files={...base,[path]:text}
+    const fix=repair(files)
+    assert.equal(fix?.kind,kind)
+    assert.equal(fix.path,path)
+    assert.equal(fix.value,base[path])
+    assert.equal(files[path],text)
+  }
+  const custom=css.replace("#f2f6fa","#ffffff")
+  assert.equal(repair({...base,"style.css":custom.replace("}","")}).value,custom)
+  for(const files of [base,{...base,"index.html":typo.replace("<main","<section")},
+    {...base,"index.html":typo.replace("styles.css","https://example.invalid/style.css")},
+    {...base,"index.html":typo,"app.js":"custom"},
+    {...base,"index.html":typo,"style.css":css.replace("}","")},
+    {...base,"style.css":css.replaceAll("}","")}]){
+    assert.equal(repair(files),null)
+  }
+}
+console.log("Library and non-library page links, navigation, CSS, unrelated edits and unsupported cases passed")

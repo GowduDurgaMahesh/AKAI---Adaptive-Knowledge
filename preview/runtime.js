@@ -27,6 +27,59 @@ function runtimePlan(files,design){
   return {project:{brand:"Demo",library:template.library,screens},decisions:table.map(row=>row.allowed)}
 }
 
+// Compare against the approved generator output, without mounting the page.
+// A candidate must clear the failing checks and still support isolated testing.
+function suggestPageRepair(files,design,tests){
+  const failed=tests.filter(row=>row.state==="Fail")
+  if(!failed.length)return null
+  const path=failed[0].file
+  if(!["index.html","style.css"].includes(path)||failed.some(row=>row.file!==path))return null
+  try{
+    const expected=projectSource(design)[path]
+    const current=files[path]
+    if(!current?.trim()||current.length>100000||expected.length>100000)return null
+    const lines=current.split("\n"),reference=expected.split("\n")
+    if(lines.length!==reference.length)return null
+    let reason,kind
+    if(path==="index.html"){
+      const changes=reference.flatMap((line,i)=>lines[i]===line?[]:[i])
+      if(changes.length!==1)return null
+      const i=changes[0],line=reference[i],actual=lines[i]
+      const link=line.match(/(?:href|src)="(style\.css|rules\.js|app\.js)"/)
+      const next=line.match(/^\s*"next": (\d+),?$/)
+      if(link&&actual.replace(/(href|src)="[\w.-]{1,100}"/,'$1="'+link[1]+'"')===line){
+        kind="link"
+        reason="Restore the local "+link[1]+" reference"
+      }else if(next&&actual.replace(/("next": )-?\d+/,(_,key)=>key+next[1])===line){
+        kind="navigation"
+        reason="Restore the approved destination, screen "+(Number(next[1])+1)+","
+      }else return null
+      lines[i]=line
+      reason+=" on line "+(i+1)+" of index.html."
+    }else{
+      if(!failed.some(row=>row.name==="CSS delimiters"))return null
+      const changes=[]
+      for(const [i,line] of reference.entries()){
+        if(line.length!==lines[i].length+1)continue
+        for(let j=0;j<line.length;j++){
+          if("(){}".includes(line[j])&&line.slice(0,j)+line.slice(j+1)===lines[i]){
+            changes.push(i);break
+          }
+        }
+      }
+      if(changes.length!==1)return null
+      const i=changes[0]
+      lines[i]=reference[i]
+      kind="CSS"
+      reason="Restore one missing brace or parenthesis on line "+(i+1)+" of style.css. The interaction test does not check appearance."
+    }
+    const value=lines.join("\n"),updated={...files,[path]:value}
+    if(value.length>100000||inspectProject(updated,design).some(row=>row.state==="Fail"))return null
+    runtimePlan(updated,design)
+    return {path,value,kind,reason:reason+" All other lines stay unchanged."}
+  }catch{return null}
+}
+
 // Static failures can prevent the sandbox from running at all. Only offer
 // a single literal edit when the six supported decisions prove its scope.
 function suggestLoanRepair(files,design){
@@ -53,7 +106,7 @@ function suggestLoanRepair(files,design){
     const after=runtimePlan({...files,"rules.js":value},design)
     if(after.decisions.every((decision,j)=>decision===target[j])){
       const change=target[i]?"Allow":"Block"
-      return {value,reason:change+" "+labels[i]+". Change allowed from "+token.value+" to "+target[i]+" on line "+token.loc.start.line+" of rules.js. The other five tested decisions stay unchanged. Review the message and keep any intentional restrictions."}
+      return {path:"rules.js",kind:"loan",value,reason:change+" "+labels[i]+". Change allowed from "+token.value+" to "+target[i]+" on line "+token.loc.start.line+" of rules.js. The other five tested decisions stay unchanged. Review the message and keep any intentional restrictions."}
     }
   }catch{}
   return null
