@@ -199,10 +199,10 @@ for(const scenario of ["visitor","denied","active"]){
  e.useTask.click()
  assert(!e.soloGuide.disabled)
  e.soloGuide.value="fetch";e.soloGuide.onchange()
- input(e.soloGoal,"Return a status decision")
+ input(e.soloGoal,"Count successful integer HTTP status codes")
  assert(e.soloReview.textContent.includes("Check response.ok"))
  const oldProposal=proposal,oldFail=fail;fail=false
- proposal="function solve(data){console.log(data)}"
+ proposal="function solve(data){return data.filter(n=>typeof n==='number'&&n>=200&&n<300).length}"
  e.soloConsent.checked=true;e.soloConsent.onchange()
  assert(!e.soloSend.disabled)
  const publicMessage=e.soloReview.textContent
@@ -211,7 +211,13 @@ for(const scenario of ["visitor","denied","active"]){
  assert(!publicMessage.includes("BookNest")&&!publicMessage.includes("Public excerpt only"))
  assert(!e.soloRepair.disabled&&e.soloSend.disabled&&!e.soloConsent.checked)
  e.soloRepair.click()
- assert(!e.soloReview.textContent.includes("console.log")&&e.soloReview.textContent.includes("Revision request"))
+ assert(!e.soloReview.textContent.includes("data.filter")&&e.soloReview.textContent.includes("Revision request"))
+ assert(e.soloReview.textContent.includes("fractional inputs"))
+ proposal="function solve(data){return data.filter(n=>Number.isInteger(n)&&n>=200&&n<300).length}"
+ assert(e.soloSend.disabled)
+ e.soloConsent.checked=true;e.soloConsent.onchange()
+ await e.soloSend.click()
+ assert(e.soloRepair.disabled&&e.soloFindings.textContent.includes("JavaScript parsed"))
  assert(e.soloSend.disabled)
  e.soloPath.value="solution.py";e.soloPath.onchange()
  proposal="def solve(data):\n    return len(data)"
