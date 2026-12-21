@@ -323,6 +323,28 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
  #theme,#exit,#menuToggle{min-height:40px}
  #menuToggle{width:40px}
 }
+#trackerName{display:block;width:100%;border-radius:24px;background:var(--bg);color:var(--ink);padding:10px 15px;border:1px solid var(--edge)}
+#trackerPanel{min-width:0}
+#trackerSource{font:13px/1.5 monospace}
+</style><style id="trackerStyles">
+.tracker{display:grid;gap:15px;min-width:0;padding:clamp(14px,3vw,26px);border:1px solid #693040;border-radius:26px;background:linear-gradient(155deg,#2b010b,#130f12 52%);color:#ffe7ea;color-scheme:dark;overflow-wrap:anywhere}
+.tracker :is(small,label,span){color:#edd2d7;font-size:14px}
+.tracker :is(p,h2){margin:0;color:white}
+.tracker p:empty{display:none}
+.tracker [role=status]{color:#ffabb6;font-weight:600}
+.tracker form,.tracker article{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.tracker article{align-items:center;border-top:1px solid #63303c;padding:14px 0}
+.tracker article strong,.tracker form label{flex:1 1 145px;min-width:0}
+.tracker label{display:flex;gap:6px;flex-direction:column}
+.tracker label:has(input[type=checkbox]){flex:0 1 auto;flex-direction:row;align-items:center;min-height:42px}
+.tracker input:not([type=checkbox]),.tracker button{box-sizing:border-box;max-width:100%;min-width:0;padding:10px 16px;border:1px solid #82505b;border-radius:28px;background:#180f13;color:white;font:inherit;min-height:44px}
+.tracker input:not([type=checkbox]){width:100%}
+.tracker input::placeholder{color:#cbbac0}
+.tracker input[type=checkbox]{accent-color:#d4193c;width:19px;height:19px}
+.tracker button{cursor:pointer;font-size:14px}
+.tracker button.primary{background:linear-gradient(#d4193c,#8f001a);border-color:#ff6b7a;color:white}
+.tracker button:disabled{opacity:.55}
+.tracker :focus-visible{outline:2px solid #ff6b7a;outline-offset:2px}
 </style></head>
 <body class="dark"><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Light mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -695,6 +717,26 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details class="taskCard" id="trackerPanel"><summary>Build a tracker from a brief</summary>
+<div class="stack">
+<p class="sub">Create a standalone app locally. Try a task list, expense tracker or inventory, or specify your own fields. This draft stays separate from the project workflow.</p>
+<label>Local app brief<textarea id="trackerBrief" autocomplete="off" rows="2" maxlength="800" placeholder="Build a task list called Study Plan"></textarea></label>
+<small>For custom apps, try “Build a tracker called Reading Log with fields: Book:text, Pages:count, Read:check”.</small>
+<div class="row"><button id="trackerPlan" class="primary">Review fields</button><button id="trackerClear">Clear tracker</button></div>
+<div class="stack" id="trackerConfig" hidden>
+<label>App name<input id="trackerName" maxlength="40" autocomplete="off"></label>
+<label>Fields<textarea id="trackerFields" rows="2" maxlength="800" autocomplete="off"></textarea></label>
+<small>Start with text. Choose up to six fields using text, date, count, money (₹) or check. Only dates and checkboxes are optional.</small>
+<button id="trackerBuild" class="primary">Generate local app</button>
+</div>
+<p id="trackerMessage" role="status"></p>
+<div id="trackerOutput" class="stack" hidden>
+<div class="tracker" id="trackerRoot"></div>
+<details id="trackerView"><summary>Standalone HTML source</summary>
+<small>Copy the complete source into an index.html file to run offline. Only the app definition is included. Records disappear on reload.</small>
+<textarea id="trackerSource" aria-label="Standalone HTML" readonly rows="10" spellcheck="false"></textarea>
+</details></div></div></details>
+
 <details class="taskCard"><summary>Interpret a rulebook with Nemotron</summary>
 <div class="stack">
 <p>Compare the local phrase parser with a free model on the same numeric task. Expected answers stay in this tab.</p>
@@ -846,4 +888,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=36"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=1"></script><script src="./check.js?v=37"></script><script src="./chat-shell.js?v=1"></script></body></html>

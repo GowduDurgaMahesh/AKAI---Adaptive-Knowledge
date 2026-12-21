@@ -439,3 +439,11 @@ The Testing stage distinguishes Static passed from Flow passed. Starting a manua
 All 23 local preview test suites passed in this audit. Provider, quota, authentication and cloud-memory simulations test application behavior without verifying live service availability. Run node preview/interface-test.mjs from the repository root for the manual BookNest regression and node preview/workflow-test.mjs for automatic steps and repair checks.
 
 To reproduce the manual check, load BookNest in a fresh tab, leave automatic steps off, review all six documents, visit the three screens and approve the sample design. Start the flow test from Delivery and inspect Workflow history. Check the privacy finding for device storage. Confirm that packaging stays off until explicit review. Clear the sample without downloading or publishing it.
+
+## Phase 61 — Local tracker generator
+
+Open Code → Build a tracker from a brief. Describe a task list, expense tracker or inventory, or use “Build a tracker called Reading Log with fields: Book:text, Pages:count, Read:check”. Select Review fields, adjust the schema and choose Generate local app. A tracker supports up to six fields, starting with a text label. Supported types are text, date, nonnegative whole count, rupee money and check. Dates and checks are optional.
+
+The parser recognizes keywords and explicit field lists. Review the proposed schema because extra natural language requirements are not implemented automatically. Only reviewed names and fields enter the standalone HTML. The preview supports up to 500 temporary records, search, filtered totals, edits, completion and confirmed removal. Copy Standalone HTML source into an index.html file for offline use. Records and the raw brief are excluded. Reloading or leaving the page clears the tracker. It is separate from the guided workflow, project memory and release package.
+
+Run node preview/tracker-test.mjs to exercise the emitted scripts with a simulated document, including a custom reading log, exact monetary totals, rejected input, search, editing, removal and reset.
