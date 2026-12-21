@@ -368,3 +368,13 @@ Enter a public project brief in Chat and expand Brief review under the send cont
 Review guides in Knowledge opens the existing source list without fetching documents or choosing sources. Typing a clarification updates the list. Move lasting decisions into the brief because the current question clears after a successful chat response. Suggestions are advisory and can miss synonyms or misread negation. They do not gate sending, enter model requests or become saved project content.
 
 Run node preview/brief-review-test.mjs to exercise these rules and the review panel locally.
+
+## Phase 52 · Retrieve guides from Brief review
+
+In Chat, describe a task such as a responsive booking website using SQLite and a REST API. Expand Brief review. AKAI selects distinct approved guides for technical questions and previews up to three titles at a time. Choose Retrieve guides to fetch the listed batch. Typing alone never sends a request. The existing authenticated acquisition endpoint receives the operation and guide IDs. It does not receive the project description or conversation for this lookup.
+
+Each matching passage is shown as plain text with its source, time and related topic. Remaining guides are offered before unavailable ones are retried. No version substitution is made for conflicting or unavailable Python targets. A matched phrase still needs review. Some questions have no approved source.
+
+These excerpts stay in the current tab, separate from manually selected notes, AI requests, handovers and saves. Editing the brief or message, clearing sources, starting a model request or leaving the page discards them. All batches for the same brief share the first batch’s 15-minute deadline. Clear passages cancels a pending retrieval and discards older results.
+
+Run node preview/brief-review-test.mjs for routing, scope changes, unsupported versions, batch limits, partial results, expiry and cancellation.

@@ -195,9 +195,10 @@ function inspectBrief(brief,message="",catalog=[],facts=[]){
   const text=raw.replace(/\b(?:no|without|avoid|exclude|do not use|don't use)\s+(?:an?\s+|the\s+)?(?:external\s+|remote\s+)?(?:apis?|network|payments?|logins?|accounts?|storage|bookings?|reservations?|sqlite|supabase|oauth|python|react|database)\b/gi," ")
   const items=[]
   function add(kind,title,question,guide=""){
-    const ref=catalog.find(r=>r.id===guide)
+    const route=guide?resolveGuide({text},{guide,topic:title},catalog):null
+    const ref=route?.ref
     const matched=!!ref&&facts.some(f=>f.ref.id===ref.id)
-    items.push({kind,title,question,guide:ref?.title||"",matched})
+    items.push({kind,title,question,guide:ref?.title||"",matched,ref,routeError:route?.error||""})
   }
   const unclear=(title,question)=>add("Decide",title,question)
   const verify=(title,question,guide)=>add("Research",title,question,guide)
@@ -226,7 +227,7 @@ function inspectBrief(brief,message="",catalog=[],facts=[]){
   if(api)verify("Service failures","Check the service contract for timeouts, denied requests and safe retries.",/\b(?:browser|fetch|http|web|rest)\b/i.test(text)?"fetch":"")
   if(local&&/\b(?:browser|web|localstorage)\b/i.test(text))verify("Browser storage","Check what survives a reload and how stored data can be removed.","storage")
   if(/\b(?:responsive|mobile web|small screens?)\b/i.test(text))verify("Responsive layout","Check which layout rules keep controls usable at narrow widths.","layout")
-  const topics=assessTask({id:"brief.build",text,check:""})
+  const topics=assessTask({id:"brief.data",text,check:""})
   for(const item of topics){
     if(item.topic==="SQLite parameter binding")verify(item.topic,item.question,item.guide)
     if(item.topic.endsWith(" compatibility")||item.topic==="Library contract"){
@@ -239,21 +240,24 @@ function inspectBrief(brief,message="",catalog=[],facts=[]){
   return items.sort((a,b)=>a.kind.localeCompare(b.kind))
 }
 
-function createBriefReview(el,open){
+function createBriefReview(el,open,load){
+  const retrieval=createBriefRetrieval(el,load)
   const panel=el("briefReview"),title=el("briefSummary"),list=el("briefItems")
   el("briefKnowledge").onclick=()=>{
     open("research")
     el("suggest").focus()
   }
   let signature=""
-  return function render(brief,message,catalog,facts,busy){
+  function render(brief,message,catalog,facts,busy,visible=true){
+    panel.hidden=!visible||!(brief.trim()||message.trim())
+    retrieval.lock(busy||!visible)
     el("briefKnowledge").disabled=busy
     const key=JSON.stringify([brief,message,catalog.map(c=>c.id),facts.map(f=>f.ref.id)])
     if(signature===key)return
     signature=key
     const items=inspectBrief(brief,message,catalog,facts)
     list.replaceChildren()
-    panel.hidden=!items.length
+    retrieval.plan(JSON.stringify([brief,message,catalog.map(c=>c.id)]),items)
     if(!items.length){panel.open=false;title.textContent="";signature="";return}
     const decisions=items.filter(i=>i.kind==="Decide").length
     title.textContent="Brief review · "+decisions+" to clarify · "+(items.length-decisions)+" to check"
@@ -261,12 +265,97 @@ function createBriefReview(el,open){
       const row=document.createElement("li"),heading=document.createElement("strong")
       heading.textContent=item.kind+" · "+item.title
       row.append(heading," — "+item.question)
-      if(item.guide){
+      if(item.guide||item.routeError){
         const source=document.createElement("small")
-        source.textContent=(item.matched?"Guide matched · ":"Suggested guide · ")+item.guide
+        source.textContent=item.routeError||(item.matched?"Guide matched · ":"Suggested guide · ")+item.guide
         row.append(source)
       }
       list.append(row)
     }
   }
+  render.clear=retrieval.clear
+  render.expire=retrieval.expire
+  return render
+}
+
+// Separate from project notes, chat context, and task-board research.
+function createBriefRetrieval(el,load){
+  const box=el("briefGuides"),preview=el("briefPlan"),run=el("briefFetch"),release=el("briefRelease")
+  const output=el("briefPassages"),status=el("briefReceipt")
+  let scope="",queue=[],active=null,locked=false,timer=null,until=0
+  const records=new Map()
+  function batch(){
+    const remaining=queue.filter(q=>!records.has(q.ref.id))
+    return (remaining.length?remaining:queue.filter(q=>!records.get(q.ref.id)?.excerpt)).slice(0,3)
+  }
+  function update(){
+    const next=batch()
+    box.hidden=!queue.length
+    run.hidden=!next.length
+    run.disabled=locked||!!active||!next.length
+    run.textContent=active?"Looking up guides…":next.some(q=>records.has(q.ref.id))?"Retry unavailable guides":"Retrieve guides"
+    preview.textContent=next.length?"Next lookup · "+next.map(q=>q.ref.title).join(" · "):""
+    release.hidden=!active&&!records.size
+    release.textContent=active?"Cancel and clear":"Clear passages"
+  }
+  function clear(message=""){
+    active?.abort();active=null
+    clearTimeout(timer);timer=null;until=0
+    records.clear();output.replaceChildren();status.textContent=message;update()
+  }
+  function expire(){
+    if(until&&Date.now()>=until)clear("Temporary passages expired.")
+  }
+  function display(){
+    output.replaceChildren()
+    let count=0
+    for(const {ref,topics} of queue){
+      const entry=records.get(ref.id)
+      if(!entry)continue
+      const row=document.createElement("section"),link=document.createElement("a")
+      link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=ref.title+" ↗"
+      const note=document.createElement("p"),detail=document.createElement("small")
+      if(entry.excerpt){
+        count++;note.textContent=entry.excerpt
+        detail.textContent=topics.join(", ")+" · Checked "+new Date(entry.checked).toLocaleTimeString()
+      }else note.textContent=entry.status==="unmatched"?"Expected phrase missing. No passage kept.":"Guide unavailable. No passage kept."
+      row.append(link,note,detail);output.append(row)
+    }
+    status.textContent=count+" of "+queue.length+" guides matched"+(records.size<queue.length?" · "+(queue.length-records.size)+" pending":"")+"."
+  }
+  release.onclick=()=>clear("Temporary passages cleared.")
+  run.onclick=async()=>{
+    expire()
+    if(locked||active||!load)return
+    const next=batch()
+    if(!next.length)return
+    const request=active=new AbortController()
+    update();status.textContent="Checking approved documentation…"
+    try{
+      const results=await load(next.map(q=>q.ref.id),request.signal)
+      expire()
+      if(request!==active||request.signal.aborted)return
+      if(!Array.isArray(results))throw Error()
+      for(const {ref} of next){
+        const matches=results.filter(r=>r?.id===ref.id),r=matches.length===1?matches[0]:null
+        const valid=r?.status==="matched"&&typeof r.excerpt==="string"&&r.excerpt.trim()&&r.excerpt.length<=300&&Number.isFinite(Date.parse(r.checked))
+        records.set(ref.id,valid?{excerpt:r.excerpt,checked:r.checked}:{status:r?.status==="unmatched"?"unmatched":"unavailable"})
+      }
+      if(!until){until=Date.now()+900000;timer=setTimeout(expire,900000)}
+      display()
+    }catch{if(active===request)status.textContent="Lookup interrupted. No new passages kept."}
+    finally{if(active===request){active=null;update()}}
+  }
+  return {clear,expire,lock(value){locked=value;expire();update()},plan(key,items){
+    if(scope===key)return
+    scope=key
+    const unique=new Map()
+    for(const {ref,title,kind} of items){
+      if(kind!=="Research"||!ref)continue
+      if(!unique.has(ref.id))unique.set(ref.id,{ref,topics:[]})
+      unique.get(ref.id).topics.push(title)
+    }
+    queue=[...unique.values()]
+    clear()
+  }}
 }

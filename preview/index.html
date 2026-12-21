@@ -263,6 +263,10 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #briefReview summary{color:var(--accent);font-size:14px}
 #briefItems{padding:0;list-style:none;display:grid;gap:12px;font-size:14px;overflow-wrap:anywhere}
 #briefItems small{display:block;font-size:13px}
+#briefGuides{padding:14px 0 18px;overflow-wrap:anywhere}
+#briefPassages section{border-left:3px solid var(--edge);padding-left:12px}
+#briefPassages p{font-size:14px;margin:5px 0}
+#briefGuides small{font-size:13px}
 </style></head>
 <body class="dark"><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Light mode</button><button id="exit" hidden>Sign out</button></div></header>
@@ -741,10 +745,18 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <label><input type="checkbox" id="consent">I reviewed the text and agree to send it once to OpenRouter and the provider for <strong id="activeRoute"></strong>. They may log it. No private data or credentials.</label>
 <button id="send" title="Send after reviewing and consenting" class="primary" disabled>Send to coordinator</button>
 <details id="briefReview" hidden><summary id="briefSummary"></summary>
-<small>Local suggestions from the brief and current message. Add decisions to your brief. No sources are fetched and these suggestions stay out of your prompt.</small>
+<small>Local suggestions from the brief and current message. Add decisions to your brief. Suggestions and retrieved passages stay out of AI prompts and project saves.</small>
 <ul id="briefItems"></ul>
+<section id="briefGuides" class="stack" hidden>
+<strong>Documentation for this brief</strong>
+<small id="briefPlan"></small>
+<div class="row"><button class="primary" id="briefFetch">Retrieve guides</button><button id="briefRelease" hidden>Clear passages</button></div>
+<small>Only the listed guide IDs go to the lookup service. Passages expire after 15 minutes or when you edit the brief or message. Review each match before relying on it.</small>
+<strong id="briefReceipt" role="status"></strong>
+<div class="stack" id="briefPassages"></div>
+</section>
 <button id="briefKnowledge">Review guides in Knowledge</button>
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=8"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=32"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=9"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=33"></script><script src="./chat-shell.js?v=1"></script></body></html>
