@@ -191,18 +191,18 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
 }
 /* Five crimson tones shared by both themes */
 body{
- --blush:#fff0f3;--rose:#ff9bb0;--crimson:#dc143c;--ruby:#ae1033;--wine:#58091e;
- --accent:var(--ruby);--soft:var(--blush);--rail:#fff;--line:#eae6e7;
- --title:var(--wine);--edge:color-mix(in srgb,var(--rose) 48%,white);
+ --blush:#bb2646;--rose:#810f2b;--crimson:#a30e32;--ruby:#610a22;--wine:#400817;
+ --accent:var(--ruby);--soft:color-mix(in srgb,var(--blush) 8%,white);--rail:#fff;--line:#eae6e7;
+ --title:var(--wine);--edge:color-mix(in srgb,var(--rose) 22%,white);
  --glow:0 8px 26px #58091e0c;--capsule:999px
 }
 body.dark{
  --panel:#111113;--bg:#111113;--rail:#0a0a0b;--ink:#fafafa;--muted:#c5bfc1;
- --line:#302e30;--soft:color-mix(in srgb,var(--wine) 60%,black);--accent:var(--rose);
- --title:var(--blush);--edge:var(--ruby);--glow:0 8px 28px #0003
+ --line:#302e30;--soft:color-mix(in srgb,var(--wine) 85%,black);--accent:#f7e9ed;
+ --title:#fff;--edge:var(--rose);--glow:0 8px 28px #0003
 }
 .brand,.mark{color:var(--crimson)}
-.dark .brand,.dark .mark{color:var(--rose)}
+.dark .brand{color:#fff}.dark .mark{color:var(--blush)}
 #welcome h2,#intro h1{color:var(--title)}
 button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side summary,
 #flowMenu>summary,#strip button,#fileTabs button,#views button,#theme,#exit,#menuToggle,
@@ -246,7 +246,7 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
  position:absolute;right:10px;top:-56px;width:46px;height:46px;grid-column:auto;
  background:var(--crimson);color:white;opacity:1
 }
-#studio.chatting #desk #send:disabled{background:var(--rose);color:var(--wine)}
+#studio.chatting #desk #send:disabled{background:var(--wine);color:white}
 #studio.chatting #desk #send:enabled:hover{background:var(--ruby)}
 #studio.chatting #controls label{grid-column:1/-1}
 #studio.chatting #controls summary{color:var(--accent)}
@@ -620,6 +620,21 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details class="taskCard"><summary>Interpret a rulebook with Nemotron</summary>
+<div class="stack">
+<p>Compare the local phrase parser with a free model on the same numeric task. Expected answers stay in this tab.</p>
+<label>Fictional rulebook<select id="meaningTask"><option value="parcel">Parcel sorting</option><option value="tank">Tank monitor</option></select></label>
+<label>Public passage<textarea id="meaningText" rows="4" maxlength="950" autocomplete="off" placeholder="Load an example or rephrase the selected task."></textarea></label>
+<div class="row"><button id="meaningLoad">Load passage</button><button id="meaningClear">Clear passage</button></div>
+<small id="meaningLocal"></small>
+<strong>Outgoing instruction</strong><div class="output" id="meaningReview"></div>
+<label><input type="checkbox" id="meaningConsent"> I agree to send this public instruction and JavaScript language choice once through OpenRouter to <strong id="meaningModel"></strong>. The provider may log it. No private data or credentials.</label>
+<button class="primary" id="meaningSend" disabled>Interpret and test · ₹0 only</button>
+<strong id="meaningStatus" role="status"></strong>
+<textarea id="meaningCode" aria-label="Model interpretation" readonly hidden rows="6"></textarea>
+<div class="output" id="meaningRows" hidden></div>
+<small>Only free Nemotron is supported. A restricted interpreter checks the draft against the original task. Passing examples cannot prove every rule. Changes and expiry clear results locally.</small>
+</div></details>
 <details class="taskCard"><summary>Learn from a new rulebook</summary>
 <div class="stack">
 <p>Choose a fictional task. AKAI finds the relevant sentences, turns numeric ranges into JavaScript and checks the boundary values locally.</p>
@@ -722,4 +737,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <button id="send" title="Send after reviewing and consenting" class="primary" disabled>Send to coordinator</button>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=3"></script><script src="./check.js?v=29"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=7"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=4"></script><script src="./check.js?v=30"></script><script src="./chat-shell.js?v=1"></script></body></html>

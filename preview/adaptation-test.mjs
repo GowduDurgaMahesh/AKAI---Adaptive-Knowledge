@@ -144,3 +144,29 @@ assert.match(e.rangeStatus.textContent,/0\/1/)
 e.rangeClear.onclick()
 assert(!ui.dirty&&!e.rangeMetric.value&&!e.rangeChecks.value&&!e.rangeText.value)
 console.log("Custom metric, independent expectations and reset passed")
+
+let recipient="nvidia/nemotron-3.5-lightning:free",bodySent,resolveDraft
+const semantic=ctx.createMeaningLab(el,{busy:()=>false,model:()=>recipient,ask:b=>{
+  bodySent=b;return new Promise(done=>resolveDraft=done)
+}})
+semantic.reset()
+const approveOnce=()=>{e.meaningConsent.checked=true;e.meaningConsent.onchange()}
+e.meaningLoad.onclick();assert(e.meaningSend.disabled)
+approveOnce();assert(!e.meaningSend.disabled)
+e.meaningText.oninput();assert(e.meaningSend.disabled&&!e.meaningConsent.checked)
+approveOnce();recipient="other";semantic.sync();assert(e.meaningSend.disabled)
+recipient="nvidia/nemotron-3.5-lightning:free";semantic.sync()
+approveOnce()
+const sent=e.meaningSend.onclick()
+assert(e.meaningSend.disabled&&!e.meaningConsent.checked)
+assert.equal(bodySent.goal,e.meaningReview.textContent)
+assert(!JSON.stringify(bodySent).includes("499.9"))
+assert.deepEqual(Object.keys(bodySent).sort(),["action","goal","path","publicConsent"])
+const response={path:"solution.js",content:'function solve(data){return typeof data === "number" ? data < 500 ? "Light" : data <= 2000 ? "Standard" : "Heavy" : "Unknown"}'}
+resolveDraft(response);await sent;job.finish()
+assert.match(e.meaningStatus.textContent,/10\/10/)
+assert(e.meaningSend.disabled)
+approveOnce();const discardPending=e.meaningSend.onclick()
+expire();resolveDraft(response);await discardPending
+assert(!semantic.dirty&&!e.meaningRows.textContent&&!e.meaningReview.textContent)
+console.log("Simulated response, one-use approval, route change, local tests and stale response passed")
