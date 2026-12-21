@@ -117,6 +117,7 @@ one.write.onclick();fill(one.form,"Cable","6");submit(one.form)
 assert.equal(reads,0);assert.equal(writes,0)
 allow=false;first.enable.onclick();assert.equal(reads,0);assert.equal(writes,0)
 allow=true;first.enable.onclick();assert.equal(db.size,1)
+assert.match(first.status.textContent,/1 record\./)
 const key=[...db.keys()][0]
 assert(key.includes("standalone"))
 one.write.onclick();fill(one.form,"Sensor","4");submit(one.form)

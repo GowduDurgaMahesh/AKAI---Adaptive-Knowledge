@@ -97,7 +97,7 @@ function mountTracker(root,spec,store,initial=[]){
     if(!saving)return
     try{
       device.save(spec,rows)
-      status("Saved on this device · "+rows.length+" records. Unfinished forms stay temporary.")
+      status("Saved on this device · "+rows.length+(rows.length===1?" record. ":" records. ")+"Unfinished forms stay temporary.")
     }catch(e){saving=false;status("Saving paused. "+e.message)}
   }
   const enable=button("Enable device saving",()=>{
