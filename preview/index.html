@@ -156,16 +156,9 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
 .bubble{line-height:1.7;padding:4px 0}
 .bubble b{color:var(--accent)}
 .bubble.mine{justify-self:end;max-width:86%;padding:11px 17px;border-radius:20px 20px 4px 20px}
-#compose{border:1px solid var(--line);border-radius:24px;padding:14px 18px 10px;box-shadow:0 5px 24px #15101c12}
-#desk:has(#controls:not([hidden])) #compose{border-radius:24px 24px 0 0;border-bottom:0;box-shadow:none}
-#desk:has(#compose:focus-within) #compose,#studio.chatting #desk:has(#compose:focus-within) #controls{border-color:var(--accent)}
-#studio.chatting:not(.hasBrief) #controls{display:flex;justify-content:flex-end}
-#studio.chatting #controls{box-shadow:0 12px 18px -12px #18181c18}
-#desk:has(#controls:not([hidden])) #compose{padding-bottom:0}
 #compose textarea{border:none;outline:none;padding:4px 0;resize:vertical;margin:0;min-height:52px;height:68px}
 #compose summary{padding:6px 0;font-size:13px;color:var(--accent)}
 #firstBrief span,.sr,.conversation #welcome,.conversation #follow summary{display:none}
-#studio.chatting #controls{gap:8px;padding:10px 14px 12px;border:1px solid var(--line);border-top:0;border-radius:0 0 24px 24px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 #controls>*{grid-column:1/-1}
 #controls label,#controls summary{font-size:13px;overflow-wrap:anywhere}
 #controls summary{padding:4px 0}
@@ -175,7 +168,6 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
 #studio.chatting #send:focus-visible{outline-offset:3px}
 #studio.chatting #send:after{content:"";width:20px;height:22px;background:currentColor;clip-path:polygon(0 44%,50% 0,100% 44%,92% 52%,56% 21%,56% 100%,44% 100%,44% 21%,8% 52%)}
 #studio.chatting:not(.hasBrief) #controls label,#studio.chatting:not(.hasBrief) #controls details{display:none}
-#studio.chatting:not(.hasBrief) #send{opacity:.65}
 
 #studio.conversation #compose{margin-top:10px}
 #studio.conversation:not(.hasBrief) #briefSlot{background:var(--soft)}
@@ -196,6 +188,76 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
  #studio.chatting #send{grid-column:1/-1;justify-self:end}
  #message,footer{font-size:11px}
  #history{max-height:46dvh}
+}
+/* Five crimson tones shared by both themes */
+body{
+ --blush:#fff0f3;--rose:#ff9bb0;--crimson:#dc143c;--ruby:#ae1033;--wine:#58091e;
+ --accent:var(--ruby);--soft:var(--blush);--rail:#fff;--line:#eae6e7;
+ --title:var(--wine);--edge:color-mix(in srgb,var(--rose) 48%,white);
+ --glow:0 8px 26px #58091e0c;--capsule:999px
+}
+body.dark{
+ --panel:#111113;--bg:#111113;--rail:#0a0a0b;--ink:#fafafa;--muted:#c5bfc1;
+ --line:#302e30;--soft:color-mix(in srgb,var(--wine) 60%,black);--accent:var(--rose);
+ --title:var(--blush);--edge:var(--ruby);--glow:0 8px 28px #0003
+}
+.brand,.mark{color:var(--crimson)}
+.dark .brand,.dark .mark{color:var(--rose)}
+#welcome h2,#intro h1{color:var(--title)}
+button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side summary,
+#flowMenu>summary,#strip button,#fileTabs button,#views button,#theme,#exit,#menuToggle,
+#studio .taskCard:not([open]):is(details),#attachment,#flowStages span{border-radius:var(--capsule)}
+#theme,#menuToggle,#flowMenu>summary{background:var(--soft);color:var(--accent)}
+#menuToggle{width:38px;height:38px;padding:0}
+#exit,#flowMenu>summary{border:1px solid var(--edge);color:var(--accent)}
+#flowMenu>summary{width:fit-content;margin-left:auto;padding:8px 16px}
+#views{gap:4px;padding-bottom:16px}
+#views button{padding:9px 16px}
+#views button svg{color:var(--accent);flex:none}
+#side #views button[aria-pressed=true],#side .primary,.primary{background:var(--crimson);color:white}
+#side #views button[aria-pressed=true] svg{color:inherit}
+#side #views button[aria-pressed=true]:hover,#side .primary:enabled:hover,.primary:enabled:hover,#start:hover,#studio.chatting #send:enabled:hover{background:var(--ruby);color:white}
+#side .panel{padding-inline:0}
+#side summary{padding-inline:14px}
+#side details[open]>summary{background:var(--soft);color:var(--accent);margin-bottom:10px}
+#studio .panel:not(#desk),#workflow,.taskCard,.output,.finding,.testSummary,#sources,#stage,#facts section,textarea,.bubble.mine,#briefSlot{border-radius:24px}
+#studio details.taskCard:not([open]){padding:3px 22px;background:var(--panel)}
+#studio details.taskCard:not([open])>summary{color:var(--accent)}
+#studio details.taskCard:not([open]):hover{background:var(--soft);border-color:var(--edge)}
+#studio .bubble.mine{background:var(--soft);color:var(--title);padding:12px 22px}
+#studio.chatting #desk #compose{
+ position:relative;background:var(--panel);border:1px solid var(--edge);
+ border-radius:var(--capsule);padding:10px 70px 10px 26px;box-shadow:var(--glow)
+}
+#studio.chatting #desk #compose:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+#compose textarea{field-sizing:content;height:auto;min-height:44px;max-height:180px;resize:none;padding:10px 0;overflow:auto;border-radius:0;background:none}
+@supports not (field-sizing:content){#compose textarea{height:44px}}
+#studio.chatting #compose:has(textarea:not(:placeholder-shown)){border-radius:32px}
+#studio.chatting:not(.conversation) #compose:has(#follow[open]){border-radius:32px}
+#firstBrief:not(:empty)+#follow[open]{border-top:1px solid var(--line)}
+#compose #follow summary{position:absolute;z-index:1;top:calc(100% + 10px);left:14px;padding:6px 14px;border-radius:var(--capsule);background:var(--soft)}
+#studio.chatting #desk #controls{
+ position:relative;display:grid;border:0;box-shadow:none;padding:0 14px;gap:6px;
+ grid-template-columns:minmax(0,1fr);align-self:start
+}
+#studio.chatting #desk #controls:before{content:"";display:block;height:44px}
+#studio.chatting.conversation #desk #controls:before{height:6px}
+#studio.chatting #desk #send{
+ position:absolute;right:10px;top:-56px;width:46px;height:46px;grid-column:auto;
+ background:var(--crimson);color:white;opacity:1
+}
+#studio.chatting #desk #send:disabled{background:var(--rose);color:var(--wine)}
+#studio.chatting #desk #send:enabled:hover{background:var(--ruby)}
+#studio.chatting #controls label{grid-column:1/-1}
+#studio.chatting #controls summary{color:var(--accent)}
+#studio.chatting:has(#controls[hidden]) #compose{margin-bottom:48px}
+@media(max-width:520px){
+ #studio.chatting #desk #compose{padding-left:20px;padding-right:62px}
+ #studio.chatting #desk #send{right:9px}
+ #theme,#exit{padding:5px 9px}
+ #menuToggle{width:34px;min-height:34px;height:34px}
+ #studio #side .panel{padding:0}
+ #welcome h2{font-size:26px}
 }
 </style></head>
 <body><main>
