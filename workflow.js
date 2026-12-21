@@ -53,6 +53,9 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
   function testLocally(){
     if(!active||!automatic||!last||last.blocks||runtime.running||step()!=="results")return
     if(runtime.passed){last.ran=true;open("delivery");return}
+    launchTest()
+  }
+  function launchTest(){
     open("testing")
     record("Local test requested")
     watching=last;starting=true
@@ -82,6 +85,48 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     if(s.docs)return "design"
     return s.plan?"documents":"plan"
   }
+  // Derive guidance from the current revision, never from project text or prior events.
+  function guidance(){
+    if(!active||state().busy||inflight||runtime.running)return
+    const stage=step()
+    const code=["code","codePane","Review source in Code"]
+    const design=["design","designPane","Review screens"]
+    const tests=["testing","runtimeBox","Inspect flow test"]
+    if(stage==="local"&&localError)return ["Local checks interrupted","Check that all four files are complete before running the checks again.",...code]
+    if(stage!=="results")return
+    if(last.blocks){
+      if(last.privacy==="Fix")return ["Privacy findings need attention","Inspect the flagged files before running checks again.","security","privacyRows","Review privacy findings"]
+      if(last.testing==="Fix")return ["Static checks failed","Open the failed checks, review the affected files in Code and rerun checks.","testing","testResults","Inspect failed checks"]
+      return ["Delivery blocked","Inspect the blocking findings before editing any files.","delivery","deliveryStatus","Inspect blockers"]
+    }
+    if(!runtime.passed&&runtime.issue){
+      switch(runtime.issue){
+        case "timeout":case "incomplete":case "stopped":
+          return [runtime.issue==="timeout"?"Test timed out":runtime.issue==="stopped"?"Test stopped":"Incomplete test result","Retry once with fresh temporary data. If this repeats, check browser restrictions.","retry","runtimeBox","Retry local test"]
+        case "custom":return ["Custom source detected","The isolated test skips custom HTML and app.js. Keep your edits and compare them with the template in Code.",...code]
+        case "rules":return ["Unsupported rule format","Review rules.js for simple action and active checks with literal results.",...code]
+        case "files":return ["Project files need review","Check for empty or oversized files before retrying.",...code]
+        case "coverage":case "design":return ["Review screen navigation","Check that every screen is reachable and links to a valid destination. Edits require fresh approval.",...design]
+        case "proposal":return ["A rule blocked an action","Compare the suggested change with your requirements. Keep intentional restrictions.","testing","flowFix","Inspect suggested rule"]
+        case "unavailable":return ["Browser test unavailable","Check the static results. A successful interaction test is still required.","testing","testResults","Inspect static checks"]
+        default:return ["Flow needs investigation","Check the last successful interaction and the next action in rules.js.",...tests]
+      }
+    }
+    if(last.privacy==="Review")return ["Privacy review pending","Check how the project handles data before packaging. A passing flow test does not resolve privacy findings.","security","privacyRows","Review privacy findings"]
+  }
+  el("flowRecover").onclick=()=>{
+    const guide=guidance()
+    if(!guide)return
+    const [, ,view,id]=guide
+    if(view==="retry"){
+      record("Local retry requested")
+      launchTest()
+    }else{
+      open(view)
+      record("Opened guided review")
+    }
+    el(id).scrollIntoView?.({block:"center"})
+  }
   function sync(){
     const s=state(),stage=step(),ai=Object.hasOwn(requests,stage)
     const locked=s.busy||!!inflight
@@ -91,8 +136,14 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     const current=last&&stage==="results"
     const testing=current&&runtime.running
     const passed=current&&runtime.passed
-    const failed=current&&last.ran&&!passed&&!testing
+    const failed=current&&!last.blocks&&(last.ran||runtime.issue)&&!passed&&!testing
     auto.disabled=active||locked||runtime.running
+    const guide=guidance()
+    el("flowGuide").hidden=!guide
+    el("flowReason").textContent=guide?.[0]||""
+    el("flowAdvice").textContent=guide?.[1]||""
+    el("flowRecover").textContent=guide?.[4]||""
+    el("flowRecover").disabled=!guide
     const progress=[
       s.emptyDraft?"Incomplete":s.reviewPending?"Review drafts":s.docs?"6 reviewed":s.plan?"Planned":designer.value?"Local":"Brief",
       designer.approved?"Approved":designer.value?"Review":"Waiting",
@@ -143,7 +194,9 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
       }[stage]
       status.textContent=info[0];next.textContent=info[1]
       if(stage==="results"&&s.view==="delivery")next.disabled=true
-      if(stage==="results"&&testing){
+      if(stage==="results"&&last.blocks){
+        title.textContent="Delivery blocked"
+      }else if(stage==="results"&&testing){
         title.textContent="Testing interactions";status.textContent="Running the approved template locally. Pause to stop."
         next.disabled=true;next.textContent="Testing…"
       }else if(stage==="results"&&failed){
@@ -226,7 +279,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     if(!active||state().busy||inflight||next.disabled)return
     const stage=step()
     if(stage==="local")return local()
-    if(stage==="results"&&last.ran&&!runtime.passed)return open("testing")
+    if(stage==="results"&&!last.blocks&&(last.ran||runtime.issue)&&!runtime.passed)return open("testing")
     if(stage==="brief")return el("goal").focus()
     if(stage==="changed"){accepted=brief();consent.checked=false;sync();return}
     if(!Object.hasOwn(requests,stage))return open(({review:"documents",approve:"design",results:"delivery",resolve:"code",incomplete:"documents"})[stage])
