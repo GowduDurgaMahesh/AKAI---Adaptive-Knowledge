@@ -101,3 +101,46 @@ assert.throws(()=>ctx.researchShelf(2,[...docs,{...docs[1],body:"A repeated requ
 e.adaptResearch.onclick();expire()
 assert(!ui.dirty&&!e.adaptEvidence.textContent&&job.ended)
 console.log("Automatic retrieval, changed signals, conflicting and incomplete sources, expiry passed")
+
+for(const task of ["parcel","tank"]){
+  ui.reset()
+  e.rangeTask.value=task;e.rangeTask.onchange();e.rangeLoad.onclick()
+  assert(ui.dirty)
+  e.rangeRun.onclick();job.finish()
+  console.log(task,e.rangeStatus.textContent)
+  assert.match(e.rangeStatus.textContent,/^10\/10/)
+  assert.doesNotMatch(e.rangeEvidence.textContent,/Delivery time|Pump speed/)
+  e.rangeText.value=e.rangeText.value.replaceAll(task==="parcel"?"500":"80","600")
+  e.rangeText.oninput();assert(!e.rangeCode.value)
+  e.rangeRun.onclick();job.finish()
+  assert.match(e.rangeRows.textContent,/Fail/)
+  console.log("Changed threshold",e.rangeStatus.textContent)
+  e.rangeRun.onclick();const pending=job
+  expire();pending.finish()
+  assert(!ui.dirty&&!e.rangeCode.value&&!e.rangeEvidence.textContent&&pending.ended)
+}
+// This third metric, its labels and thresholds never appear in the browser examples.
+const unseen=ctx.compileRanges("Chamber temperature","Chamber temperature above 3.5 means Warm. Wind speed below 9 means Slow. Chamber temperature from -2 to 3.5 inclusive is marked Stable. Chamber temperature below -2 means Cold.")
+const rangeProbe=engine.buildSolve(unseen.source).run
+assert.deepEqual([-3,-2,0,3.5,3.51,false].map(x=>rangeProbe(x)),["Cold","Stable","Stable","Stable","Warm","Unknown"])
+const trial=s=>ctx.compileRanges("Latency",s)
+assert.throws(()=>trial("Latency below 7 means Fast. Latency above 7 means Slow."),/Missing/)
+assert.throws(()=>trial("Latency at most 7 means Fast. Latency at least 7 means Slow."),/Overlapping/)
+assert.throws(()=>trial("Latency below 7 means Fast. Latency above 9 means Slow."),/Missing/)
+assert.throws(()=>trial("Latency above 1 means Fast. Latency below 4 means Slow."),/Overlapping/)
+assert.throws(()=>trial("Latency below 7 means Fast. Latency at least 7 means Slow()."),/Check sentence/)
+assert.equal(engine.buildSolve(trial("Latency above 7 means Slow. Latency at most 7 means Fast.").source).run(7),"Fast")
+console.log("Unseen metric, changed cutoffs, malformed rules, gaps, overlaps and stale result cleanup passed")
+e.rangeTask.value="custom";e.rangeTask.onchange()
+e.rangeMetric.value="Queue depth"
+e.rangeText.value="Queue depth at most 12 means Open. Queue depth above 12 means Busy."
+e.rangeChecks.value="11 Open\n12 Open\n13 Busy"
+e.rangeChecks.oninput();e.rangeRun.onclick();job.finish()
+assert.match(e.rangeStatus.textContent,/3\/3 passed against your checks/)
+const unchanged=e.rangeCode.value
+e.rangeChecks.value="12 Busy";e.rangeChecks.oninput();e.rangeRun.onclick();job.finish()
+assert.equal(e.rangeCode.value,unchanged)
+assert.match(e.rangeStatus.textContent,/0\/1/)
+e.rangeClear.onclick()
+assert(!ui.dirty&&!e.rangeMetric.value&&!e.rangeChecks.value&&!e.rangeText.value)
+console.log("Custom metric, independent expectations and reset passed")

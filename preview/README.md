@@ -336,3 +336,11 @@ Run `node preview/adaptation-test.mjs` with Node 24 and Python 3 with sqlite3. T
 In Code → Learn from an inventory guide, choose Shelf v1 or v2 and press Find rules and test code. The starting classifier knows success. The lookup compares that knowledge with three required outcomes, searches bundled take documentation for the chosen version, checks success and fills in shortage and duplicate handling. Review the supporting sentences, editable guide, generated JavaScript and eight individual results. Changing the API keeps the old guide for a deliberate mismatch test. Run lookup again to refresh it.
 
 This local exercise recognizes a limited set of English phrases. Missing required evidence, conflicting recognized rules and ambiguous signals stop generation. Unrecognized sentences can be skipped. It cannot interpret arbitrary manuals or search the web. Evidence clears with edits, reset and expiry. Run node preview/adaptation-test.mjs from the repository root for both versions, changed reply codes, missing and conflicting sources and cleanup checks.
+
+## Phase 48 · Numeric rulebooks
+
+Dark mode is the default on each page load. The header switches to light mode.
+
+In Code → Learn from a new rulebook, load a parcel or tank example and select Extract and test. Alternatively choose another numeric metric, enter the metric name, reference sentences and separate expected results. The compiler receives only the metric and reference text. It sorts ranges and rejects overlaps, gaps and unsupported sentences mentioning the metric. Sentences without the metric are ignored. For example, use “Queue depth at most 12 means Open. Queue depth above 12 means Busy.” with independent checks such as “12 Open” and “13 Busy” on separate lines.
+
+This is a local parser for fixed English comparison phrases and numeric inputs. It does not infer units, arbitrary synonyms or physical constraints. A passing score covers only the supplied cases. No rulebook enters AI prompts, project saves or handovers. Run node preview/adaptation-test.mjs to check the worker interpreter, changed thresholds, separate metrics, invalid ranges and cleanup.
