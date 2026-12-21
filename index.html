@@ -765,6 +765,13 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <button class="primary" id="trialSend" disabled>Generate baseline · ₹0 only</button>
 <strong role="status" id="trialStatus"></strong>
 <div class="output" id="trialResults" hidden></div>
+<section class="stack" id="auditFetchBox" hidden>
+<strong id="auditFetchStatus" role="status"></strong>
+<div id="auditFetchRows" class="output" hidden></div>
+<label id="auditFetchLabel" hidden>Selected draft · temporary, review only<textarea id="auditFetchSource" rows="3" readonly spellcheck="false"></textarea></label>
+</section>
+<small>After both requests, local checks cover statuses 200–599. A failing classifier triggers a separate replacement based on the reviewed rule. The first fully passing draft wins ties.</small>
+<button id="auditFetchReplay">Replay the earlier data.ok failure locally</button>
 <small>Two samples cannot establish cause. Clearing passages, editing the request or guide expiry clears this comparison.</small>
 </div></details>
 </section>
@@ -772,4 +779,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=11"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=34"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=3"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=3"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=34"></script><script src="./chat-shell.js?v=1"></script></body></html>

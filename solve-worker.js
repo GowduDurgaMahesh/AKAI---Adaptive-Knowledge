@@ -132,7 +132,49 @@ function compareSolve(source,cases){
   }
   return result
 }
+// Evaluate the two original drafts and any narrow correction against an independent browser oracle.
+function auditFetchDrafts(inputs){
+  if(!Array.isArray(inputs)||inputs.length!==2)throw Error("Expected two drafts.")
+  const checks=Array.from({length:400},(_,i)=>({input:200+i,expected:new Response(null,{status:200+i}).ok}))
+  const scores=[]
+  function score(name,source,property=false){
+    let program
+    if(!property){
+      try{program=buildSolve(source)}catch{return null}
+    }
+    let passed=0,firstFailure=null,sample=0
+    for(const {input,expected} of checks){
+      let actual
+      try{actual=property?input.ok:program.run(input)}catch{return null}
+      if(actual===expected){
+        passed++
+        if([200,201,204,206,226,250,299,300,301,304,400,401,404,429,500,503].includes(input))sample++
+      }else if(firstFailure===null)firstFailure=input
+    }
+    const result={name,source,passed,firstFailure,sample}
+    scores.push(result)
+    return result
+  }
+  for(const [i,source] of inputs.entries()){
+    if(typeof source!=="string"||!source||source.length>12000)continue
+    const name=i?"With note":"Baseline"
+    const property=/^\s*function\s+solve\s*\(\s*data\s*\)\s*\{\s*return[ \t]+data\s*\.\s*ok\s*;?\s*\}\s*;?\s*$/.test(source)
+    score(name,source,property)
+  }
+  const failed=scores.filter(s=>s.passed!==checks.length)
+  if(failed.length){
+    const property=failed.some(s=>/data\s*\.\s*ok/.test(s.source))
+    const name=property?"Local correction of data.ok":"Local replacement using the reviewed status range"
+    score(name,"function solve(data){return data >= 200 && data <= 299}")
+  }
+  // Earlier drafts win ties. Only a fully passing candidate can be recommended.
+  const winner=scores.find(s=>s.passed===checks.length)
+  return {scores,winner:winner?.name||"",total:checks.length}
+}
 self.onmessage=({data})=>{
-  try{self.postMessage(compareSolve(data.source,JSON.parse(data.cases)))}
+  try{
+    if(data.mode==="fetch-audit")return self.postMessage(auditFetchDrafts(data.sources))
+    self.postMessage(compareSolve(data.source,JSON.parse(data.cases)))
+  }
   catch(e){self.postMessage({error:e instanceof SyntaxError?"Check JavaScript or JSON syntax.":e.message||"Unsupported function."})}
 }
