@@ -27,6 +27,38 @@ function runtimePlan(files,design){
   return {project:{brand:"Demo",library:template.library,screens},decisions:table.map(row=>row.allowed)}
 }
 
+// Static failures can prevent the sandbox from running at all. Only offer
+// a single literal edit when the six supported decisions prove its scope.
+function suggestLoanRepair(files,design){
+  try{
+    const before=runtimePlan(files,design)
+    if(!before.project.library)return null
+    const target=[true,false,false,true,...before.decisions.slice(4)]
+    const wrong=target.flatMap((expected,i)=>expected===before.decisions[i]?[]:[i])
+    if(wrong.length!==1)return null
+    const i=wrong[0],source=files["rules.js"]
+    const labels=["checkout of an available copy","checkout of a borrowed copy","return of an available copy","return of a borrowed copy"]
+    const tree=acorn.parse(source,{ecmaVersion:2023,locations:true})
+    const fn=tree.body[0],line=readDecisionTable(tree,fn)[i].line
+    const matches=fn.body.body.filter(s=>s.loc.start.line<=line&&s.loc.end.line>=line)
+    if(matches.length!==1)return null
+    const statement=matches[0]
+    let ret=statement.consequent||statement
+    if(ret.type==="BlockStatement")ret=ret.body[0]
+    if(ret.loc.start.line!==line)return null
+    const token=ret.argument.properties.find(p=>(p.key.name??p.key.value)==="allowed").value
+    if(token.value!==before.decisions[i])return null
+    const value=source.slice(0,token.start)+String(target[i])+source.slice(token.end)
+    if(value.length>100000)return null
+    const after=runtimePlan({...files,"rules.js":value},design)
+    if(after.decisions.every((decision,j)=>decision===target[j])){
+      const change=target[i]?"Allow":"Block"
+      return {value,reason:change+" "+labels[i]+". Change allowed from "+token.value+" to "+target[i]+" on line "+token.loc.start.line+" of rules.js. The other five tested decisions stay unchanged. Review the message and keep any intentional restrictions."}
+    }
+  }catch{}
+  return null
+}
+
 // Only propose an exception for a denial observed by the trusted frame.
 // A shared reject branch may serve several states. Never change its return globally.
 function suggestFlowFix(files,design,denied){
