@@ -360,3 +360,11 @@ Choose Prepare one correction to add a fixed instruction for the observed failur
 Run node preview/adaptation-test.mjs for simulated recovery and restricted worker tests. Live provider output can vary.
 
 A model draft containing just one conditional expression inside solve(data) can omit return. AKAI tries inserting that keyword locally and interprets the candidate using the same restricted worker. Only a candidate passing all checks replaces the displayed draft. The original remains visible for comparison. This does not change project files or request another generation.
+
+## Phase 51 · Brief review before planning
+
+Enter a public project brief in Chat and expand Brief review under the send controls. Local rules consider the brief and the current unsent question together. They flag likely missing product decisions and technical checks, including conflicting library versions, shared access, offline edits and reservation races. A matching catalog title suggests where to look. Matching a guide does not prove that the implementation works.
+
+Review guides in Knowledge opens the existing source list without fetching documents or choosing sources. Typing a clarification updates the list. Move lasting decisions into the brief because the current question clears after a successful chat response. Suggestions are advisory and can miss synonyms or misread negation. They do not gate sending, enter model requests or become saved project content.
+
+Run node preview/brief-review-test.mjs to exercise these rules and the review panel locally.
