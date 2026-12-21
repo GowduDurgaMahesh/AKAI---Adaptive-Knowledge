@@ -75,3 +75,29 @@ for(const [fn,signals] of [[a,["return:true","return:false","return:EXISTS"]],[b
   assert.deepEqual(outcomes.map(x=>fn(map[x])),outcomes)
 }
 console.log("Novel guide, invalid input, stale worker, expiry and two SQLite buyers passed")
+
+const docs=vm.runInContext("shelfManuals",ctx)
+for(const api of [1,2]){
+  ui.reset()
+  e.adaptTarget.value=String(api)
+  e.adaptResearch.onclick()
+  job.finish();job.finish()
+  assert.match(e.adaptStatus.textContent,/Before 4\/8 → After 8\/8/)
+  assert.match(e.adaptEvidence.textContent,/Shortage, Duplicate/)
+  assert(!e.adaptEvidence.textContent.includes("Cancellations"))
+  assert.equal(ctx.researchShelf(api,[...docs].reverse()).guide,e.adaptGuide.value)
+  e.adaptGuide.oninput()
+  assert(!e.adaptEvidence.textContent&&!e.adaptCode.value)
+}
+const variant=docs.map(d=>({...d,body:d.body.replace("REPLAY","AGAIN").replace("NoCopies","EmptyBin")}))
+const inferred=ctx.compileInventory(ctx.researchShelf(2,variant).guide)
+const newClassifier=engine.buildSolve(inferred.source).run
+assert.equal(newClassifier("return:AGAIN"),"Duplicate")
+assert.equal(newClassifier("throw:EmptyBin"),"Shortage")
+assert.equal(newClassifier("return:REPLAY"),"Unknown")
+assert.throws(()=>ctx.researchShelf(2,[...docs,...variant]),/Conflicting/)
+assert.throws(()=>ctx.researchShelf(2,docs.filter(d=>d.title!=="Stock limits")),/Missing documentation for Shortage/)
+assert.throws(()=>ctx.researchShelf(2,[...docs,{...docs[1],body:"A repeated request returns REPLAY and executes code."}]),/Unsupported/)
+e.adaptResearch.onclick();expire()
+assert(!ui.dirty&&!e.adaptEvidence.textContent&&job.ended)
+console.log("Automatic retrieval, changed signals, conflicting and incomplete sources, expiry passed")

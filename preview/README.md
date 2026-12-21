@@ -330,3 +330,9 @@ The compiler receives only four lines. The version is a label. A rule names Rese
 Guide edits invalidate scores. Clear, tab reset, page exit and a 15-minute inactivity timer discard the guide and output. No connection or project save is required for the exercise once the signed-in page and worker assets are loaded.
 
 Run `node preview/adaptation-test.mjs` with Node 24 and Python 3 with sqlite3. The test also changes the vocabulary, checks cleanup and runs an independent temporary SQLite fixture. SQLite serializes two buyers for one copy. The adapter classifies simulated API replies derived from the outcomes. The database and quantity validation are test infrastructure.
+
+## Phase 47 · Automatic lookup for Shelf reservations
+
+In Code → Learn from an inventory guide, choose Shelf v1 or v2 and press Find rules and test code. The starting classifier knows success. The lookup compares that knowledge with three required outcomes, searches bundled take documentation for the chosen version, checks success and fills in shortage and duplicate handling. Review the supporting sentences, editable guide, generated JavaScript and eight individual results. Changing the API keeps the old guide for a deliberate mismatch test. Run lookup again to refresh it.
+
+This local exercise recognizes a limited set of English phrases. Missing required evidence, conflicting recognized rules and ambiguous signals stop generation. Unrecognized sentences can be skipped. It cannot interpret arbitrary manuals or search the web. Evidence clears with edits, reset and expiry. Run node preview/adaptation-test.mjs from the repository root for both versions, changed reply codes, missing and conflicting sources and cleanup checks.
