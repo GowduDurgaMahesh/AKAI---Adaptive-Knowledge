@@ -149,3 +149,20 @@ await offer(raw);approve();clock+=900001
 const count=sent.length;await send.onclick()
 assert(trial.hidden&&!ok.checked&&sent.length===count)
 console.log("Paired HTTP checks, tie, gain, regression, invalid draft, scope, consent and expiry passed")
+
+const originalGuided="function solve(data){return data.ok}"
+const actualCases=ctx.fetchTrialCases()
+const mismatch=ctx.numericFetchMismatch(originalGuided,actualCases)
+assert.equal(mismatch.length,16)
+assert(mismatch.every(r=>r.actual===undefined&&!r.ok))
+assert.equal(ctx.numericFetchMismatch("function solve(data){return data.ok || true}",actualCases),null)
+assert.equal(ctx.numericFetchMismatch(originalGuided,[{input:{ok:true},expected:true}]),null)
+paired.clear();await offer(raw)
+await runTrial("function solve(data){return data >= 200 && data < 300}")
+approve();const last=send.onclick()
+finish({path:"solution.js",content:originalGuided});await last
+assert.match(report.textContent,/16\/16.*0\/16/)
+assert.match(el("trialResults").textContent,/Input mismatch/)
+assert.equal(sent.at(-1).includes("200 through 299"),true)
+assert(!sent.at(-2).includes("200 through 299"))
+console.log("Captured Fetch drafts replayed: 16/16 baseline, 0/16 numeric input mismatch")
