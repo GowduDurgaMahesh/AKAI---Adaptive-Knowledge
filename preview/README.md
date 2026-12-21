@@ -402,3 +402,7 @@ After retrieving the Fetch passage and before starting a model request, use Repl
 In Project workflow, load BookNest in an empty tab, select Automatically continue local steps and start the local workflow. Review the six documents and visit all three screens. Confirm design approval to fill missing files and run static, privacy and release checks. If there are no blockers, AKAI tests the supported template in isolation. A pass opens Delivery if you are still in Testing. A failed or unsupported test stays in Testing for review.
 
 Pause stops an automatic test. Resume can retry it. Manual mode remains the default. AI requests, proposed edits, packaging and deployment stay under user control. Run `node preview/workflow-test.mjs` to check transitions and approval gates with local fixtures.
+
+## Phase 56 — Workflow history
+
+Open Project workflow and start a workflow. Workflow history shows the last 12 local milestones with tab-local clock times, newest first. Pausing keeps the history visible. Clear history removes these entries without changing the project or stopping checks. Restarting the page or resetting the project clears the list. Entries contain fixed labels only and are excluded from project saves. Check current workflow status before delivery because earlier results can become outdated.

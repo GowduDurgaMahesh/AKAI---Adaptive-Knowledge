@@ -89,6 +89,7 @@ nav{flex-wrap:wrap}
 #workflow{padding:16px;border-radius:12px;background:var(--soft)}
 #workflow .output{max-height:170px;overflow:auto;background:var(--panel)}
 #flowError{background:var(--panel);padding:10px;border-left:4px solid #c85545;overflow-wrap:anywhere}
+#flowEvents{font-size:14px;line-height:1.8;margin:8px 0;font-variant-numeric:tabular-nums}
 #flowReport{font-size:.93rem}
 #flowStages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #flowStages span{background:var(--panel);border-radius:8px;padding:7px 10px;font-size:.8rem;overflow-wrap:anywhere}
@@ -121,12 +122,34 @@ header{padding:10px 22px;min-height:64px}
 .mark{width:31px;height:31px;color:var(--accent);display:block}
 header button,#menuToggle{display:inline-flex;align-items:center;justify-content:center;background:transparent;min-height:38px;border:1px solid transparent;font-size:14px;padding:6px 10px;color:var(--muted)}
 #exit{border-color:var(--line);border-radius:22px;padding-inline:16px}
-#intro{text-align:center;max-width:620px;margin:19vh auto 0;padding:0 20px}
-#intro .mark,#welcome .mark{width:49px;height:49px;margin:0 auto 22px}
+#intro{text-align:center;max-width:620px;margin:clamp(32px,12svh,135px) auto 0;padding:0 20px}
+/* The star sits inside a small glass orb. Its light stays behind the artwork. */
+#intro,#welcome{text-wrap:balance}
+.orb{
+ display:grid;place-items:center;position:relative;isolation:isolate;margin:0 auto 24px;
+ width:78px;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(ellipse 46% 20% at 42% 9%,#fff9,transparent 92%),
+ radial-gradient(circle at 60% 76%,var(--wine),transparent 60%),
+ radial-gradient(circle at 35% 25%,var(--blush),var(--crimson) 32%,var(--rose) 56%,var(--wine) 84%);
+ box-shadow:inset 0 1px 2px var(--petal),inset 0 -2px 5px var(--blush),0 12px 32px var(--halo)
+}
+#intro .orb{width:96px}
+.orb:before{content:"";position:absolute;inset:-110% -100%;background:radial-gradient(ellipse closest-side,var(--halo),transparent);z-index:-1;pointer-events:none}
+.orb:after{content:"";position:absolute;inset:33% -27%;border:1px solid #ff6b7a80;border-top-color:transparent;border-bottom-color:var(--blush);border-radius:50%;transform:rotate(-22deg)}
+#intro .mark,#welcome .mark{width:48%;height:auto;color:white;filter:drop-shadow(0 2px 5px var(--rose))}
+#intro .tag{font-size:11px;letter-spacing:.13em;padding:5px 14px;border:1px solid var(--edge)}
+#intro h1{margin:18px auto;font-weight:650}
+#intro p{line-height:1.5}
+@keyframes drift{50%{transform:translateY(-5px) rotate(4deg)}}
+@media(prefers-reduced-motion:no-preference){
+ .orb{animation:drift 4s ease-in-out 1}
+ button,#flowMenu>summary,#studio.chatting #desk #compose{transition:background-position .35s ease,box-shadow .2s,border-color .2s,transform .15s}
+ button:enabled:active{transform:scale(.97)}
+}
 #intro p{margin:0 auto 28px;color:var(--muted);max-width:42ch}
 #start{border-radius:30px;padding:13px 26px}
 #message,footer{text-align:center;padding:8px 15px;margin:0;font-size:12px;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
-#intro:not([hidden])~footer{margin-top:15vh}
+#intro:not([hidden])~footer{margin-top:8vh}
 #studio{grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;min-height:calc(100dvh - 135px);border-top:1px solid var(--line)}
 #studio.menuOpen{grid-template-columns:262px minmax(0,1fr)}
 #side{background:var(--rail);border-right:1px solid var(--line);padding:20px 14px;gap:3px;align-content:start;overflow-wrap:anywhere}
@@ -189,17 +212,18 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
  #message,footer{font-size:11px}
  #history{max-height:46dvh}
 }
-/* Five crimson tones shared by both themes */
+/* Crimson palette and rose highlight */
 body{
- --blush:#bb2646;--rose:#810f2b;--crimson:#a30e32;--ruby:#610a22;--wine:#400817;
+ --blush:#FF6B7A;--rose:#8F001A;--crimson:#D4193C;--ruby:#540012;--wine:#2B010B;--petal:#FFE7EA;
+ --ring:var(--crimson);--halo:#ff6b7a25;--rim:#ffffff75;
  --accent:var(--ruby);--soft:color-mix(in srgb,var(--blush) 8%,white);--rail:#fff;--line:#eae6e7;
  --title:var(--wine);--edge:color-mix(in srgb,var(--rose) 22%,white);
  --glow:0 8px 26px #58091e0c;--capsule:999px
 }
 body.dark{
- --panel:#111113;--bg:#111113;--rail:#0a0a0b;--ink:#fafafa;--muted:#c5bfc1;
- --line:#302e30;--soft:color-mix(in srgb,var(--wine) 85%,black);--accent:#f7e9ed;
- --title:#fff;--edge:var(--rose);--glow:0 8px 28px #0003
+ --panel:#100d10;--bg:#100d10;--rail:#0b080a;--ring:var(--blush);--halo:#d4193c40;--rim:#ffb0bd35;--ink:#fafafa;--muted:#c5bfc1;
+ --line:#34262c;--soft:color-mix(in srgb,var(--wine) 85%,black);--accent:var(--petal);
+ --title:#fff;--edge:#673040;--glow:0 8px 28px #0003
 }
 .brand,.mark{color:var(--crimson)}
 .dark .brand{color:#fff}.dark .mark{color:var(--blush)}
@@ -229,11 +253,11 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
  position:relative;background:var(--panel);border:1px solid var(--edge);
  border-radius:var(--capsule);padding:10px 70px 10px 26px;box-shadow:var(--glow)
 }
-#studio.chatting #desk #compose:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+#studio.chatting #desk #compose:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px var(--halo),var(--glow)}
 #compose textarea{field-sizing:content;height:auto;min-height:44px;max-height:180px;resize:none;padding:10px 0;overflow:auto;border-radius:0;background:none}
 @supports not (field-sizing:content){#compose textarea{height:44px}}
-#studio.chatting #compose:has(textarea:not(:placeholder-shown)){border-radius:32px}
-#studio.chatting:not(.conversation) #compose:has(#follow[open]){border-radius:32px}
+#studio.chatting #desk #compose:has(textarea:not(:placeholder-shown)){border-radius:32px}
+#studio.chatting:not(.conversation) #desk #compose:has(#follow[open]){border-radius:32px}
 #firstBrief:not(:empty)+#follow[open]{border-top:1px solid var(--line)}
 #compose #follow summary{position:absolute;z-index:1;top:calc(100% + 10px);left:14px;padding:6px 14px;border-radius:var(--capsule);background:var(--soft)}
 #studio.chatting #desk #controls{
@@ -267,10 +291,42 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #briefPassages section{border-left:3px solid var(--edge);padding-left:12px}
 #briefPassages p{font-size:14px;margin:5px 0}
 #briefGuides small{font-size:13px}
+/* Raised capsules and liquid fill */
+:focus-visible{outline-color:var(--ring)}
+#theme,#menuToggle,#flowMenu>summary,#compose #follow summary{
+ border:1px solid var(--edge);box-shadow:inset 0 1px var(--rim);
+ background:linear-gradient(var(--soft),var(--panel))
+}
+#side #views button[aria-pressed=true],#side #views button[aria-pressed=true]:hover,
+#start.primary,#start.primary:hover,#studio.chatting #desk #send:enabled,
+#studio.chatting #desk #send:enabled:hover{
+ color:white;border-color:transparent;
+ background:radial-gradient(ellipse 90% 54% at 50% 100%,var(--crimson) 95%,transparent 100%),
+ linear-gradient(var(--crimson),var(--rose) 50%,var(--ruby));
+ background-size:100% 210%;background-position:50% 0;
+ box-shadow:inset 0 1px 1px #ffbdc7aa,inset 0 -1px 2px #ff6b7a55,0 5px 18px #8f001a26
+}
+#start.primary:hover,#studio.chatting #desk #send:enabled:hover,#side #views button[aria-pressed=true]:hover{background-position:50% 100%}
+#views button[aria-pressed=false] {border:1px solid transparent}
+#views button[aria-pressed=false]:hover,#theme:hover,#menuToggle:hover,#flowMenu>summary:hover{border-color:var(--ring)}
+#studio.chatting #desk #compose:not(:focus-within){
+ background:linear-gradient(170deg,var(--soft),var(--panel) 70%);
+ box-shadow:inset 0 1px var(--rim),var(--glow)
+}
+#studio.chatting #desk #send:disabled{background:var(--soft);border:1px solid var(--edge);color:var(--muted)}
+#compose textarea::placeholder{color:var(--muted)}
+#compose #follow summary{padding:4px 13px}
+@media(max-width:520px){
+ #intro .orb{width:80px}
+ #welcome .orb{width:66px}
+ #intro p{font-size:16px}
+ #theme,#exit,#menuToggle{min-height:40px}
+ #menuToggle{width:40px}
+}
 </style></head>
 <body class="dark"><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Light mode</button><button id="exit" hidden>Sign out</button></div></header>
-<div id="intro"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg><span class="tag">INVITATION ONLY</span>
+<div id="intro"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><span class="tag">INVITATION ONLY</span>
 <h1>What would you like to build?</h1>
 <p>Chat with AKAI to plan your project, design screens and test a prototype.</p>
 <button class="primary" id="start" hidden>Continue with GitHub</button></div>
@@ -359,6 +415,10 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <small>After document review, open an existing design for approval. After approval, fill missing files, check code and privacy, and test supported templates in isolation. Each AI request, source change proposal and release requires your review.</small>
 <p class="sub" id="flowIntro"></p>
 <details><summary>Try all six workspaces without AI</summary><p>BookNest includes six editable documents and a three-screen design. Load it in an empty tab, start the local workflow, review each document and approve the sample design to build. Run the isolated flow test before packaging.</p><button id="auditSample">Load BookNest demo</button><small>Uses a fixed template. Passing the checks does not certify security, train a language model or publish a site.</small></details>
+<details id="flowHistory" hidden><summary>Workflow history</summary>
+<small>Last 12 events in this tab, newest first. No project text is recorded.</small>
+<div id="flowEvents" class="output"></div>
+<button id="flowClear" type="button">Clear history</button></details>
 <div class="stack" id="flowBody" hidden>
 <div id="flowStages" aria-label="Workflow progress">
 <span>01 · Planning<b id="flowStage0"></b></span><span>02 · Design<b id="flowStage1"></b></span><span>03 · Code<b id="flowStage2"></b></span>
@@ -406,7 +466,7 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <div id="taskHits" class="stack"></div>
 </section>
 <div id="chatPane" class="stack">
-<div id="welcome"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg><h2>What would you like to build?</h2><p class="sub">Start with a public project brief. You can ask follow-up questions here.</p></div>
+<div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>What would you like to build?</h2><p class="sub">Start with a public project brief. You can ask follow-up questions here.</p></div>
 <div id="history" role="log" aria-label="Conversation"></div>
 <div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
@@ -781,4 +841,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=4"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=35"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=5"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=3"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./check.js?v=35"></script><script src="./chat-shell.js?v=1"></script></body></html>

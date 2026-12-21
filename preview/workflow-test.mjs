@@ -56,3 +56,27 @@ for(const mode of ["manual","blocked","proposal","AI"]){
   assert.equal(f.calls.length,mode==="proposal"?0:4)
 }
 console.log("11 workflow scenarios passed")
+{
+  const f=fixture()
+  const log=()=>f.el("flowEvents").textContent
+  f.el("goal").value="PRIVATE_FIXTURE"
+  f.review();f.approve();f.finish(true)
+  assert.match(log().split("\n")[0],/Local test passed/)
+  assert.match(log(),/Design approved/)
+  assert.doesNotMatch(log(),/PRIVATE_FIXTURE/)
+  for(let i=0;i<8;i++){f.el("flowPause").click();f.el("flowStart").click()}
+  assert.equal(log().split("\n").length,12)
+  f.el("flowClear").click()
+  assert.equal(log(),"");assert.equal(f.wf.active,true)
+  f.el("flowPause").click()
+  assert.match(log(),/paused/)
+  f.wf.reset()
+  assert.equal(log(),"");assert.equal(f.el("flowHistory").hidden,true)
+}
+for(const blocked of [0,1]){
+  const f=fixture(true,blocked)
+  f.review();f.approve()
+  if(!blocked)f.finish(false)
+  assert.match(f.el("flowEvents").textContent,blocked?/Delivery blocked/:/did not pass/)
+}
+console.log("Workflow history ordering, privacy, limit, clearing, reset and failure checks passed")
