@@ -25,6 +25,90 @@ function trackerSpec(name,raw){
   return {name,fields}
 }
 
+function trackerValidate(fields,rows){
+  const valid=(v,i)=>{
+    switch(fields[i].type){
+      case "text":return typeof v==="string"&&v.length<=120&&!!v.trim()
+      case "date":return v===""||typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&v>="0001-01-01"&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
+      case "check":return typeof v==="boolean"
+      case "money":return Number.isSafeInteger(v)&&v>=0&&v<=99999999900
+      case "count":return Number.isSafeInteger(v)&&v>=0&&v<=999999999
+    }
+  }
+  if(!Array.isArray(rows)||rows.length>500||!rows.every(row=>Array.isArray(row)&&row.length===fields.length&&row.every(valid)))throw Error("Invalid record values, dates or field count.")
+}
+
+function trackerTransfer(spec){
+  const {fields}=spec
+  const risky=/^[\s\uFEFF]*[=+@\-＝＋＠－']|^[\t\r\n]/
+  const quote=v=>'"'+String(v).replaceAll('"','""')+'"'
+  function encode(rows,type){
+    if(type==="json")return JSON.stringify({version:1,spec,rows})
+    const lines=[fields.map(f=>quote(f.label)).join(",")]
+    for(const row of rows)lines.push(row.map((v,i)=>{
+      if(fields[i].type==="money")return (v/100).toFixed(2)
+      if(fields[i].type==="text")return quote(risky.test(v)?"'"+v:v)
+      return String(v)
+    }).join(","))
+    return lines.join("\r\n")
+  }
+  function csv(text){
+    const table=[]
+    let row=[],cell="",quoted=false,closed=false
+    function end(){
+      if(row.length>=fields.length||cell.length>121)throw Error("Extra column or field too long.")
+      row.push(cell);cell="";closed=false
+    }
+    for(let i=0;i<text.length;i++){
+      const c=text[i]
+      if(quoted){
+        if(c!=='"')cell+=c
+        else if(text[i+1]==='"'){cell+='"';i++}
+        else{quoted=false;closed=true}
+      }else if(c===",")end()
+      else if(c==="\n"||c==="\r"){
+        if(c==="\r"&&text[i+1]==="\n")i++
+        end();table.push(row);row=[]
+        if(table.length>501)throw Error("Maximum 500 records.")
+      }else if(closed)throw Error("Unexpected text after a closing quote.")
+      else if(c==='"'){
+        if(cell)throw Error("Invalid CSV quote.")
+        quoted=true
+      }else cell+=c
+      if(cell.length>121)throw Error("Field too long.")
+    }
+    if(quoted)throw Error("Unclosed CSV quote.")
+    if(row.length||cell||closed){end();table.push(row)}
+    if(JSON.stringify(table.shift())!==JSON.stringify(fields.map(f=>f.label)))throw Error("CSV headers must match the current fields in order.")
+    return table.map((r,n)=>r.map((v,i)=>{
+      switch(fields[i].type){
+        case "text":return v.startsWith("'")&&risky.test(v.slice(1))?v.slice(1):v
+        case "date":return v
+        case "check":if(/^(true|false)$/i.test(v))return v.toLowerCase()==="true";break
+        case "money":if(/^\d{1,9}(?:\.\d{1,2})?$/.test(v))return Math.round(Number(v)*100);break
+        case "count":if(/^\d{1,9}$/.test(v))return Number(v)
+      }
+      throw Error("Invalid "+fields[i].label+" in record "+(n+1)+".")
+    }))
+  }
+  function decode(raw){
+    if(raw.length>2500000||new TextEncoder().encode(raw).length>2500000)throw Error("File too large.")
+    const text=raw.replace(/^\uFEFF/,"")
+    const json=text.trimStart().startsWith("{")
+    let rows
+    if(json){
+      let obj
+      try{obj=JSON.parse(text)}catch{throw Error("Invalid JSON backup.")}
+      if(obj.version!==1||JSON.stringify(obj.spec?.fields)!==JSON.stringify(fields))throw Error("The backup fields or version do not match.")
+      rows=obj.rows
+    }else rows=csv(text)
+    if(!Array.isArray(rows)||!rows.length||rows.length>500)throw Error("Import between 1 and 500 records.")
+    trackerValidate(fields,rows)
+    return rows
+  }
+  return {encode,decode}
+}
+
 // One named snapshot per browser origin and app context. Never enumerate other keys.
 function trackerDevice(name,context){
   const key="akai.tracker.v1."+context+"."+name
@@ -44,16 +128,7 @@ function trackerDevice(name,context){
       const spec=trackerSpec(name,fields.map(f=>f.label+":"+f.type).join(","))
       if(data.version!==1||JSON.stringify(spec)!==JSON.stringify(data.spec)||
         (expected&&JSON.stringify(spec)!==JSON.stringify(expected)))throw Error()
-      const valid=(v,i)=>{
-        switch(fields[i].type){
-          case "text":return typeof v==="string"&&v.length<=120&&!!v.trim()
-          case "date":return v===""||typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&v>="0001-01-01"&&new Date(v).toISOString().slice(0,10)===v
-          case "check":return typeof v==="boolean"
-          case "money":return Number.isSafeInteger(v)&&v>=0&&v<=99999999900
-          case "count":return Number.isSafeInteger(v)&&v>=0&&v<=999999999
-        }
-      }
-      if(!Array.isArray(data.rows)||data.rows.length>500||!data.rows.every(row=>Array.isArray(row)&&row.length===fields.length&&row.every(valid)))throw Error()
+      trackerValidate(fields,data.rows)
       prior=raw
       return {spec,rows:data.rows}
     }catch{throw Error("Saved data is damaged or has different fields. The device copy was left unchanged.")}
@@ -94,6 +169,8 @@ function mountTracker(root,spec,store,initial=[]){
     enable.textContent=device.known?"Resume device saving":"Enable device saving"
   }
   function persist(){
+    if(exportType)clearTransfer()
+    if(pending){invalidate();info.textContent="Records changed. Preview the import again."}
     if(!saving)return
     try{
       device.save(spec,rows)
@@ -108,9 +185,10 @@ function mountTracker(root,spec,store,initial=[]){
     saving=false;status("Saving paused. New changes are temporary. The device copy remains.")
   })
   const restore=button("Open device copy",()=>{
-    if((draft()||rows.length)&&!confirm("Replace this view with the saved records? Unsaved changes will be lost."))return
+    if((draft()||rows.length||data.value)&&!confirm("Replace this view with the saved records? Unsaved changes will be lost."))return
     try{
       const saved=device.load(spec)
+      clearTransfer()
       rows.splice(0,rows.length,...saved.rows)
       reset();selected=null;search.value="";saving=false;show(overview)
       status("Device copy opened. Resume device saving to keep new changes.")
@@ -275,13 +353,85 @@ function mountTracker(root,spec,store,initial=[]){
     if(!editing)search.value=""
     persist();reset();inspect(values,from)
   }
+  const transfer=trackerTransfer(spec),panel=make("details"),tools=make("div"),buttons=make("div")
+  const picker=make("input"),data=make("textarea"),info=make("p"),sample=make("pre")
+  const apply=button("Replace records",()=>replace()),append=button("Append records",()=>replace(true))
+  const download=button("Download file",()=>{
+    if(!exportType)return
+    const url=URL.createObjectURL(new Blob([data.value],{type:exportType==="csv"?"text/csv;charset=utf-8":"application/json"}))
+    const a=make("a")
+    a.href=url;a.download="tracker."+exportType;a.click()
+    setTimeout(()=>URL.revokeObjectURL(url),10000)
+  })
+  let pending=null,exportType="",reading=0
+  function invalidate(){
+    reading++;pending=null;exportType=""
+    sample.textContent=info.textContent=""
+    apply.hidden=append.hidden=download.hidden=true
+  }
+  function clearTransfer(){invalidate();data.value=picker.value=""}
+  function offer(type){
+    if(data.value&&!exportType&&!confirm("Discard the current import text and prepare an export?"))return
+    clearTransfer()
+    if(!rows.length){info.textContent="Add a record before exporting.";return}
+    data.value=transfer.encode(rows,type)
+    exportType=type;download.hidden=false
+    info.textContent=type.toUpperCase()+" ready · All "+rows.length+" records included, regardless of search. Keep this file private."
+  }
+  function preview(){
+    invalidate()
+    try{
+      const incoming=transfer.decode(data.value)
+      pending={incoming,original:JSON.stringify(rows),raw:data.value}
+      const combined=rows.length+incoming.length
+      info.textContent="Incoming "+incoming.length+" · Current "+rows.length+" · "+(combined>500?"Append exceeds 500.":"After append "+combined+". Duplicates are kept.")+" Review up to three rows below."
+      sample.textContent=incoming.slice(0,3).map(r=>r.map((v,i)=>fields[i].label+" · "+format(v,fields[i].type)).join("  |  ")).join("\n")
+      apply.hidden=false;append.hidden=combined>500
+    }catch(e){info.textContent=e.message+" Records unchanged."}
+  }
+  function replace(add=false){
+    if(!pending||pending.original!==JSON.stringify(rows)||pending.raw!==data.value){
+      invalidate();info.textContent="Data changed. Preview the import again.";return
+    }
+    if(draft()){info.textContent="Save or cancel your unfinished form first.";return}
+    const incoming=pending.incoming
+    if(add&&incoming.length+rows.length>500)return
+    if(!confirm((add?"Append "+incoming.length+" records?":"Replace "+rows.length+" records with "+incoming.length+" imported records?")+" Device saving will pause. The saved copy stays unchanged."))return
+    saving=false
+    rows.splice(add?rows.length:0,add?0:rows.length,...incoming)
+    clearTransfer();selected=null;search.value="";reset();show(overview)
+    status("Import complete · "+rows.length+" total. Changes are temporary until you enable device saving.")
+  }
+  data.rows=5;data.autocomplete="off";data.spellcheck=false
+  data.setAttribute("aria-label","CSV or JSON data");data.placeholder="Paste CSV or JSON here, or choose a local file"
+  data.oninput=()=>{invalidate();picker.value=""}
+  picker.type="file";picker.accept=".csv,.json";picker.setAttribute("aria-label","Local CSV or JSON file")
+  picker.onchange=async()=>{
+    const file=picker.files?.[0]
+    invalidate();data.value=""
+    const token=reading
+    if(!file)return
+    if(file.size>2500000){info.textContent="File exceeds 2.5 MB.";return}
+    try{
+      const raw=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())
+      if(reading!==token)return
+      data.value=raw;preview()
+    }catch{if(reading===token)info.textContent="Cannot read this file. Choose UTF-8 CSV or JSON."}
+  }
+  info.setAttribute("role","status")
+  tools.className=buttons.className="recordActions"
+  tools.append(button("Export CSV",()=>offer("csv")),button("Export JSON",()=>offer("json")),download)
+  buttons.append(button("Preview import",preview),append,apply,button("Clear transfer",clearTransfer))
+  panel.className="transfer"
+  panel.append(make("summary","Import and export"),make("small","Local files only · 500 records · 2.5 MB. JSON keeps exact values. CSV uses rupees, YYYY-MM-DD and true/false. Formula-like text is prefixed with an apostrophe."),make("p","CSV columns · "+fields.map(f=>f.label).join(", ")),tools,picker,data,info,sample,buttons)
+  clearTransfer()
   search.oninput=filter
-  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,storage);show(overview,false)
-  return ()=>rows.length>0||draft()
+  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,panel,storage);show(overview,false)
+  return ()=>rows.length>0||draft()||!!data.value
 }
 function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;background:#100d10;color:#fff;font:16px/1.5 system-ui;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>'+trackerSpec.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;background:#100d10;color:#fff;font:16px/1.5 system-ui;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
 }
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
