@@ -20,7 +20,10 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
     el("message").textContent="Model changed. Review the recipient and consent again."
   }
   let revision=0,reviewed=new Set(),routing=[]
-  const blocked=()=>docs().length>0&&(reviewed.size!==6||docs().some(d=>!d.trim()))
+  const blocked=()=>{
+    const drafts=docs()
+    return akaiCore.reviewBlocked(drafts.length,reviewed.size,drafts.some(d=>!d.trim()))
+  }
   function invalidate(from=0){
     revision++
     for(const i of reviewed)if(i>=from)reviewed.delete(i)

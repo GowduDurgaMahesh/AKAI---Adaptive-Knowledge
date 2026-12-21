@@ -26,13 +26,8 @@ function readPolicy(text,kind){
 function synthesizeRule(kind,text){
   const spec=readPolicy(text,kind),http=kind==="fetch"
   const cases=[]
-  if(http){
-    for(let status=100;status<=599;status++)
-      cases.push({input:[status],expected:spec.accept.includes(status)?"accept":spec.retry.includes(status)?"retry":"reject"})
-  }else{
-    for(let stock=0;stock<=100;stock++)for(let qty=0;qty<=101;qty++)
-      cases.push({input:[stock,qty],expected:qty>=1&&qty<=Math.min(stock,spec.limit)})
-  }
+  if(http)for(let status=100;status<=599;status++)
+    cases.push({input:[status],expected:spec.accept.includes(status)?"accept":spec.retry.includes(status)?"retry":"reject"})
   // General guide policy first. Counterexamples narrow the successful
   // intervals, add retry intervals or infer a missing quantity bound.
   let ranges=[[200,299,"accept"]],cap=null
@@ -46,32 +41,37 @@ function synthesizeRule(kind,text){
     return ['function classifyStatus(status) {','  if (!Number.isInteger(status)) return "reject"',...lines,'  return "reject"','}'].join("\n")
   }
   const steps=[]
+  if(!http){
+    const total=101*102
+    for(let attempt=0;attempt<2;attempt++){
+      const {passed,stock,quantity}=akaiCore.quantityTrial(spec.limit,cap??100)
+      const step={passed,total,source:emit()}
+      steps.push(step)
+      if(passed===total)return {steps,spec,source:step.source,predict}
+      cap=quantity-1
+      step.reason="Stock "+stock+", quantity "+quantity+" gave true instead of false. Cap each request at "+cap+"."
+    }
+    return {steps,spec,source:null}
+  }
   for(let attempt=0;attempt<3;attempt++){
     const failed=cases.filter(c=>predict(c.input)!==c.expected)
     const step={passed:cases.length-failed.length,total:cases.length,source:emit()}
     steps.push(step)
     if(!failed.length)return {steps,spec,source:step.source,predict}
     const first=failed[0]
-    step.reason=(http?"HTTP "+first.input[0]:"Stock "+first.input[0]+", quantity "+first.input[1])+" gave "+predict(first.input)+" instead of "+first.expected+"."
-    if(!http){
-      const rejected=failed.filter(c=>!c.expected)
-      if(!rejected.length)break
-      cap=rejected.reduce((min,c)=>Math.min(min,c.input[1]),Infinity)-1
-      step.reason+=" Cap each request at "+cap+"."
-    }else{
-      const target=first.expected
-      const fixes=new Set(failed.filter(c=>c.expected===target).map(c=>c.input[0]))
-      const next=[]
-      for(let n=100;n<=599;n++){
-        const value=fixes.has(n)?target:predict([n])
-        if(value==="reject")continue
-        const last=next.at(-1)
-        if(last&&last[1]===n-1&&last[2]===value)last[1]=n
-        else next.push([n,n,value])
-      }
-      ranges=next
-      step.reason+=" Reclassify "+fixes.size+" status code(s) as "+target+"."
+    step.reason="HTTP "+first.input[0]+" gave "+predict(first.input)+" instead of "+first.expected+"."
+    const target=first.expected
+    const fixes=new Set(failed.filter(c=>c.expected===target).map(c=>c.input[0]))
+    const next=[]
+    for(let n=100;n<=599;n++){
+      const value=fixes.has(n)?target:predict([n])
+      if(value==="reject")continue
+      const last=next.at(-1)
+      if(last&&last[1]===n-1&&last[2]===value)last[1]=n
+      else next.push([n,n,value])
     }
+    ranges=next
+    step.reason+=" Reclassify "+fixes.size+" status code(s) as "+target+"."
   }
   return {steps,spec,source:null}
 }

@@ -44,10 +44,8 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
   const review=el("deliveryConsent"),status=el("deliveryStatus"),panel=el("deliveryResults")
   let checked=null,changed=false,packaged=false
   function reason(){
-    if(!designer.approved)return "Review and approve your design first."
-    if(coder.stale)return "The design changed. Rebuild your files in Code first."
-    if(coder.pending)return "Apply or discard the proposed file in Code first."
-    return ""
+    return ["","Review and approve your design first.","The design changed. Rebuild your files in Code first.",
+      "Apply or discard the proposed file in Code first."][akaiCore.releaseReason(designer.approved,coder.stale,coder.pending)]
   }
   function sync(){
     const why=reason()
@@ -66,11 +64,12 @@ function createDelivery(el,designer,coder,busy,open,makeHandover,requirements,ru
     panel.hidden=!checked
     const ready=runtime.passed
     el("releaseFlow").textContent=ready?"Flow test passed for the current files.":runtime.running?"Flow test running…":"Pass the isolated flow test before packaging. Custom HTML and app scripts are unsupported."
-    el("releaseRun").disabled=locked||!checked||!!checked.blocks||runtime.running
-    if(!ready||!checked||checked.blocks){review.checked=false;packaged=false}
-    review.disabled=locked||!checked||!!checked.blocks||!ready
-    el("deliveryZip").disabled=review.disabled||!review.checked
-    el("deliveryBackup").disabled=locked||!checked||!!checked.blocks
+    const actions=akaiCore.releaseActions(locked,checked,checked?.blocks,runtime.running,ready,review.checked)
+    el("releaseRun").disabled=!(actions&1)
+    if(!ready||!checked||checked.blocks||runtime.running){review.checked=false;packaged=false}
+    review.disabled=!(actions&2)
+    el("deliveryZip").disabled=!(actions&4)
+    el("deliveryBackup").disabled=!(actions&8)
     status.textContent=why||(checked?
       checked.blocks?checked.blocks===1?"One blocking finding. Fix it and check again.":checked.blocks+" blocking findings. Fix them and check again.":
       checked.issues.length?checked.issues.length===1?"One item needs manual review before packaging.":checked.issues.length+" items need manual review before packaging.":
