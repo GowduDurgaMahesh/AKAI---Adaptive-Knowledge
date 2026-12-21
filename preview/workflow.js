@@ -96,6 +96,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     if(stage!=="results")return
     if(last.blocks){
       if(last.privacy==="Fix")return ["Privacy findings need attention","Inspect the flagged files before running checks again.","security","privacyRows","Review privacy findings"]
+      if(last.repair)return ["Loan rule suggestion",last.repair.reason,"repair","proposal","Preview loan repair"]
       if(last.testing==="Fix")return ["Static checks failed","Open the failed checks, review the affected files in Code and rerun checks.","testing","testResults","Inspect failed checks"]
       return ["Delivery blocked","Inspect the blocking findings before editing any files.","delivery","deliveryStatus","Inspect blockers"]
     }
@@ -118,6 +119,23 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
     const guide=guidance()
     if(!guide)return
     const [, ,view,id]=guide
+    if(view==="repair"){
+      const {repair,version,revision}=last
+      open("code")
+      coder.preview("rules.js",repair.value,()=>{
+        if(!active||state().busy||designer.revision!==revision||coder.version!==version+1||
+           step()!=="local"||coder.snapshot()["rules.js"]!==repair.value)return
+        record("Loan repair approved · Rechecking")
+        local(true)
+      })
+      if(coder.pending){
+        record("Loan repair previewed")
+        const note=el("flowProposal")
+        note.hidden=false
+        note.textContent=repair.reason+" Applying while the workflow is active reruns local checks and one isolated test if unblocked. Undo is available in Code."
+      }
+      return
+    }
     if(view==="retry"){
       record("Local retry requested")
       launchTest()
@@ -208,7 +226,7 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
       if(stage==="approve"&&automatic)status.textContent="Review every screen. Approval starts local checks and an isolated interaction test for supported templates."
     }
   }
-  function local(){
+  function local(retest=false){
     if(!active||state().busy||step()!=="local")return
     localError=false;last=null
     try{
@@ -221,8 +239,12 @@ function createWorkflow(el,{state,designer,coder,tester,privacy,delivery,runtime
         testing:tests.some(r=>r.state==="Fail")?"Fix":tests.some(r=>r.state==="Review")?"Review":"Passed",
         privacy:privacyResult.rows.some(r=>r.kind!=="Review")?"Fix":privacyResult.rows.length?"Review":"Checked",
         summary:"4 files · "+release.passed+"/"+release.total+" static checks passed · "+privacyResult.checked+"/4 files reviewed · "+release.blocks+" blocking findings"}
+      if(last.blocks&&last.testing==="Fix"&&last.privacy!=="Fix"&&typeof suggestLoanRepair==="function"){
+        last.repair=suggestLoanRepair(coder.snapshot(),designer.value)
+      }
       record(last.blocks?"Delivery blocked · Review findings":last.warnings?"Checks complete · Review warnings":"Checks complete · No blockers")
-      if(automatic&&!last.blocks)testLocally()
+      if(retest&&!last.blocks)launchTest()
+      else if(automatic&&!last.blocks)testLocally()
       else{
         open("delivery")
         el("deliveryStatus").scrollIntoView?.({block:"center"})

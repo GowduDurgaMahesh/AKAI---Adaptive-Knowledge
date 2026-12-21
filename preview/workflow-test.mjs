@@ -115,3 +115,42 @@ assert.equal(runtime.issue,"design")
 coder.version++;runtime.sync()
 assert.equal(runtime.issue,"")
 console.log("Recovery routing, busy guard, single retry, stale guidance, blockers and runtime reset passed")
+
+const source=name=>readFileSync(new URL("./"+name+".js",import.meta.url),"utf8")
+const loan=vm.runInNewContext(["acorn.min","builder","testing","runtime","workflow"].map(source).join("\n;\n")+"\n;({projectSource,suggestLoanRepair,createWorkflow,runtimePlan})")
+const design={brand:"BookNest",accent:"teal",screens:["list","detail","success"].map((layout,i)=>({layout,title:"Book",description:"Sample",action:i===1?"Check out":"Next",next:(i+1)%3,items:["Title"]}))}
+const original=loan.projectSource(design)
+const broken={...original,"rules.js":original["rules.js"].replace("allowed:false","allowed:true")}
+const suggest=files=>loan.suggestLoanRepair(files,design)
+assert.equal(suggest(broken).value,original["rules.js"])
+for(const files of [original,{...broken,"app.js":"custom"},{...broken,"rules.js":"malformed"},{...original,"rules.js":original["rules.js"].replaceAll("allowed:false","allowed:true")}])assert.equal(suggest(files),null)
+const shared={...broken,"rules.js":'function decide(input){\nif(input.action==="return" && !input.active)return {allowed:false,message:""}\nreturn {allowed:true,message:""}\n}'}
+assert.equal(suggest(shared),null)
+for(const mode of ["accept","pause","reject","stale","blocked"]){
+  const nodes={},el=id=>nodes[id]??={value:"",focus(){}}
+  const state={view:"code"},designer={approved:true,value:design,revision:1}
+  let files={...broken},candidate,tests=0,checks=0
+  const coder={version:1,snapshot:()=>files,fillMissing(){},preview(path,value,apply){
+    assert.equal(path,"rules.js");candidate={value,apply};coder.pending=true;wf.sync()
+  }}
+  const runtime={run(){tests++;runtime.passed=true}}
+  const wf=loan.createWorkflow(el,{state:()=>state,designer,coder,runtime,
+    tester:{run(){checks++;return [{state:files["rules.js"]===original["rules.js"]?"Pass":"Fail"}]}},
+    privacy:{run:()=>({rows:[],checked:4})},
+    delivery:{run(){const blocks=Number(checks===1||mode==="blocked");return {blocks,issues:Array(blocks),passed:22-blocks,total:22}}},
+    open(view){state.view=view;wf.sync()},refresh(){wf.sync()},sendBrief(){assert.fail()}})
+  wf.sync();el("flowStart").onclick()
+  assert.equal(el("flowRecover").textContent,"Preview loan repair")
+  el("flowRecover").onclick()
+  assert.equal(candidate.value,original["rules.js"])
+  assert.equal(files["rules.js"],broken["rules.js"])
+  assert.equal(tests,0)
+  if(mode==="pause")el("flowPause").onclick()
+  coder.pending=false
+  if(mode==="reject"){wf.sync();assert.equal(tests,0);continue}
+  if(mode==="stale")designer.revision++
+  files["rules.js"]=candidate.value;coder.version++;wf.sync();candidate.apply()
+  assert.equal(tests,Number(mode==="accept"))
+  assert.equal(checks,["accept","blocked"].includes(mode)?2:1)
+}
+console.log("Loan repair preview, scope, approval, pause, rejection, stale revision and retest passed")

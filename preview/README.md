@@ -410,3 +410,9 @@ Open Project workflow and start a workflow. Workflow history shows the last 12 l
 ## Phase 57 — Guided recovery
 
 Project workflow shows a suggested next step for the current revision. Review blocking findings, unsupported templates, screen links or rules in the relevant workspace. A stopped, incomplete or timed-out test offers a single local retry per click. The guide does not edit source, approve proposals or send AI requests. A passing BookNest run can still require privacy review. Use Review privacy findings to inspect device storage before packaging.
+
+## Phase 58 — Review a loan rule repair
+
+When a library template fails a static loan check, the workflow looks for one unambiguous boolean edit in rules.js. It compares six decisions without executing the file. Custom HTML or app scripts, ambiguous branches, multiple wrong loan decisions and edits affecting a second decision are excluded. Review intentional restrictions and messages yourself.
+
+Select Preview loan repair to inspect the source in Code. Discard keeps your original file. Applying and confirming while the workflow is active reruns checks and requests one isolated test if no blockers remain. Undo last proposal restores the previous file until another edit. Pausing suppresses the workflow retest. No release is approved automatically.
