@@ -447,3 +447,9 @@ Open Code → Build a tracker from a brief. Describe a task list, expense tracke
 The parser recognizes keywords and explicit field lists. Review the proposed schema because extra natural language requirements are not implemented automatically. Only reviewed names and fields enter the standalone HTML. The preview supports up to 500 temporary records, search, filtered totals, edits, completion and confirmed removal. Copy Standalone HTML source into an index.html file for offline use. Records and the raw brief are excluded. Reloading or leaving the page clears the tracker. It is separate from the guided workflow, project memory and release package.
 
 Run node preview/tracker-test.mjs to exercise the emitted scripts with a simulated document, including a custom reading log, exact monetary totals, rejected input, search, editing, removal and reset.
+
+## Phase 62 — Connected tracker screens
+
+Generate a tracker in Code. Overview shows totals for all records and the three most recent additions. Records shows search results and totals for the matching rows. Open Details from either list to edit or remove a record. New record opens the editor. While you have an unfinished entry, Resume draft or Resume edit brings you back to it. Replacing a draft, removing a record or cancelling an unfinished form requires confirmation.
+
+All four screens share one collection in memory. A filter survives viewing and editing. Adding a record clears the filter so the new entry is visible. The preview and standalone HTML use the same navigation code. Neither retains records after a reload or transfers them to another tab. Run node preview/tracker-test.mjs to verify navigation, draft recovery, filtered and full totals, editing, cancellation and cleanup.

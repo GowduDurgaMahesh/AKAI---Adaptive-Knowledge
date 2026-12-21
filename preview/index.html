@@ -344,6 +344,18 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 .tracker button{cursor:pointer;font-size:14px}
 .tracker button.primary{background:linear-gradient(#d4193c,#8f001a);border-color:#ff6b7a;color:white}
 .tracker button:disabled{opacity:.55}
+ .tracker [hidden]{display:none!important}
+.tracker section,.tracker section>div{min-width:0}
+.tracker section{display:grid;gap:12px}
+.tracker nav,.tracker .recordActions{display:flex;gap:6px;flex-wrap:wrap;padding:0;border:0;justify-content:flex-start}
+.tracker nav button{flex:1 1 auto;padding-inline:12px}
+.tracker nav button[aria-pressed=true]{background:linear-gradient(#b6092a,#700017);color:white;border-color:#ff6b7a}
+.tracker :is(h3,h4){margin:0;color:#fff}
+.tracker h4{font-size:1rem}
+.tracker .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px}
+.tracker .metrics>div{padding:14px 16px;background:#340c18;border-radius:22px;border:1px solid #693040}
+.tracker .metrics strong{display:block;font-size:1.35rem;color:white}
+.tracker .metrics span{color:#ffabb6}
 .tracker :focus-visible{outline:2px solid #ff6b7a;outline-offset:2px}
 </style></head>
 <body class="dark"><main>
@@ -719,7 +731,7 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 <h2>Coding workspace</h2>
 <details class="taskCard" id="trackerPanel"><summary>Build a tracker from a brief</summary>
 <div class="stack">
-<p class="sub">Create a standalone app locally. Try a task list, expense tracker or inventory, or specify your own fields. This draft stays separate from the project workflow.</p>
+<p class="sub">Create a local app with an overview, searchable records, details and an editor. Try a task list, expense tracker or inventory, or specify your own fields. This draft stays separate from the project workflow.</p>
 <label>Local app brief<textarea id="trackerBrief" autocomplete="off" rows="2" maxlength="800" placeholder="Build a task list called Study Plan"></textarea></label>
 <small>For custom apps, try “Build a tracker called Reading Log with fields: Book:text, Pages:count, Read:check”.</small>
 <div class="row"><button id="trackerPlan" class="primary">Review fields</button><button id="trackerClear">Clear tracker</button></div>
@@ -888,4 +900,4 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 </details>
 </div></section></div>
 <footer>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=1"></script><script src="./check.js?v=37"></script><script src="./chat-shell.js?v=1"></script></body></html>
+</main><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=3"></script><script src="./delivery.js?v=6"></script><script src="./workflow.js?v=9"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=4"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=1"></script><script src="./synthesis.js?v=1"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=2"></script><script src="./check.js?v=37"></script><script src="./chat-shell.js?v=1"></script></body></html>
