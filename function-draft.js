@@ -9,13 +9,26 @@ const draftNotes=new Map(Object.entries({
   text:"Treat user-provided text as plain data. Avoid interpreting it as markup.",
   rls:"Do not rely on client decisions for access control. Enforce row permissions at the database."
 }))
-function checkStandalone(path,source){
+function checkStandalone(path,source,instruction=""){
   const issues=[]
   if(path==="solution.js"){
     try{
       const tree=acorn.parse(source,{ecmaVersion:2023}),fn=tree.body[0]
       if(tree.body.length!==1||fn.type!=="FunctionDeclaration"||fn.id.name!=="solve"||fn.async||fn.generator||fn.params.length!==1||fn.params[0].name!=="data")
         issues.push("Return only function solve(data).")
+      if(/\bintegers?\b/i.test(instruction)){
+        const stack=[tree]
+        let guard=false
+        while(stack.length){
+          const node=stack.pop(),c=node.callee
+          if(node.type==="CallExpression"&&c?.type==="MemberExpression"&&c.object.name==="Number"&&["isInteger","isSafeInteger"].includes(c.property.name))guard=true
+          for(const part of Object.values(node)){
+            if(Array.isArray(part)){for(const item of part)if(item?.type)stack.push(item)}
+            else if(part?.type)stack.push(part)
+          }
+        }
+        if(!guard)issues.push("Review integer validation. No Number.isInteger or Number.isSafeInteger call found. Check fractional inputs explicitly.")
+      }
       const findings=privacyReview({"app.js":source}).rows.filter(r=>r.file==="app.js")
       if(findings.length)issues.push("Remove unsupported operations and external or stored data.")
       if(!/\breturn\b/.test(source))issues.push("Return a result explicitly.")
@@ -74,7 +87,7 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     if(id!==generation||!response||response.path!==body.path||typeof response.content!=="string")return
     lastPath=body.path;previous=goal.value.trim()
     result.value=response.content
-    issues=checkStandalone(body.path,response.content)
+    issues=checkStandalone(body.path,response.content,previous)
     el("soloFindings").textContent=lastPath+" · "+(issues.length?issues.join(" "):body.path==="solution.js"?"JavaScript parsed. Basic checks passed.":"Python format checks passed. Syntax was not compiled.")+" Behaviour is unverified. Review before use."
     el("soloOutput").hidden=false
     sync()
