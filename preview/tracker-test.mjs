@@ -13,8 +13,8 @@ const host=new Node("main")
 const css=readFileSync("preview/index.html","utf8").split('<style id="trackerStyles">')[1].split('</style>')[0]
 const doc={createElement:tag=>new Node(tag),getElementById:()=>({textContent:css}),querySelector:()=>host}
 let allow=true
-const ctx={document:doc,confirm:()=>allow}
-const api=vm.runInNewContext(readFileSync("preview/tracker.js","utf8")+"\n;({trackerDraft,trackerSpec,trackerHTML,createTracker})",ctx)
+const ctx={TextEncoder,document:doc,confirm:()=>allow}
+const api=vm.runInNewContext(readFileSync("preview/tracker.js","utf8")+"\n;({trackerDraft,trackerSpec,trackerHTML,trackerTransfer,createTracker})",ctx)
 const make=brief=>{
   const {name,fields}=api.trackerDraft(brief)
   const def=api.trackerSpec(name,fields)
@@ -156,3 +156,32 @@ device(preview).remove.onclick();assert.equal(db.size,1);assert(db.has(key))
 tracker.reset();el("trackerLookup").value="Parts";el("trackerOpen").onclick()
 assert.match(el("trackerMessage").textContent,/No saved tracker/)
 console.log("Device consent, reopening, pause, conflicts, quotas, blocked storage, validation, isolation and scoped deletion passed")
+
+{
+ const spec=api.trackerSpec("Test","Name:text,Cost:money,Qty:count,Due:date,Done:check")
+ const transfer=api.trackerTransfer(spec)
+ const rows=['=1+1',' +1','"quoted", text',"@user","'@user","తెలుగు","first\nsecond"].map((name,i)=>[name,1234,i,i?"2024-02-29":"",!!i])
+ for(const kind of ["csv","json"]){
+   const encoded=transfer.encode(rows,kind)
+   assert.equal(JSON.stringify(transfer.decode("\uFEFF"+encoded)),JSON.stringify(rows))
+ }
+ assert.ok(transfer.encode(rows,"csv").includes('"\'=1+1"'))
+ const header="Name,Cost,Qty,Due,Done\n"
+ for(const bad of ['"bad','test,0,1,,yes','test,1.123,1,,true','test,1,0,2025-02-29,true','test,1,-2,,false','x,0,1,,true,extra','x,1','x,0,1,,false\n'.repeat(501)])assert.throws(()=>transfer.decode(header+bad))
+ for(const bad of ['{}','{','Wrong\nx',transfer.encode([["x",1,1,"","false"]],"json"),"₹".repeat(840000)])assert.throws(()=>transfer.decode(bad))
+ assert.equal(transfer.decode(header+'x,0,1,,true\n'.repeat(500)).length,500)
+}
+{
+ const {form,write,total}=make("Build an inventory tracker")
+ const [,,,,,data,info,,actions]=host.children.at(-2).children
+ const [preview,append,replace]=actions.children
+ data.value="Item,Quantity\nPaper,12";preview.onclick()
+ assert.equal(replace.hidden,false)
+ allow=false;replace.onclick();assert.match(total.textContent,/0 of 0/)
+ allow=true;append.onclick();assert.match(total.textContent,/1 of 1/)
+ data.value="Item,Quantity\nPen,3";preview.onclick()
+ write.onclick();fill(form,"Book","4");replace.onclick();assert.match(info.textContent,/unfinished/)
+ submit(form);assert.ok(replace.hidden);assert.match(total.textContent,/2 of 2/)
+ preview.onclick();replace.onclick();assert.match(total.textContent,/1 of 1/)
+}
+console.log("CSV and JSON round trips, limits, validation, cancellation, draft and stale import checks passed")

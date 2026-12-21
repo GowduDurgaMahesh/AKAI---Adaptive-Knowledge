@@ -463,3 +463,11 @@ In Code → Build a tracker from a brief → Reopen a saved tracker, enter the e
 Copies are unencrypted, scoped to the browser profile and site, and independent of GitHub login. Use unique names and avoid sensitive or shared-device data. File URL support varies. Site data cleanup can erase saved copies. A stale snapshot check reduces accidental overwrites but is not a multi-tab transaction. If storage fails, changes stay in memory and a warning appears. There is no cloud sync.
 
 Run node preview/tracker-test.mjs for opt-in, reload, conflict detection, invalid records, storage failure, preview isolation and deletion checks.
+
+## Phase 64 — Local tracker import and export
+
+Open **Import and export** in a generated tracker or its standalone HTML file. Choose Export JSON for an exact backup or Export CSV for a spreadsheet, then Download file. Both include every completed record, even when search is active. Keep these unencrypted files private.
+
+Choose a UTF-8 file or paste its contents and preview it. The preview shows counts and up to three rows. Confirm Append records to keep both sets including duplicates, or Replace records to discard current rows. Imports pause device saving and leave the prior saved copy unchanged until you resume. Finish any open form first.
+
+Files must contain 1–500 records and fit within 2.5 MB. JSON requires version 1 and matching ordered fields. CSV needs the displayed headers in order, rupees with up to two decimal places, whole counts, optional YYYY-MM-DD dates and true/false flags. CSV export prefixes formula-like text and leading apostrophes with an apostrophe. Import reverses that convention, so prefer JSON for literal text. Files are processed locally.
