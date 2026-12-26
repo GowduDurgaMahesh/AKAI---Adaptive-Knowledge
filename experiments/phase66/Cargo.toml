@@ -1,0 +1,13 @@
+[package]
+name = "akai-workflow"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+akai-core = { path = "../../rust-core" }
+
+[profile.release]
+strip = true
+lto = true
+opt-level = "s"
