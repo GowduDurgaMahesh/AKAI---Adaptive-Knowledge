@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 75
+# AKAI Desktop · Phase 76
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,18 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose Save a copy to write a new timestamped JSON file under %USERPROFILE%\AKAI. Open saved copy lists those files newest first. Each launch starts with the sample. Files are plain text, so keep them private. There is no automatic backup or sync.
+
+## Generate a native Rust project · Phase 76
+
+To try it, open the sample planner and choose Coordinator. Enter the goal, prepare the plan and approve the tables in Design. In manual mode, select **Generate Rust project** in Coding and **Go to Testing**. Run local checks, review Security & Privacy and approve the handover. In Final Delivery, select **Export new Rust project**.
+
+- The desktop app writes a new folder under %USERPROFILE%\AKAI\Exports. Every export uses a fresh directory and create-only writes. A conflict stops the export. AKAI has no overwrite mode. If writing fails, an incomplete folder may remain.
+- The generator uses the approved tracker schema. It includes project, table and field names. Review labels before sharing. It excludes record values, the brief, decisions, notes, chat and keys. Free-form requests do not become arbitrary executable code.
+- Export permission lasts only for the approved session. A saved handover is a historical document. After reopening, keep a copy and start a fresh review before exporting.
+- The new folder contains a Cargo manifest and lockfile, native interface, schema, storage logic, tests and build guide. From that folder run `cargo test --locked` then `cargo run --release --locked` with stable Rust and a platform linker. The first build may need a dependency download. The desktop app itself never runs a compiler.
+- The generated program runs offline. Its empty tables support add, edit, search, confirmed deletion and linked records. Applied edits write versioned plain-text JSON snapshots under the user's AKAI/Records directory. Older snapshots retain deleted values. Use one instance at a time.
+
+To test the generator during development, run `cargo test --locked -- --include-ignored` with dependencies cached. The optional nested build uses only the local Cargo cache. Setting AKAI_TEST_WINDOWS_EXPORT=1 also cross-builds the fictional example when the Windows GNU target and linker are installed.
 
 ## Task knowledge · Phase 75
 
@@ -39,14 +51,14 @@ Start with the sample planner and select Coordinator. The highlighted step shows
 
 1. **Coordinator** — Enter a goal and select Prepare plan. The workflow uses the existing tracker schema. Add tables manually with Build table.
 2. **Design** — Check names, types, required fields and links against the goal. Approve the design or revise the brief.
-3. **Coding** — Select Generate Rust types to create typed rows and IDs for the approved schema. Copy Rust types copies a standalone Rust module containing labels and type declarations. It omits record values. This is a data model, not an independent application. Select Go to Testing.
+3. **Coding** — Select Generate Rust project to prepare the approved schema. Copy Rust schema copies the generated data definitions. The complete project is exported in Final Delivery. Select Go to Testing.
 4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. The desktop app never executes generated code. A separate development test compiles an example module.
 5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan only checks labels for common sensitive terms. Accept privacy review or return for changes.
 6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records as plain text. Nothing is deployed.
 
 Automatic mode generates the types and runs checks after design approval. Both modes require explicit privacy and delivery decisions. The Coding workspace remains available to copy types after generation.
 
-Editing a project clears prior approvals and its active handover. Use Save a copy to checkpoint a draft or preserve a completed handover first. Reopening a plan requires new approvals. Reopened documents are historical records. Copies from Phases 71–73 are supported. There is no autosave.
+Editing a project clears prior approvals and its active handover. Use Save a copy to checkpoint a draft or preserve a completed handover first. Reopening a plan requires new approvals. Reopened documents are historical records. Copies from Phases 71–75 are supported. There is no autosave.
 
 ## Scope
 

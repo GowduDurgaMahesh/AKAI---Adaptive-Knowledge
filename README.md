@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 75 shares temporary research notes across six offline workspaces and carries selected decisions and sources into the handover. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 76 exports a standalone native Rust tracker project from an approved schema. Records stay out of the export. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

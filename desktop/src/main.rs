@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod chat;
+mod generator;
 mod knowledge;
 mod project;
 mod workflow;
@@ -157,7 +158,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    75").small().weak());
+                ui.label(RichText::new("DESKTOP    /    76").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();

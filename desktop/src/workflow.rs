@@ -18,6 +18,8 @@ pub struct Flow {
     #[serde(skip)]
     generated: String,
     #[serde(skip)]
+    export_message: String,
+    #[serde(skip)]
     knowledge: crate::knowledge::Knowledge,
 }
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -41,6 +43,9 @@ enum Action {
     Finish,
 }
 impl Flow {
+    pub fn approved_source(&self) -> Option<&str> {
+        (self.completed() && !self.generated.is_empty()).then_some(self.generated.as_str())
+    }
     pub fn has_notes(&self) -> bool {
         self.knowledge.pending()
     }
@@ -68,6 +73,7 @@ impl Flow {
     }
     pub fn invalidate(&mut self) {
         self.generated.clear();
+        self.export_message.clear();
         self.stage = Stage::Draft;
         self.document.clear();
     }
@@ -134,7 +140,7 @@ fn checks(p: &Project) -> Result<String, String> {
                 }
                 let restored: Project = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
                 restored.validate()?;
-                if rust_types(&restored) != p.flow.generated {
+                if crate::generator::schema(&restored, &rust_types(&restored)) != p.flow.generated {
                     return Err(
                         "Generated types differ from the restored schema. Review the design again."
                             .into(),
@@ -186,7 +192,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 f.stage =
                     Stage::Repair("Add a table with Build table before generating Rust.".into())
             } else {
-                p.flow.generated = rust_types(p);
+                p.flow.generated = crate::generator::schema(p, &rust_types(p));
                 p.flow.stage = Stage::Built;
                 if p.flow.automatic {
                     return advance(p, Run);
@@ -209,7 +215,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 unreachable!()
             };
             let mut document = format!(
-                "{}  /  Project handover\n\n{}\n\n{}\n\n{}\nPrivacy review acknowledged. Rust data types available in Coding.",
+                "{}  /  Project handover\n\n{}\n\n{}\n\n{}\nPrivacy review acknowledged. Rust tracker schema reviewed in Coding.",
                 p.name,
                 p.flow.brief.trim(),
                 outline(p),
@@ -221,6 +227,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 document.push_str(&selected);
             }
             let final_flow = Flow {
+                generated: p.flow.generated.clone(),
                 document,
                 ..Default::default()
             };
@@ -276,7 +283,7 @@ impl Flow {
     }
 }
 // Only numeric indices become identifiers. Labels are quoted Rust string literals.
-fn rust_types(p: &Project) -> String {
+pub(crate) fn rust_types(p: &Project) -> String {
     use std::fmt::Write;
     let mut code = String::from("// AKAI tracker types. Names follow table and field order.\n");
     for (i, t) in p.tables.iter().enumerate() {
@@ -399,8 +406,8 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
                 }
             }
             Coding if current == Coding => {
-                ui.label("Generate standalone Rust data types for the approved tables. Record values are excluded.");
-                if primary(ui, "Generate Rust types") {
+                ui.label("Generate the schema for a standalone Rust desktop tracker. Records, notes and brief are excluded.");
+                if primary(ui, "Generate Rust project") {
                     action = Some(Build)
                 }
             }
@@ -412,12 +419,12 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
                     ) =>
             {
                 let code = if done {
-                    rust_types(p)
+                    crate::generator::schema(p, &rust_types(p))
                 } else {
                     p.flow.generated.clone()
                 };
-                ui.label("Generated from this schema. Review before using in a Rust project.");
-                if ui.button("Copy Rust types").clicked() {
+                ui.label("Generated schema preview. Final Delivery can export the native interface, storage module, schema, tests and Cargo files.");
+                if ui.button("Copy Rust schema").clicked() {
                     ui.ctx().copy_text(code.clone())
                 }
                 ui.monospace(code);
@@ -445,6 +452,25 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
                 }
             }
             Delivery if done => {
+                if p.flow.approved_source().is_some() {
+                    ui.strong("Standalone Rust tracker");
+                    ui.label("Export a new Cargo project under AKAI/Exports in your home folder. Includes project and field names. Starts with empty records.");
+                    if primary(ui, "Export new Rust project") {
+                        p.flow.export_message = match crate::generator::export(p) {
+                            Ok(dir) => format!(
+                                "Created {}. See README.md for build instructions.",
+                                dir.display()
+                            ),
+                            Err(e) => e,
+                        };
+                    }
+                    if !p.flow.export_message.is_empty() {
+                        ui.label(&p.flow.export_message);
+                    }
+                } else {
+                    ui.label("This is a saved handover. To export, save a copy, start a new review and approve it in this session.");
+                }
+
                 if ui.button("Copy document").clicked() {
                     ui.ctx().copy_text(p.flow.document.clone())
                 }
@@ -570,7 +596,7 @@ mod tests {
         for button in [
             "Design",
             "Approve design",
-            "Generate Rust types",
+            "Generate Rust project",
             "Go to Testing",
             "Run local checks",
             "Accept privacy review",
@@ -711,5 +737,89 @@ mod tests {
         assert!(labels.iter().any(|(s, _)| s.contains("Local guidance")));
         crate::tests::click(&ctx, &mut app, "Task knowledge");
         assert!(!app.dirty);
+    }
+
+    fn approved_tracker() -> Project {
+        let mut p = start(0, true);
+        p.flow.knowledge.example();
+        p.tables[0].name = "Shelves / 雪 \" ".into();
+        p.tables[1].fields[2].required = false;
+        for a in [Approve, AcceptPrivacy, Finish] {
+            advance(&mut p, a).unwrap()
+        }
+        p
+    }
+    #[test]
+    fn export_is_session_bound_and_create_only() {
+        use crate::generator::write_new;
+        let root = std::env::temp_dir().join(format!("akai-export-test-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let mut p = start(0, true);
+        assert!(write_new(&p, &root, 1).is_err());
+        advance(&mut p, Approve).unwrap();
+        assert!(write_new(&p, &root, 1).is_err());
+        p = approved_tracker();
+        let dir = write_new(&p, &root, 1).unwrap();
+        let schema = std::fs::read_to_string(dir.join("src/schema.rs")).unwrap();
+        for private in [
+            "Train a classifier",
+            "Track progress",
+            "Guide A",
+            "private example",
+            "Use stable IDs",
+        ] {
+            assert!(!schema.contains(private))
+        }
+        std::fs::write(dir.join("src/main.rs"), "existing work").unwrap();
+        assert!(write_new(&p, &root, 1).is_err());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("src/main.rs")).unwrap(),
+            "existing work"
+        );
+        let restored: Project = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert!(write_new(&restored, &root, 2).is_err());
+        p.tables[0].name = "New name".into();
+        assert!(write_new(&p, &root, 2).is_err());
+        p.flow.invalidate();
+        assert!(write_new(&p, &root, 2).is_err());
+        assert!(!root.join("tracker-2").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    #[ignore = "Builds a separate generated Cargo project using the local dependency cache"]
+    fn build_export_offline() {
+        let root = std::env::temp_dir().join(format!("akai-build-test-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let dir = crate::generator::write_new(&approved_tracker(), &root, 1).unwrap();
+        let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        let status = std::process::Command::new(env!("CARGO"))
+            .current_dir(&dir)
+            .args(["test", "--locked", "--offline", "--target-dir"])
+            .arg(&target)
+            .status()
+            .unwrap();
+        assert!(status.success(), "Inspect {}", dir.display());
+        if std::env::var_os("AKAI_TEST_WINDOWS_EXPORT").is_some() {
+            let windows = std::process::Command::new(env!("CARGO"))
+                .current_dir(&dir)
+                .args([
+                    "build",
+                    "--locked",
+                    "--offline",
+                    "--release",
+                    "--target",
+                    "x86_64-pc-windows-gnu",
+                    "--target-dir",
+                ])
+                .arg(&target)
+                .status()
+                .unwrap();
+            assert!(
+                windows.success(),
+                "Windows build failed in {}",
+                dir.display()
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
