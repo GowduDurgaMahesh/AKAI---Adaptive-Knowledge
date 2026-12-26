@@ -1,4 +1,4 @@
-# AKAI Phase 68 — Local project briefs and recovery
+# AKAI Phase 69 — Offline Rust app generation
 
 Run the native Rust CLI from the repository root on the `integration/nemotron-free` branch. The folder retains its original name. Use Rust and Cargo with the local `rust-core` crate. No model credentials, npm packages, cloud account or third-party crates are required.
 
@@ -23,7 +23,7 @@ Supply 1–24 distinct requirements with an observable result for each. The maxi
 
 ## Review and recover
 
-The six views cover requirements, a proposed user journey, implementation tasks, manual acceptance criteria, privacy questions and handover. This is a planning tool. It does not generate or test a custom application. The existing BookNest simulation remains separate.
+The six views cover requirements, a proposed user journey, implementation tasks, manual acceptance criteria, privacy questions and handover. All briefs support planning. Two tracker templates also support generation. The existing BookNest simulation remains separate.
 
 | Command | Effect |
 | --- | --- |
@@ -41,9 +41,45 @@ cargo run --manifest-path experiments/phase66/Cargo.toml --locked --offline -- -
 
 After reopening, inspect the recovered text. When prior sections exist, type `confirm` to approve those displayed sections again and continue at the pending section, or `restart` to review from the beginning. The format rejects missing end markers and unexpected fields. It cannot authenticate a file or detect every valid-looking edit. Use only files you trust.
 
+## Generate an editable Rust app
+
+Start the Study Planner example above or use the [Lab Inventory brief](examples/inventory.txt). Keep the output directory outside your source checkout. The example below assumes a writable parent directory.
+
+~~~sh
+cargo run --offline --locked --manifest-path experiments/phase66/Cargo.toml -- --brief experiments/phase66/examples/inventory.txt
+~~~
+
+1. Review each of the first five sections. Enter `yes` for each section you accept.
+2. At Handover, enter `build ../lab-inventory` instead of `yes`. A normal yes finishes planning without generating files.
+3. Read the proposed command list and destination. Enter `generate` to approve that specific export. The CLI uses rustc to compile the fixed template and execute its three built-in tests in a temporary directory. It creates the output folder only after the tests pass. Nothing is deployed.
+4. Open the new folder. Edit `src/main.rs` and use the following commands there.
+
+~~~sh
+cargo test --offline
+cargo run --offline
+~~~
+
+For example, enter `add Cables`, `receive 1 7`, `issue 1 3` and `find cab`. The resulting quantity should be four. Type `quit` to exit. Records are held in memory and disappear on exit. Each app supports up to 500 unique names of at most 120 UTF-8 bytes each.
+
+### Scope and correction
+
+The generator matches each feature **and** its expected result against one of the following pairs. ASCII case is ignored. The title is escaped as Rust string data. The user, goal, constraints and notes are for human review only. Check those constraints before confirming. Arbitrary prose, web interfaces and application storage are outside this generator.
+
+| Supported Must line | Command |
+| --- | --- |
+| Add a subject => The subject appears in the revision list | add NAME |
+| Mark a topic complete => The pending topic count decreases by one | done ID |
+| Reopen a topic => The topic returns to the pending list | reopen ID |
+| Add an item => The item starts with zero units | add NAME |
+| Receive stock => The item quantity increases | receive ID N |
+| Issue stock => The item quantity cannot fall below zero | issue ID N |
+| Find items => Matching names appear in the list | find TEXT |
+
+Choose either tasks or stock. Search is optional for either. The task tracker uses one flat list for subjects and topics. All apps include list, help and quit. Mixed or unknown requirements stop export. For a missing prerequisite, such as issuing stock without receiving it, the CLI proposes the required rows. Type `repair` to add them in memory, increment the revision and restart review. Save the revised brief explicitly if needed. Compiler errors or failed tests stop export. The generator never edits an existing application. A filesystem failure during export can leave a partial directory. Use a fresh destination on retry.
+
 ## Verification
 
-The workflow has 13 library tests, five planning tests and five CLI tests. A separate process reopens a saved project and checks that old approvals do not survive. The core has six additional tests.
+The workflow has 13 library tests, five planning tests, five CLI tests and six generation tests. A separate process reopens a saved project and checks that old approvals do not survive. The core has six additional tests.
 
 ## BookNest simulation from Phase 67
 
@@ -84,6 +120,6 @@ The typed Rust session owns the current approval. The pending ticket is specific
 
 ### Simulation limits
 
-This simulation tests a native BookNest model, not a browser DOM or live project. The email check covers a fixed regression case and is not a general security audit. The CLI accepts only the four built-in scenarios. The offline build test writes the repaired sample to a fresh temporary directory, compiles and runs it, then removes that directory. The normal simulation never executes supplied source. Simulation tests include rejection at each gate, concurrent duplicate decisions, foreign approvals, cancellation, invalid input and recovery. The shared core has its own six tests.
+This simulation tests a native BookNest model, not a browser DOM or live project. The email check covers a fixed regression case and is not a general security audit. BookNest demo mode accepts only the four built-in scenarios. The offline build test writes the repaired sample to a fresh temporary directory, compiles and runs it, then removes that directory. The normal simulation never executes supplied source. Simulation tests include rejection at each gate, concurrent duplicate decisions, foreign approvals, cancellation, invalid input and recovery. The shared core has its own six tests.
 
 The previous JavaScript implementation remains in [Phase 66 history](https://github.com/GowduDurgaMahesh/AKAI---Adaptive-Knowledge/tree/9f71635fe85218dc9e084f841b0018e4e959f136/experiments/phase66).

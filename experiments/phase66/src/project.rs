@@ -1,4 +1,5 @@
 //! Local project planning. A recovery document contains data, never permission.
+mod generate;
 use akai_core::review_blocked;
 use std::{
     fs::{File, OpenOptions},
@@ -296,9 +297,32 @@ pub fn run(path: &str, saved: bool) -> Result<()> {
     }
     loop {
         plan.display();
+        if plan.stage == 5 {
+            println!("Optional · build NEW_DIRECTORY to generate a supported Rust tracker.");
+        }
         let input =
             prompt("yes / edit N feature => result / note N text / save FILE.akai / cancel")?;
         match input.as_str() {
+            _ if input.starts_with("build ") => {
+                if plan.stage != 5 || !reviewed[..5].iter().all(|&v| v) {
+                    println!("Complete the first five reviews before generation.");
+                    continue;
+                }
+                match generate::build(&mut plan, Path::new(input[6..].trim())) {
+                    Ok(generate::Build::Exported) => {
+                        println!("App tested and exported locally. Session cleared.");
+                        return Ok(());
+                    }
+                    Ok(generate::Build::Revised) => {
+                        reviewed.fill(false);
+                        println!(
+                            "Prerequisites checked. Review the revised plan from the beginning."
+                        );
+                    }
+                    Ok(generate::Build::Cancelled) => println!("Generation cancelled."),
+                    Err(msg) => println!("{msg}"),
+                }
+            }
             "yes" if plan.stage < 5 => {
                 reviewed[plan.stage] = true;
                 plan.stage += 1;

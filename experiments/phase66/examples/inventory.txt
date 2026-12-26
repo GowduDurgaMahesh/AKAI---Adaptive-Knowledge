@@ -1,0 +1,8 @@
+Project: Lab Inventory
+Users: Lab assistants
+Goal: Track supplies during a lab session
+Constraint: Keep records offline in memory
+Must: Add an item => The item starts with zero units
+Must: Receive stock => The item quantity increases
+Must: Issue stock => The item quantity cannot fall below zero
+Must: Find items => Matching names appear in the list
