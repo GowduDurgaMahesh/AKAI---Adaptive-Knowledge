@@ -1,0 +1,18 @@
+{
+  "name": "akai-phase66",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "demo": "node demo.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@langchain/core": "1.5.6",
+    "@langchain/langgraph": "1.8.1",
+    "zod": "4.6.7"
+  }
+}
