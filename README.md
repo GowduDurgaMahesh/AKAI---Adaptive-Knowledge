@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phases 72 and 73 add a local workflow coordinator and optional free-route Nemotron chat. The tracker and coordinator work offline. Cloud chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 74 connects six offline workspaces from project planning through local delivery. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 73
+# AKAI Desktop · Phase 74
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -22,14 +22,20 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 
 The client pins nvidia/nemotron-3.5-lightning:free, requires zero catalog prices, caps prompt, completion, request and image prices at zero and disables provider fallback. Missing pricing, rate limits and unavailable routes stop the request. There are no automatic chat retries. Endpoint availability can change. Model tests use simulated responses.
 
-## Coordinator · Phase 72
+## Six connected workspaces · Phase 74
 
-Open Coordinator in the sidebar. Enter a goal and select Prepare plan. The workflow follows the current tracker schema. It does not infer fields from natural language. Build tables manually before approving the design.
+Start with the sample planner and select Coordinator. The highlighted step shows where to continue. You can inspect other workspaces without advancing the project. The Go to button returns to the active step.
 
-- Manual mode waits for Run local checks. Automatic mode runs the same checks after approval. Both require a separate final decision.
-- Schema and relationship validation precede a JSON round trip and a parallel field-name scan. A field-name match is a reminder to review the data, not a comprehensive privacy assessment. Only transient worker startup errors get up to two retries.
-- Edit the project to fix a failure. Any successful change clears earlier approval. Save a copy to checkpoint a draft or plan. Reopening requires fresh approval. Phase 71 copies are supported. There is no autosave.
-- Approve handover creates one document containing the goal, schema and results. Select Copy document or Save a copy before editing again. Edits clear the active handover. Earlier local files are never deleted. A saved copy contains tracker records as well as the document.
+1. **Coordinator** — Enter a goal and select Prepare plan. The workflow uses the existing tracker schema. Add tables manually with Build table.
+2. **Design** — Check names, types, required fields and links against the goal. Approve the design or revise the brief.
+3. **Coding** — Select Generate Rust types to create typed rows and IDs for the approved schema. Copy Rust types copies a standalone Rust module containing labels and type declarations. It omits record values. This is a data model, not an independent application. Select Go to Testing.
+4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. The desktop app never executes generated code. A separate development test compiles an example module.
+5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan only checks labels for common sensitive terms. Accept privacy review or return for changes.
+6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records as plain text. Nothing is deployed.
+
+Automatic mode generates the types and runs checks after design approval. Both modes require explicit privacy and delivery decisions. The Coding workspace remains available to copy types after generation.
+
+Editing a project clears prior approvals and its active handover. Use Save a copy to checkpoint a draft or preserve a completed handover first. Reopening a plan requires new approvals. Reopened documents are historical records. Copies from Phases 71–73 are supported. There is no autosave.
 
 ## Scope
 

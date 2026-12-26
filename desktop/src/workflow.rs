@@ -15,12 +15,16 @@ pub struct Flow {
     // Saved data never grants permission or certifies a check.
     #[serde(skip)]
     stage: Stage,
+    #[serde(skip)]
+    generated: String,
 }
 #[derive(Default, Clone, Debug, PartialEq)]
 enum Stage {
     #[default]
     Draft,
     Approved,
+    Built,
+    Cleared(String),
     Review(String),
     Repair(String),
 }
@@ -29,7 +33,9 @@ enum Action {
     Plan,
     Revise,
     Approve,
+    Build,
     Run,
+    AcceptPrivacy,
     Finish,
 }
 impl Flow {
@@ -53,6 +59,7 @@ impl Flow {
         Ok(())
     }
     pub fn invalidate(&mut self) {
+        self.generated.clear();
         self.stage = Stage::Draft;
         self.document.clear();
     }
@@ -119,6 +126,12 @@ fn checks(p: &Project) -> Result<String, String> {
                 }
                 let restored: Project = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
                 restored.validate()?;
+                if rust_types(&restored) != p.flow.generated {
+                    return Err(
+                        "Generated types differ from the restored schema. Review the design again."
+                            .into(),
+                    );
+                }
                 if serde_json::to_vec_pretty(&restored).map_err(|e| e.to_string())? != data {
                     return Err("Save format mismatch".into());
                 }
@@ -140,7 +153,7 @@ fn checks(p: &Project) -> Result<String, String> {
             }
         }
         worker.join().map_err(|_| "Local test interrupted")??;
-        Ok(format!("Schema, links and JSON round trip passed.\nSensitive field name hints: {}.\nReview all values yourself. Only field names were scanned. Copies are plain text.",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
+        Ok(format!("Schema, links, JSON round trip and Rust type regeneration passed.\nSensitive field name hints: {}.\nReview all values yourself. Only field names were scanned. Copies are plain text.",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
     })
 }
 fn advance(p: &mut Project, a: Action) -> Result<(), String> {
@@ -157,21 +170,38 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
         Approve if f.planned && matches!(f.stage, Stage::Draft | Stage::Repair(_)) => {
             f.stage = Stage::Approved;
             if f.automatic {
-                return advance(p, Run);
+                return advance(p, Build);
             }
         }
-        Run if f.stage == Stage::Approved => {
+        Build if f.stage == Stage::Approved => {
+            if p.tables.is_empty() {
+                f.stage =
+                    Stage::Repair("Add a table with Build table before generating Rust.".into())
+            } else {
+                p.flow.generated = rust_types(p);
+                p.flow.stage = Stage::Built;
+                if p.flow.automatic {
+                    return advance(p, Run);
+                }
+            }
+        }
+        Run if f.stage == Stage::Built => {
             p.flow.stage = match checks(p) {
                 Ok(report) => Stage::Review(report),
                 Err(err) => Stage::Repair(err),
             }
         }
-        Finish if matches!(f.stage, Stage::Review(_)) => {
-            let Stage::Review(report) = &p.flow.stage else {
+        AcceptPrivacy if matches!(f.stage, Stage::Review(_)) => {
+            if let Stage::Review(report) = &f.stage {
+                f.stage = Stage::Cleared(report.clone())
+            }
+        }
+        Finish if matches!(f.stage, Stage::Cleared(_)) => {
+            let Stage::Cleared(report) = &p.flow.stage else {
                 unreachable!()
             };
             let document = format!(
-                "{}  /  Project handover\n\n{}\n\n{}\n\n{}",
+                "{}  /  Project handover\n\n{}\n\n{}\n\n{}\nPrivacy review acknowledged. Rust data types available in Coding.",
                 p.name,
                 p.flow.brief.trim(),
                 outline(p),
@@ -192,57 +222,242 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
     }
     Ok(())
 }
-pub fn panel(ui: &mut Ui, p: &mut Project) -> Result<bool, String> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Workspace {
+    Coordinator,
+    Design,
+    Coding,
+    Testing,
+    Privacy,
+    Delivery,
+}
+use Workspace::*;
+pub const WORKSPACES: [Workspace; 6] = [Coordinator, Design, Coding, Testing, Privacy, Delivery];
+impl Workspace {
+    pub fn name(self) -> &'static str {
+        match self {
+            Coordinator => "Coordinator",
+            Design => "Design",
+            Coding => "Coding",
+            Testing => "Testing",
+            Privacy => "Security & Privacy",
+            Delivery => "Final Delivery",
+        }
+    }
+}
+impl Flow {
+    pub fn current(&self) -> Workspace {
+        if !self.document.is_empty() {
+            return Delivery;
+        }
+        if !self.planned {
+            return Coordinator;
+        }
+        match self.stage {
+            Stage::Draft | Stage::Repair(_) => Design,
+            Stage::Approved => Coding,
+            Stage::Built => Testing,
+            Stage::Review(_) => Privacy,
+            Stage::Cleared(_) => Delivery,
+        }
+    }
+}
+// Only numeric indices become identifiers. Labels are quoted Rust string literals.
+fn rust_types(p: &Project) -> String {
+    use std::fmt::Write;
+    let mut code = String::from("// AKAI tracker types. Names follow table and field order.\n");
+    for (i, t) in p.tables.iter().enumerate() {
+        writeln!(code, "\npub const TABLE_{i}: &str = {:?};", t.name).unwrap();
+        writeln!(
+            code,
+            "pub const FIELDS_{i}: &[&str] = &{:?};",
+            t.fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>()
+        )
+        .unwrap();
+        writeln!(code,"#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct Id{i}(pub u64);\n#[derive(Debug, Clone)]\npub struct Row{i} {{\n    pub id: Id{i},").unwrap();
+        for (j, f) in t.fields.iter().enumerate() {
+            let mut ty = match f.kind {
+                Kind::Text => "String".into(),
+                Kind::Count => "u32".into(),
+                Kind::Done => "bool".into(),
+                Kind::Link(k) => format!("Id{k}"),
+            };
+            if !f.required && f.kind != Kind::Done {
+                ty = format!("Option<{ty}>")
+            }
+            writeln!(code, "    pub field_{j}: {ty},").unwrap();
+        }
+        code.push_str("}\n");
+    }
+    code
+}
+pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool, String> {
+    use Action::*;
     let mut changed = false;
     let mut action = None;
-    ui.heading("Coordinator");
+    let current = p.flow.current();
+    let done = !p.flow.document.is_empty();
+    ui.horizontal_wrapped(|ui| {
+        ui.heading(page.name());
+        if *page != current && ui.button(format!("Go to {}", current.name())).clicked() {
+            *page = current
+        }
+    });
+    let step = WORKSPACES.iter().position(|x| *x == current).unwrap() + 1;
     ui.label(
-        RichText::new("Design    /    Local tests    /    Privacy review    /    Delivery")
-            .color(ACCENT),
+        RichText::new(if done {
+            "Handover document • verify contents before sharing".to_owned()
+        } else {
+            format!("Step {step} of 6    /    {}", current.name())
+        })
+        .color(ACCENT),
     );
     ui.separator();
-    ScrollArea::vertical().id_salt("flow").show(ui,|ui|{
-        let f=&mut p.flow;
-        if !f.document.is_empty(){
-            ui.label("Handover document  •  Record of the last review");
-            if ui.button("Copy document").clicked(){ui.ctx().copy_text(f.document.clone())}
-            ui.label(&f.document);
-            ui.label("Editing this project clears its handover. Save a copy first.");
-            if ui.button("Clear handover and start again").clicked(){action=Some(Action::Revise)}
-        }else if !f.planned{
+    let scroll = ScrollArea::vertical().id_salt(("page", *page));
+    let content = |ui: &mut Ui| match *page {
+        Coordinator if !done && !p.flow.planned => {
+            let f = &mut p.flow;
             ui.heading("What should this tracker do?");
-            changed|=ui.add(TextEdit::multiline(&mut f.brief).hint_text("Describe your goal…").desired_width(f32::INFINITY).desired_rows(4).char_limit(2000)).changed();
-            changed|=ui.checkbox(&mut f.automatic,"Run local checks automatically after design approval").changed();
-            ui.label("The plan uses your current tables. No model or network access. Save a copy to checkpoint your brief.");
-            if ui.add_enabled(!f.brief.trim().is_empty(),Button::new("Prepare plan")).clicked(){action=Some(Action::Plan)}
-        }else{
-            ui.label(RichText::new(&f.brief).strong());
-            if ui.button("Revise brief").clicked(){action=Some(Action::Revise)}
-            match &f.stage{
-                Stage::Draft|Stage::Repair(_)=>{
-                    if let Stage::Repair(message)=&f.stage{ui.colored_label(Color32::LIGHT_RED,message);}
-                    ui.label("1. Review these tables and links. Use Build table or select a table to make changes.");
-                    ui.label(outline(p));
-                    ui.label("2. Validate records and test saving in memory. Check field names for privacy risks.");
-                    ui.label("3. Review findings and approve the handover.");
-                    if primary(ui,if p.flow.automatic{"Approve and run checks"}else{"Approve design"}){action=Some(Action::Approve)}
-                },
-                Stage::Approved=>{if primary(ui,"Run local checks"){action=Some(Action::Run)}},
-                Stage::Review(report)=>{
-                    ui.label(report);
-                    ui.label("Confirm you reviewed the data. The handover contains the brief, schema and findings. Use Save a copy to keep it.");
-                    if primary(ui,"Approve handover"){action=Some(Action::Finish)}
+            changed |= ui
+                .add(
+                    TextEdit::multiline(&mut f.brief)
+                        .hint_text("Describe your goal…")
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(4)
+                        .char_limit(2000),
+                )
+                .changed();
+            changed |= ui
+                .checkbox(
+                    &mut f.automatic,
+                    "Generate types and run checks after design approval",
+                )
+                .changed();
+            ui.label(
+                "Use existing tables or add one with Build table. Save a copy to keep your brief.",
+            );
+            if ui
+                .add_enabled(!f.brief.trim().is_empty(), Button::new("Prepare plan"))
+                .clicked()
+            {
+                action = Some(Plan)
+            }
+        }
+        Coordinator if !done => {
+            ui.label(&p.flow.brief);
+            ui.label("Review the schema, generate Rust types, validate the tracker, review sensitive fields and approve delivery.");
+            if ui.button("Revise brief").clicked() {
+                action = Some(Revise)
+            }
+        }
+        Design if p.flow.planned => {
+            ui.strong(p.flow.brief.trim());
+            if let Stage::Repair(reason) = &p.flow.stage {
+                ui.colored_label(Color32::LIGHT_RED, reason);
+            }
+            if p.tables.is_empty() {
+                ui.label("Choose Build table to add your first table.");
+            } else {
+                ui.label(outline(p));
+                if current == Design
+                    && primary(
+                        ui,
+                        if p.flow.automatic {
+                            "Approve and run checks"
+                        } else {
+                            "Approve design"
+                        },
+                    )
+                {
+                    action = Some(Approve)
+                }
+            }
+            if ui.button("Revise brief").clicked() {
+                action = Some(Revise)
+            }
+        }
+        Coding if current == Coding => {
+            ui.label("Generate standalone Rust data types for the approved tables. Record values are excluded.");
+            if primary(ui, "Generate Rust types") {
+                action = Some(Build)
+            }
+        }
+        Coding
+            if done
+                || matches!(
+                    p.flow.stage,
+                    Stage::Built | Stage::Review(_) | Stage::Cleared(_)
+                ) =>
+        {
+            let code = if done {
+                rust_types(p)
+            } else {
+                p.flow.generated.clone()
+            };
+            ui.label("Generated from this schema. Review before using in a Rust project.");
+            if ui.button("Copy Rust types").clicked() {
+                ui.ctx().copy_text(code.clone())
+            }
+            ui.monospace(code);
+        }
+        Testing if current == Testing => {
+            ui.label("Validate the schema, links and records, simulate saving and reopening, and scan field names. No files will be written.");
+            if primary(ui, "Run local checks") {
+                action = Some(Run)
+            }
+        }
+        Testing | Privacy if matches!(p.flow.stage, Stage::Review(_) | Stage::Cleared(_)) => {
+            if let Stage::Review(report) | Stage::Cleared(report) = &p.flow.stage {
+                ui.label(report);
+            }
+            if *page == Privacy && current == Privacy {
+                ui.label("Review the brief and labels before delivery. No record values are included in the document.");
+                ui.label(&p.flow.brief);
+                if primary(ui, "Accept privacy review") {
+                    action = Some(AcceptPrivacy)
+                }
+                if ui.button("Return for changes").clicked() {
+                    action = Some(Revise)
                 }
             }
         }
-    });
+        Delivery if done => {
+            if ui.button("Copy document").clicked() {
+                ui.ctx().copy_text(p.flow.document.clone())
+            }
+            ui.label("Save a copy includes all records. Editing clears this handover.");
+            ui.label(&p.flow.document);
+            if ui.button("Clear handover and start again").clicked() {
+                action = Some(Revise)
+            }
+        }
+        Delivery if current == Delivery => {
+            ui.label("Review and approve the local handover. Nothing is uploaded.");
+            if let Stage::Cleared(report) = &p.flow.stage {
+                ui.label(report);
+            }
+            ui.strong(&p.flow.brief);
+            ui.label(outline(p));
+            if primary(ui, "Approve handover") {
+                action = Some(Finish)
+            }
+        }
+        _ => {
+            ui.label(format!("Continue in {} to proceed.", current.name()));
+        }
+    };
+    scroll.show(ui, content);
     if let Some(a) = action {
         advance(p, a)?;
+        *page = if matches!(a, Build) && p.flow.current() == Testing {
+            Coding
+        } else {
+            p.flow.current()
+        };
         changed = true
     }
     Ok(changed)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,7 +475,11 @@ mod tests {
         assert!(advance(&mut p, Run).is_err());
         advance(&mut p, Approve).unwrap();
         assert!(advance(&mut p, Finish).is_err());
+        assert!(advance(&mut p, Run).is_err());
+        advance(&mut p, Build).unwrap();
         advance(&mut p, Run).unwrap();
+        assert!(advance(&mut p, Finish).is_err());
+        advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         assert!(p.flow.document.contains("Track progress"));
         assert!(!p.flow.document.contains("Train a classifier"));
@@ -321,14 +540,92 @@ mod tests {
         };
         let ctx = Context::default();
         for button in [
-            "Coordinator",
+            "Design",
             "Approve design",
+            "Generate Rust types",
+            "Go to Testing",
             "Run local checks",
+            "Accept privacy review",
             "Approve handover",
         ] {
             crate::tests::click(&ctx, &mut app, button)
         }
         assert!(!app.p.flow.document.is_empty());
         assert!(app.dirty);
+    }
+
+    #[test]
+    fn generated_types_compile_without_records() {
+        use std::{env, fs, process::Command};
+        let mut p = start(0, false);
+        p.tables[0].name = "中文 \"; break; //".into();
+        p.tables[1].fields[2].required = false;
+        advance(&mut p, Approve).unwrap();
+        advance(&mut p, Build).unwrap();
+        let source = &p.flow.generated;
+        assert!(source.contains("pub field_1: Id0,"));
+        assert!(source.contains("Option<u32>"));
+        assert!(!source.contains("Train a classifier"));
+        assert!(!serde_json::to_string(&p).unwrap().contains("pub struct"));
+        let dir = env::temp_dir().join(format!("akai-types-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("types.rs"), source).unwrap();
+        let output = Command::new("rustc")
+            .current_dir(&dir)
+            .args([
+                "--edition=2021",
+                "--crate-type=lib",
+                "--emit=metadata",
+                "types.rs",
+            ])
+            .output()
+            .unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    #[test]
+    fn failed_regeneration_returns_to_design() {
+        let mut p = start(0, false);
+        advance(&mut p, Approve).unwrap();
+        advance(&mut p, Build).unwrap();
+        p.flow.generated.clear();
+        advance(&mut p, Run).unwrap();
+        assert_eq!(p.flow.current(), Design);
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        assert!(advance(&mut p, Finish).is_err());
+    }
+    #[test]
+    fn automatic_mode_still_requires_review_after_edit_or_reload() {
+        let mut p = start(0, true);
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        advance(&mut p, Approve).unwrap();
+        assert_eq!(p.flow.current(), Privacy);
+        assert!(advance(&mut p, Finish).is_err());
+        advance(&mut p, AcceptPrivacy).unwrap();
+        assert_eq!(p.flow.current(), Delivery);
+        let mut restored: Project =
+            serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(restored.flow.current(), Design);
+        assert!(advance(&mut restored, Finish).is_err());
+        p.put(0, None, vec!["Math".into()]).unwrap();
+        assert_eq!(p.flow.current(), Design);
+        assert!(p.flow.generated.is_empty());
+        assert!(advance(&mut p, Finish).is_err());
+    }
+    #[test]
+    fn every_workspace_reachable_at_minimum_size() {
+        let mut app = crate::Studio::default();
+        let ctx = Context::default();
+        for page in WORKSPACES {
+            crate::tests::click(&ctx, &mut app, page.name());
+            assert_eq!(app.workspace, Some(page));
+            assert_eq!(app.p.flow.current(), Coordinator);
+        }
+        crate::tests::click(&ctx, &mut app, "Subjects    2");
+        assert!(app.workspace.is_none());
     }
 }

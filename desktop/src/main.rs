@@ -36,7 +36,7 @@ enum Dialog {
 struct Studio {
     chat: chat::Chat,
     show_chat: bool,
-    coordinator: bool,
+    workspace: Option<workflow::Workspace>,
     p: Project,
     active: usize,
     filter: String,
@@ -51,7 +51,7 @@ impl Default for Studio {
         Self {
             chat: Default::default(),
             show_chat: false,
-            coordinator: false,
+            workspace: None,
             p: Project::sample(0),
             active: 1,
             filter: String::new(),
@@ -87,7 +87,7 @@ impl Studio {
     fn replace(&mut self, p: Project) {
         self.chat = Default::default();
         self.show_chat = false;
-        self.coordinator = true;
+        self.workspace = Some(p.flow.current());
         self.active = p.tables.len().saturating_sub(1);
         self.p = p;
         self.filter.clear();
@@ -138,21 +138,32 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    73").small().weak());
-                ui.add_space(15.);
-                if ui
-                    .selectable_label(self.coordinator, "Coordinator")
-                    .clicked()
-                {
-                    self.show_chat = false;
-                    self.coordinator = true
+                ui.label(RichText::new("DESKTOP    /    74").small().weak());
+                ui.spacing_mut().item_spacing.y = 4.;
+                ui.spacing_mut().button_padding.y = 4.;
+                ui.separator();
+                for page in workflow::WORKSPACES {
+                    let current = self.p.flow.current() == page;
+                    let title = if current {
+                        RichText::new(page.name()).color(ACCENT).strong()
+                    } else {
+                        RichText::new(page.name())
+                    };
+                    if ui
+                        .selectable_label(self.workspace == Some(page), title)
+                        .clicked()
+                    {
+                        self.show_chat = false;
+                        self.workspace = Some(page);
+                    }
                 }
+                ui.separator();
                 if ui
                     .selectable_label(self.show_chat, "Nemotron chat")
                     .clicked()
                 {
                     self.show_chat = true;
-                    self.coordinator = false;
+                    self.workspace = None;
                 }
                 if primary(ui, "+   New project") {
                     self.dialog = Some(Dialog::Start)
@@ -165,22 +176,21 @@ impl Studio {
                         self.notice = e
                     }
                 }
-                ui.add_space(10.);
                 ui.separator();
                 ui.label(RichText::new("TABLES").small().color(ACCENT));
                 ScrollArea::vertical()
-                    .max_height((ui.available_height() - 70.).max(90.))
+                    .max_height((ui.available_height() - 42.).max(40.))
                     .show(ui, |ui| {
                         for (j, t) in self.p.tables.iter().enumerate() {
                             if ui
                                 .selectable_label(
-                                    !self.show_chat && !self.coordinator && self.active == j,
+                                    !self.show_chat && self.workspace.is_none() && self.active == j,
                                     format!("{}    {}", t.name, t.rows.len()),
                                 )
                                 .clicked()
                             {
                                 self.show_chat = false;
-                                self.coordinator = false;
+                                self.workspace = None;
                                 self.active = j;
                                 self.filter.clear()
                             }
@@ -223,13 +233,13 @@ impl Studio {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
                         self.p.flow.import(draft);
                         self.show_chat = false;
-                        self.coordinator = true;
+                        self.workspace = Some(self.p.flow.current());
                         self.mark_dirty();
                     }
                     return;
                 }
-                if self.coordinator {
-                    match workflow::panel(ui, &mut self.p) {
+                if let Some(page) = self.workspace.as_mut() {
+                    match workflow::panel(ui, &mut self.p, page) {
                         Ok(true) => self.mark_dirty(),
                         Err(e) => self.notice = e,
                         _ => {}
@@ -319,7 +329,7 @@ impl Studio {
                                     } else if let Link(j) = f.kind {
                                         if ui.link(s).clicked() {
                                             self.show_chat = false;
-                                            self.coordinator = false;
+                                            self.workspace = None;
                                             self.active = j;
                                             self.filter = s.into()
                                         }
@@ -489,7 +499,7 @@ impl Studio {
                                 match self.p.add(t.clone()) {
                                     Ok(()) => {
                                         self.show_chat = false;
-                                        self.coordinator = false;
+                                        self.workspace = None;
                                         self.active = self.p.tables.len() - 1;
                                         self.filter.clear();
                                         self.changed();

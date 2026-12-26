@@ -255,7 +255,7 @@ mod tests {
         tx.send(Ok("A study plan".into())).unwrap();
         app.chat.waiting = Some(rx);
         crate::tests::click(&ctx, &mut app, "Use reply as coordinator draft");
-        assert!(app.coordinator && app.dirty);
+        assert!(app.workspace == Some(crate::workflow::Workspace::Coordinator) && app.dirty);
         app.p.flow.import("replacement".into());
         let saved = serde_json::to_string(&app.p).unwrap();
         assert!(saved.contains("A study plan"));
