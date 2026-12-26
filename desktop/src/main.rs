@@ -1,5 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod chat;
 mod project;
+mod workflow;
 use eframe::egui::*;
 use project::*;
 use std::{
@@ -32,6 +34,9 @@ enum Dialog {
     Quit,
 }
 struct Studio {
+    chat: chat::Chat,
+    show_chat: bool,
+    coordinator: bool,
     p: Project,
     active: usize,
     filter: String,
@@ -44,6 +49,9 @@ struct Studio {
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            chat: Default::default(),
+            show_chat: false,
+            coordinator: false,
             p: Project::sample(0),
             active: 1,
             filter: String::new(),
@@ -77,6 +85,9 @@ impl Studio {
         Ok(())
     }
     fn replace(&mut self, p: Project) {
+        self.chat = Default::default();
+        self.show_chat = false;
+        self.coordinator = true;
         self.active = p.tables.len().saturating_sub(1);
         self.p = p;
         self.filter.clear();
@@ -84,6 +95,10 @@ impl Studio {
         self.notice = "Local project  /  Save a copy to keep your work.".into()
     }
     fn changed(&mut self) {
+        self.p.flow.invalidate();
+        self.mark_dirty()
+    }
+    fn mark_dirty(&mut self) {
         self.dirty = true;
         self.notice = "Unsaved changes  /  Save a copy before leaving.".into()
     }
@@ -123,8 +138,22 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    71").small().weak());
+                ui.label(RichText::new("DESKTOP    /    73").small().weak());
                 ui.add_space(15.);
+                if ui
+                    .selectable_label(self.coordinator, "Coordinator")
+                    .clicked()
+                {
+                    self.show_chat = false;
+                    self.coordinator = true
+                }
+                if ui
+                    .selectable_label(self.show_chat, "Nemotron chat")
+                    .clicked()
+                {
+                    self.show_chat = true;
+                    self.coordinator = false;
+                }
                 if primary(ui, "+   New project") {
                     self.dialog = Some(Dialog::Start)
                 }
@@ -145,11 +174,13 @@ impl Studio {
                         for (j, t) in self.p.tables.iter().enumerate() {
                             if ui
                                 .selectable_label(
-                                    self.active == j,
+                                    !self.show_chat && !self.coordinator && self.active == j,
                                     format!("{}    {}", t.name, t.rows.len()),
                                 )
                                 .clicked()
                             {
+                                self.show_chat = false;
+                                self.coordinator = false;
                                 self.active = j;
                                 self.filter.clear()
                             }
@@ -185,9 +216,26 @@ impl Studio {
                         self.p.name = name;
                         self.changed()
                     }
-                    ui.label(RichText::new("Local only").weak());
+                    ui.label(RichText::new("Local project").weak());
                 });
                 ui.add_space(10.);
+                if self.show_chat {
+                    if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
+                        self.p.flow.import(draft);
+                        self.show_chat = false;
+                        self.coordinator = true;
+                        self.mark_dirty();
+                    }
+                    return;
+                }
+                if self.coordinator {
+                    match workflow::panel(ui, &mut self.p) {
+                        Ok(true) => self.mark_dirty(),
+                        Err(e) => self.notice = e,
+                        _ => {}
+                    }
+                    return;
+                }
                 let i = self.active;
                 let Some(t) = self.p.tables.get(i) else {
                     ui.heading("Build your first table");
@@ -270,6 +318,8 @@ impl Studio {
                                         ui.weak("—");
                                     } else if let Link(j) = f.kind {
                                         if ui.link(s).clicked() {
+                                            self.show_chat = false;
+                                            self.coordinator = false;
                                             self.active = j;
                                             self.filter = s.into()
                                         }
@@ -438,6 +488,8 @@ impl Studio {
                             if primary(ui, "Create table") {
                                 match self.p.add(t.clone()) {
                                     Ok(()) => {
+                                        self.show_chat = false;
+                                        self.coordinator = false;
                                         self.active = self.p.tables.len() - 1;
                                         self.filter.clear();
                                         self.changed();

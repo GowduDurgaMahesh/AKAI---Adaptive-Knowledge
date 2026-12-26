@@ -56,6 +56,8 @@ impl Table {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Project {
+    #[serde(default)]
+    pub flow: crate::workflow::Flow,
     version: u8,
     pub name: String,
     pub tables: Vec<Table>,
@@ -86,6 +88,7 @@ impl Project {
             _ => {
                 return Self {
                     version: 1,
+                    flow: Default::default(),
                     name: "My project".into(),
                     tables: vec![],
                 }
@@ -102,6 +105,7 @@ impl Project {
         ]);
         let mut p = Self {
             version: 1,
+            flow: Default::default(),
             name: name.into(),
             tables: vec![first, second],
         };
@@ -120,8 +124,9 @@ impl Project {
         p
     }
     pub fn validate(&self) -> Check {
+        self.flow.validate()?;
         if self.version != 1 || self.tables.len() > 32 {
-            return Err("Expected a Phase 71 project with up to 32 tables.".into());
+            return Err("Expected an AKAI tracker with up to 32 tables.".into());
         }
         unique(&mut HashSet::new(), &self.name)?;
         let mut names = HashSet::new();
@@ -182,6 +187,8 @@ impl Project {
         let result = self.validate();
         if result.is_err() {
             self.tables.pop();
+        } else {
+            self.flow.invalidate()
         }
         result
     }
@@ -208,6 +215,8 @@ impl Project {
         let result = self.validate();
         if result.is_err() {
             self.tables[i].rows = old
+        } else {
+            self.flow.invalidate()
         }
         result
     }
@@ -222,6 +231,7 @@ impl Project {
             self.tables[i].rows.insert(pos, row);
             return Err("Another record links here. Change that link first.".into());
         }
+        self.flow.invalidate();
         Ok(())
     }
     pub fn display<'a>(&'a self, k: Kind, v: &'a str) -> &'a str {

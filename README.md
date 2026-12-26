@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 71 brings the local tracker builder and editor into a single Rust application. No browser or account required.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phases 72 and 73 add a local workflow coordinator and optional free-route Nemotron chat. The tracker and coordinator work offline. Cloud chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

@@ -74,7 +74,7 @@ fn frame(ctx: &Context, app: &mut Studio, events: Vec<Event>) -> Vec<(String, Po
         })
         .collect()
 }
-fn click(ctx: &Context, app: &mut Studio, label: &str) {
+pub(crate) fn click(ctx: &Context, app: &mut Studio, label: &str) {
     for _ in 0..3 {
         frame(ctx, app, vec![]);
     }
