@@ -88,11 +88,15 @@ impl Spec {
             .collect::<Vec<_>>()
             .join(" | ")
     }
-    fn render(&self, title: &str) -> String {
+    fn render(&self, title: &str, gui: bool) -> String {
         // Only Rust-escaped strings and fixed booleans enter the trusted template.
         let [_, done, reopen, stock, receive, issue, find] = self.0;
-        let help = self.commands();
-        format!("#![forbid(unsafe_code)]\nconst TITLE: &str = {title:?};\nconst HELP: &str = {help:?};\nconst STOCK: bool = {stock};\nconst DONE: bool = {done};\nconst REOPEN: bool = {reopen};\nconst RECEIVE: bool = {receive};\nconst ISSUE: bool = {issue};\nconst FIND: bool = {find};\n{TEMPLATE}")
+        let help = if gui {
+            String::new()
+        } else {
+            format!("const HELP: &str = {:?};\n", self.commands())
+        };
+        format!("#![forbid(unsafe_code)]\nconst TITLE: &str = {title:?};\n{help}const STOCK: bool = {stock};\nconst DONE: bool = {done};\nconst REOPEN: bool = {reopen};\nconst RECEIVE: bool = {receive};\nconst ISSUE: bool = {issue};\nconst FIND: bool = {find};\n{TEMPLATE}")
     }
 }
 
@@ -125,7 +129,7 @@ impl Drop for Scratch {
         }
     }
 }
-fn verify(source: &str) -> Result<()> {
+fn verify(source: &str, gui: bool) -> Result<()> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| "Clock error.")?
@@ -134,6 +138,9 @@ fn verify(source: &str) -> Result<()> {
     new_dir(&path)?;
     let tmp = Scratch(path);
     write_new(&tmp.0.join("main.rs"), source)?;
+    if gui {
+        write_new(&tmp.0.join("ui.css"), include_str!("ui.css"))?;
+    }
     for test in [false, true] {
         let name = format!(
             "{}{}",
@@ -170,7 +177,7 @@ pub(super) enum Build {
     Cancelled,
     Exported,
 }
-pub(super) fn build(plan: &mut Plan, destination: &Path) -> Result<Build> {
+pub(super) fn build(plan: &mut Plan, destination: &Path, gui: bool) -> Result<Build> {
     if destination
         .try_exists()
         .map_err(|_| "Cannot inspect the destination.")?
@@ -208,19 +215,51 @@ pub(super) fn build(plan: &mut Plan, destination: &Path) -> Result<Build> {
             Analysis::Ready(spec) => spec,
         };
     let commands = spec.commands();
-    println!("Revision {} · Output {:?}\n{}\nLocal Rust CLI, 500 rows, records cleared on exit. Only the title and supported commands enter source. Goals, constraints and notes need manual review.",plan.revision,destination,commands);
+    let mode = if gui {
+        "Rust browser UI on this computer, 500 rows, optional plain-text save in the app folder."
+    } else {
+        "Local Rust CLI, 500 rows, records cleared on exit."
+    };
+    println!("Revision {} · Output {:?}\n{}\n{} Only the title and supported commands enter source. Goals, constraints and notes need manual review.",plan.revision,destination,commands,mode);
     if prompt(
         "Type generate to approve this handover, compile, run tests and create the local project",
     )? != "generate"
     {
         return Ok(Build::Cancelled);
     }
-    let source = spec.render(&plan.fields[0]);
-    verify(&source)?;
+    let mut source = spec.render(&plan.fields[0], gui);
+    if gui {
+        let (prefix, _) = source
+            .rsplit_once("\nfn main() {")
+            .ok_or("Template entry point missing.")?;
+        let (_, tests) = TEMPLATE
+            .split_once("#[cfg(test)]")
+            .ok_or("Missing tests.")?;
+
+        let ui = include_str!("gui.rs");
+        let prefix = prefix
+            .lines()
+            .filter(|l| !l.starts_with("// Generated offline"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        source = format!(
+            "{prefix}\nconst CSS: &str = include_str!(\"ui.css\");\n{ui}\n#[cfg(test)]{tests}"
+        );
+    }
+    verify(&source, gui)?;
     new_dir(destination)?;
     new_dir(&destination.join("src"))?;
     write_new(&destination.join("src/main.rs"), &source)?;
-    write_new(&destination.join("README.md"),&format!("# Offline tracker\n\nRun `cargo test --offline` then `cargo run --offline` here. Edit src/main.rs to customise the app.\n\nCommands: `{commands}`\n\nIDs start at 1. Names are unique. Records are temporary and disappear on exit.\n"))?;
+    if gui {
+        write_new(&destination.join("src/ui.css"), include_str!("ui.css"))?;
+        write_new(
+            &destination.join(".gitignore"),
+            "/target/\n/records.akai-data*\n",
+        )?;
+        write_new(&destination.join("README.md"), include_str!("gui-guide.md"))?;
+    } else {
+        write_new(&destination.join("README.md"),&format!("# Offline tracker\n\nRun `cargo test --offline` then `cargo run --offline` here. Edit src/main.rs to customise the app.\n\nCommands: `{commands}`\n\nIDs start at 1. Names are unique. Records are temporary and disappear on exit.\n"))?;
+    }
     write_new(&destination.join("Cargo.toml"), MANIFEST)?;
     Ok(Build::Exported)
 }

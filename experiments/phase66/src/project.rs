@@ -298,17 +298,18 @@ pub fn run(path: &str, saved: bool) -> Result<()> {
     loop {
         plan.display();
         if plan.stage == 5 {
-            println!("Optional · build NEW_DIRECTORY to generate a supported Rust tracker.");
+            println!("Optional · gui NEW_DIRECTORY for a graphical app or build NEW_DIRECTORY for a terminal app.");
         }
         let input =
             prompt("yes / edit N feature => result / note N text / save FILE.akai / cancel")?;
         match input.as_str() {
-            _ if input.starts_with("build ") => {
+            _ if input.starts_with("build ") || input.starts_with("gui ") => {
                 if plan.stage != 5 || !reviewed[..5].iter().all(|&v| v) {
                     println!("Complete the first five reviews before generation.");
                     continue;
                 }
-                match generate::build(&mut plan, Path::new(input[6..].trim())) {
+                let (mode, folder) = input.split_once(' ').unwrap();
+                match generate::build(&mut plan, Path::new(folder.trim()), mode == "gui") {
                     Ok(generate::Build::Exported) => {
                         println!("App tested and exported locally. Session cleared.");
                         return Ok(());

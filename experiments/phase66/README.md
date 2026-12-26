@@ -1,4 +1,4 @@
-# AKAI Phase 69 — Offline Rust app generation
+# AKAI Phase 70 — Local graphical Rust apps
 
 Run the native Rust CLI from the repository root on the `integration/nemotron-free` branch. The folder retains its original name. Use Rust and Cargo with the local `rust-core` crate. No model credentials, npm packages, cloud account or third-party crates are required.
 
@@ -41,7 +41,30 @@ cargo run --manifest-path experiments/phase66/Cargo.toml --locked --offline -- -
 
 After reopening, inspect the recovered text. When prior sections exist, type `confirm` to approve those displayed sections again and continue at the pending section, or `restart` to review from the beginning. The format rejects missing end markers and unexpected fields. It cannot authenticate a file or detect every valid-looking edit. Use only files you trust.
 
-## Generate an editable Rust app
+## Generate a graphical app
+
+Choose the Study Planner or Lab Inventory brief. At Handover, use `gui ../study-ui` instead of the final yes. Review the destination, operations and storage description, then type `generate`. The folder must be new. The generator compiles the Rust source and runs six tests before export. Keep the folder outside the repository.
+
+From the generated folder run the following commands.
+
+~~~sh
+cargo test --offline
+cargo run --offline
+~~~
+
+Open the printed address in a browser on the **same computer**. The generated Rust program serves HTML and CSS on 127.0.0.1 using a temporary port. There is no JavaScript, external asset request, remote hosting or login. This single-user tool is intended for a trusted local computer. Other software on the computer may reach the port.
+
+- **Overview** shows totals and the last five additions.
+- **Records** opens individual entries. Search appears when included in the brief. Available actions follow the selected task or stock features.
+- **Settings** switches between Plum, Paper and Ocean. Choose Save locally and confirm to store the records and theme in one unencrypted `records.akai-data` file. Closing a browser tab leaves the Rust process running.
+- After a restart, choose Open local copy and confirm to replace the temporary session. An unreadable or incompatible file leaves the current records untouched. The app rejects outdated forms and checks for a changed copy before writing. Use one instance per folder.
+- Edit `src/main.rs` for behaviour and `src/ui.css` for styling. Rebuild after edits. The generated .gitignore excludes the data and build files.
+
+### Browser verification
+
+The six generated tests check the Rust data model, rendered controls, stale forms, theme selection, restore and save conflicts. They run without a browser. Separate Chromium checks during Phase 70 exercised the Study Planner at 360 pixels and Lab Inventory at 1366 pixels. Both checks added a record, changed its state, selected Paper then Ocean, saved, restarted the local program and reopened the copy. The inventory check also rejected an excessive issue and searched by part of the item name.
+
+## Generate a terminal app
 
 Start the Study Planner example above or use the [Lab Inventory brief](examples/inventory.txt). Keep the output directory outside your source checkout. The example below assumes a writable parent directory.
 
@@ -75,11 +98,11 @@ The generator matches each feature **and** its expected result against one of th
 | Issue stock => The item quantity cannot fall below zero | issue ID N |
 | Find items => Matching names appear in the list | find TEXT |
 
-Choose either tasks or stock. Search is optional for either. The task tracker uses one flat list for subjects and topics. All apps include list, help and quit. Mixed or unknown requirements stop export. For a missing prerequisite, such as issuing stock without receiving it, the CLI proposes the required rows. Type `repair` to add them in memory, increment the revision and restart review. Save the revised brief explicitly if needed. Compiler errors or failed tests stop export. The generator never edits an existing application. A filesystem failure during export can leave a partial directory. Use a fresh destination on retry.
+Choose either tasks or stock. Search is optional for either. The task tracker uses one flat list for subjects and topics. All terminal apps include list, help and quit. Mixed or unknown requirements stop export. For a missing prerequisite, such as issuing stock without receiving it, the CLI proposes the required rows. Type `repair` to add them in memory, increment the revision and restart review. Save the revised brief explicitly if needed. Compiler errors or failed tests stop export. The generator never edits an existing application. A filesystem failure during export can leave a partial directory. Use a fresh destination on retry.
 
 ## Verification
 
-The workflow has 13 library tests, five planning tests, five CLI tests and six generation tests. A separate process reopens a saved project and checks that old approvals do not survive. The core has six additional tests.
+The workflow has 13 library tests, five planning tests, five CLI tests and eight generation tests. A separate process reopens a saved project and checks that old approvals do not survive. The core has six additional tests.
 
 ## BookNest simulation from Phase 67
 

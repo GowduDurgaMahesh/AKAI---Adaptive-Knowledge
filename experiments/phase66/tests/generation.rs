@@ -160,3 +160,26 @@ fn missing_commands_are_optional() {
     let out = lab.app("add Chemistry\ndone 1\nquit\n");
     assert!(out.contains("Unknown command") && !out.contains("done ID"));
 }
+
+#[test]
+fn graphical_projects_compile_and_test_offline() {
+    for brief in [STUDY, STOCK] {
+        let lab = Lab::new();
+        let out = lab.run(brief, &format!("{REVIEW}gui new app\ngenerate\n"));
+        assert!(out.contains("App tested and exported"), "{out}");
+        let dir = lab.0.join("new app");
+        assert!(dir.join("src/ui.css").is_file());
+        assert!(!dir.join("records.akai-data").exists());
+        let mut c = Command::new(env!("CARGO"));
+        c.current_dir(&dir).args(["test", "--offline", "--quiet"]);
+        assert!(execute(c, "").contains("6 passed"));
+    }
+}
+#[test]
+fn graphical_exports_require_fresh_approval() {
+    let lab = Lab::new();
+    let out=lab.run(STUDY,&format!("gui rejected\n{REVIEW}gui rejected\ncancel\nedit 1 Add a subject => The subject appears in the revision list\ngui rejected\ncancel\n"));
+    assert_eq!(out.matches("first five").count(), 2);
+    assert!(out.contains("Generation cancelled"));
+    assert!(!lab.0.join("rejected").exists())
+}
