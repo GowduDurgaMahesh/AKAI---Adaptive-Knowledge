@@ -1,4 +1,5 @@
-//! Interactive by default. Only the explicit demo mode simulates decisions.
+mod project;
+// Interactive by default. Only the explicit demo mode simulates decisions.
 use akai_workflow::{Event, Gate, Scenario, Session};
 use std::{
     env,
@@ -9,6 +10,19 @@ fn main() -> ExitCode {
     let mut args = env::args().skip(1);
     let mut demo = false;
     let mut name = args.next();
+    if matches!(name.as_deref(), Some("--brief" | "--resume")) {
+        let (Some(path), None) = (args.next(), args.next()) else {
+            eprintln!("Expected one local filename.");
+            return ExitCode::from(2);
+        };
+        return match project::run(&path, name.as_deref() == Some("--resume")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::from(2)
+            }
+        };
+    }
     if name.as_deref() == Some("--demo") {
         demo = true;
         name = args.next()
@@ -19,7 +33,7 @@ fn main() -> ExitCode {
         (Some("repeat"), None) => Scenario::Repeat,
         (Some("privacy"), None) => Scenario::Privacy,
         _ => {
-            eprintln!("Usage: akai-workflow [--demo] [clean|broken|repeat|privacy]");
+            eprintln!("Usage: akai-workflow --brief FILE | --resume FILE | [--demo] [clean|broken|repeat|privacy]");
             return ExitCode::from(2);
         }
     };

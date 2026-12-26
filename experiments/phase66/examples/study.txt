@@ -1,0 +1,7 @@
+Project: Study Planner
+Users: Engineering students
+Goal: Organise revision before an exam
+Constraint: Keep study records offline on this device
+Must: Add a subject => The subject appears in the revision list
+Must: Mark a topic complete => The pending topic count decreases by one
+Must: Reopen a topic => The topic returns to the pending list
