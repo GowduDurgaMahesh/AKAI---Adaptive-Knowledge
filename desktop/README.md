@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 74
+# AKAI Desktop · Phase 75
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,17 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose Save a copy to write a new timestamped JSON file under %USERPROFILE%\AKAI. Open saved copy lists those files newest first. Each launch starts with the sample. Files are plain text, so keep them private. There is no automatic backup or sync.
+
+## Task knowledge · Phase 75
+
+Select **Task knowledge** inside any of the six workspaces before finishing. Local rules suggest checks based on the current brief and field types. For example, linked tables prompt a parent rename and deletion check. This feature uses no network, external search or AI calls.
+
+1. Enter a source name or reference and paste a short research note. Optional decisions should be short enough for a handover. Select **Add note**. There is room for 24 notes, with up to 2,000 characters each.
+2. The panel shows the source line matching the most distinct keywords in the current brief. This is a text match. Verify the advice yourself. URLs are only labels.
+3. Check **Include decision and source in handover** for each decision worth retaining. By default nothing is selected. Adding, removing or selecting notes resets design approval. Review the selected text in Security & Privacy and Final Delivery.
+4. Approving the handover clears the app's working notes, drafts, chat and session key. The document includes only selected decisions and their source labels from the notes panel. It also contains the original brief, schema and check results. Review these for personal information before sharing.
+
+Notes belong to the active project session. Revising the same brief keeps them available. Switching projects or closing the app drops them. A saved draft never includes this notebook, even when a decision is selected. Save the completed project or copy its document to keep approved decisions. This clears application state, without guaranteeing secure erasure of process memory, external clipboard data, previous files or any prior cloud chat requests.
 
 ## Nemotron chat · Phase 73
 

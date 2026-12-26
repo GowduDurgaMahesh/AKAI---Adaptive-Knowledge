@@ -53,7 +53,7 @@ fn save_reopen_no_overwrite() {
     assert!(Project::open(&path).is_err());
     fs::remove_file(path).unwrap()
 }
-fn frame(ctx: &Context, app: &mut Studio, events: Vec<Event>) -> Vec<(String, Pos2)> {
+pub(crate) fn frame(ctx: &Context, app: &mut Studio, events: Vec<Event>) -> Vec<(String, Pos2)> {
     let input = RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(820., 560.))),
         events,

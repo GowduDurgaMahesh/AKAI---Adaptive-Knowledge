@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod chat;
+mod knowledge;
 mod project;
 mod workflow;
 use eframe::egui::*;
@@ -19,6 +20,10 @@ fn primary(ui: &mut Ui, s: &str) -> bool {
             .min_size(vec2(110., 34.)),
     )
     .clicked()
+}
+// egui holds undo snapshots separately from the project and chat structs.
+fn clear_edit_history(ctx: &Context) {
+    ctx.data_mut(|data| data.remove_by_type::<eframe::egui::text_edit::TextEditState>());
 }
 fn folder() -> Result<PathBuf, String> {
     std::env::var_os("USERPROFILE")
@@ -81,7 +86,14 @@ impl Studio {
         let file = dir.join(format!("AKAI-{stamp}-{name}.json"));
         self.p.save(&file)?;
         self.dirty = false;
-        self.notice = format!("Saved  •  {}", file.display());
+        self.notice = if self.p.flow.has_notes() {
+            format!(
+                "Saved project only. Notes remain temporary.  •  {}",
+                file.display()
+            )
+        } else {
+            format!("Saved  •  {}", file.display())
+        };
         Ok(())
     }
     fn replace(&mut self, p: Project) {
@@ -100,12 +112,19 @@ impl Studio {
     }
     fn mark_dirty(&mut self) {
         self.dirty = true;
-        self.notice = "Unsaved changes  /  Save a copy before leaving.".into()
+        self.notice = if self.p.flow.has_notes() {
+            "Notes stay in memory only. Save a copy keeps project changes."
+        } else {
+            "Unsaved changes  /  Save a copy before leaving."
+        }
+        .into()
     }
     fn ui(&mut self, ctx: &Context) {
         if ctx.input(|i| i.viewport().close_requested())
             && !self.exit
-            && (self.dirty || matches!(self.dialog, Some(Dialog::Build(_) | Dialog::Record(..))))
+            && (self.dirty
+                || self.p.flow.has_notes()
+                || matches!(self.dialog, Some(Dialog::Build(_) | Dialog::Record(..))))
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             if self.dialog.is_none() {
@@ -138,7 +157,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    74").small().weak());
+                ui.label(RichText::new("DESKTOP    /    75").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -239,8 +258,16 @@ impl Studio {
                     return;
                 }
                 if let Some(page) = self.workspace.as_mut() {
+                    let completed = self.p.flow.completed();
                     match workflow::panel(ui, &mut self.p, page) {
-                        Ok(true) => self.mark_dirty(),
+                        Ok(true) => {
+                            self.mark_dirty();
+                            if !completed && self.p.flow.completed() {
+                                clear_edit_history(ctx);
+                                self.chat = Default::default();
+                                self.notice = "Handover ready. Notes, chat and key cleared. Save a copy to keep the document.".into();
+                            }
+                        }
                         Err(e) => self.notice = e,
                         _ => {}
                     }
@@ -357,7 +384,8 @@ impl Studio {
                     .max_height(ctx.screen_rect().height() - 155.)
                     .show(ui, |ui| match &mut dialog {
                         Dialog::Quit => {
-                            ui.heading("Leave without saving?");
+                            ui.heading("Leave this session?");
+                            ui.label("Unsaved changes and temporary notes will be lost.");
                             if ui.button("Discard changes and exit").clicked() {
                                 self.exit = true;
                                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -365,10 +393,10 @@ impl Studio {
                             }
                         }
                         Dialog::Start | Dialog::Files => {
-                            if self.dirty {
+                            if self.dirty || self.p.flow.has_notes() {
                                 ui.colored_label(
                                     Color32::YELLOW,
-                                    "Choosing a project discards your unsaved changes.",
+                                    "Changing projects clears temporary notes and unsaved changes.",
                                 );
                             }
                             if matches!(dialog, Dialog::Start) {
@@ -384,6 +412,7 @@ impl Studio {
                                 {
                                     if ui.button(*s).clicked() {
                                         self.replace(Project::sample(j));
+                                        clear_edit_history(ctx);
                                         close = true
                                     }
                                 }
@@ -427,6 +456,7 @@ impl Studio {
                                                 match Project::open(path) {
                                                     Ok(p) => {
                                                         self.replace(p);
+                                                        clear_edit_history(ctx);
                                                         close = true
                                                     }
                                                     Err(e) => self.error = e,

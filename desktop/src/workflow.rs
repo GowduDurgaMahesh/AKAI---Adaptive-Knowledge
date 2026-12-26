@@ -17,6 +17,8 @@ pub struct Flow {
     stage: Stage,
     #[serde(skip)]
     generated: String,
+    #[serde(skip)]
+    knowledge: crate::knowledge::Knowledge,
 }
 #[derive(Default, Clone, Debug, PartialEq)]
 enum Stage {
@@ -39,6 +41,12 @@ enum Action {
     Finish,
 }
 impl Flow {
+    pub fn has_notes(&self) -> bool {
+        self.knowledge.pending()
+    }
+    pub fn completed(&self) -> bool {
+        !self.document.is_empty()
+    }
     pub fn is_empty(&self) -> bool {
         self.document.is_empty() && self.brief.is_empty() && !self.planned
     }
@@ -200,13 +208,18 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
             let Stage::Cleared(report) = &p.flow.stage else {
                 unreachable!()
             };
-            let document = format!(
+            let mut document = format!(
                 "{}  /  Project handover\n\n{}\n\n{}\n\n{}\nPrivacy review acknowledged. Rust data types available in Coding.",
                 p.name,
                 p.flow.brief.trim(),
                 outline(p),
                 report
             );
+            let selected = p.flow.knowledge.selected();
+            if !selected.is_empty() {
+                document.push_str("\n\nProject decisions and sources\n");
+                document.push_str(&selected);
+            }
             let final_flow = Flow {
                 document,
                 ..Default::default()
@@ -314,136 +327,151 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
     );
     ui.separator();
     let scroll = ScrollArea::vertical().id_salt(("page", *page));
-    let content = |ui: &mut Ui| match *page {
-        Coordinator if !done && !p.flow.planned => {
-            let f = &mut p.flow;
-            ui.heading("What should this tracker do?");
-            changed |= ui
-                .add(
-                    TextEdit::multiline(&mut f.brief)
-                        .hint_text("Describe your goal…")
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(4)
-                        .char_limit(2000),
-                )
-                .changed();
-            changed |= ui
-                .checkbox(
-                    &mut f.automatic,
-                    "Generate types and run checks after design approval",
-                )
-                .changed();
-            ui.label(
+    let content = |ui: &mut Ui| {
+        if !done {
+            if p.flow.knowledge.panel(ui, &p.flow.brief, &p.tables) {
+                p.flow.invalidate();
+                changed = true;
+                return;
+            }
+            ui.separator();
+        }
+        match *page {
+            Coordinator if !done && !p.flow.planned => {
+                let f = &mut p.flow;
+                ui.heading("What should this tracker do?");
+                changed |= ui
+                    .add(
+                        TextEdit::multiline(&mut f.brief)
+                            .hint_text("Describe your goal…")
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(4)
+                            .char_limit(2000),
+                    )
+                    .changed();
+                changed |= ui
+                    .checkbox(
+                        &mut f.automatic,
+                        "Generate types and run checks after design approval",
+                    )
+                    .changed();
+                ui.label(
                 "Use existing tables or add one with Build table. Save a copy to keep your brief.",
             );
-            if ui
-                .add_enabled(!f.brief.trim().is_empty(), Button::new("Prepare plan"))
-                .clicked()
-            {
-                action = Some(Plan)
-            }
-        }
-        Coordinator if !done => {
-            ui.label(&p.flow.brief);
-            ui.label("Review the schema, generate Rust types, validate the tracker, review sensitive fields and approve delivery.");
-            if ui.button("Revise brief").clicked() {
-                action = Some(Revise)
-            }
-        }
-        Design if p.flow.planned => {
-            ui.strong(p.flow.brief.trim());
-            if let Stage::Repair(reason) = &p.flow.stage {
-                ui.colored_label(Color32::LIGHT_RED, reason);
-            }
-            if p.tables.is_empty() {
-                ui.label("Choose Build table to add your first table.");
-            } else {
-                ui.label(outline(p));
-                if current == Design
-                    && primary(
-                        ui,
-                        if p.flow.automatic {
-                            "Approve and run checks"
-                        } else {
-                            "Approve design"
-                        },
-                    )
+                if ui
+                    .add_enabled(!f.brief.trim().is_empty(), Button::new("Prepare plan"))
+                    .clicked()
                 {
-                    action = Some(Approve)
+                    action = Some(Plan)
                 }
             }
-            if ui.button("Revise brief").clicked() {
-                action = Some(Revise)
-            }
-        }
-        Coding if current == Coding => {
-            ui.label("Generate standalone Rust data types for the approved tables. Record values are excluded.");
-            if primary(ui, "Generate Rust types") {
-                action = Some(Build)
-            }
-        }
-        Coding
-            if done
-                || matches!(
-                    p.flow.stage,
-                    Stage::Built | Stage::Review(_) | Stage::Cleared(_)
-                ) =>
-        {
-            let code = if done {
-                rust_types(p)
-            } else {
-                p.flow.generated.clone()
-            };
-            ui.label("Generated from this schema. Review before using in a Rust project.");
-            if ui.button("Copy Rust types").clicked() {
-                ui.ctx().copy_text(code.clone())
-            }
-            ui.monospace(code);
-        }
-        Testing if current == Testing => {
-            ui.label("Validate the schema, links and records, simulate saving and reopening, and scan field names. No files will be written.");
-            if primary(ui, "Run local checks") {
-                action = Some(Run)
-            }
-        }
-        Testing | Privacy if matches!(p.flow.stage, Stage::Review(_) | Stage::Cleared(_)) => {
-            if let Stage::Review(report) | Stage::Cleared(report) = &p.flow.stage {
-                ui.label(report);
-            }
-            if *page == Privacy && current == Privacy {
-                ui.label("Review the brief and labels before delivery. No record values are included in the document.");
+            Coordinator if !done => {
                 ui.label(&p.flow.brief);
-                if primary(ui, "Accept privacy review") {
-                    action = Some(AcceptPrivacy)
-                }
-                if ui.button("Return for changes").clicked() {
+                ui.label("Review the schema, generate Rust types, validate the tracker, review sensitive fields and approve delivery.");
+                if ui.button("Revise brief").clicked() {
                     action = Some(Revise)
                 }
             }
-        }
-        Delivery if done => {
-            if ui.button("Copy document").clicked() {
-                ui.ctx().copy_text(p.flow.document.clone())
+            Design if p.flow.planned => {
+                ui.strong(p.flow.brief.trim());
+                if let Stage::Repair(reason) = &p.flow.stage {
+                    ui.colored_label(Color32::LIGHT_RED, reason);
+                }
+                if p.tables.is_empty() {
+                    ui.label("Choose Build table to add your first table.");
+                } else {
+                    ui.label(outline(p));
+                    if current == Design
+                        && primary(
+                            ui,
+                            if p.flow.automatic {
+                                "Approve and run checks"
+                            } else {
+                                "Approve design"
+                            },
+                        )
+                    {
+                        action = Some(Approve)
+                    }
+                }
+                if ui.button("Revise brief").clicked() {
+                    action = Some(Revise)
+                }
             }
-            ui.label("Save a copy includes all records. Editing clears this handover.");
-            ui.label(&p.flow.document);
-            if ui.button("Clear handover and start again").clicked() {
-                action = Some(Revise)
+            Coding if current == Coding => {
+                ui.label("Generate standalone Rust data types for the approved tables. Record values are excluded.");
+                if primary(ui, "Generate Rust types") {
+                    action = Some(Build)
+                }
             }
-        }
-        Delivery if current == Delivery => {
-            ui.label("Review and approve the local handover. Nothing is uploaded.");
-            if let Stage::Cleared(report) = &p.flow.stage {
-                ui.label(report);
+            Coding
+                if done
+                    || matches!(
+                        p.flow.stage,
+                        Stage::Built | Stage::Review(_) | Stage::Cleared(_)
+                    ) =>
+            {
+                let code = if done {
+                    rust_types(p)
+                } else {
+                    p.flow.generated.clone()
+                };
+                ui.label("Generated from this schema. Review before using in a Rust project.");
+                if ui.button("Copy Rust types").clicked() {
+                    ui.ctx().copy_text(code.clone())
+                }
+                ui.monospace(code);
             }
-            ui.strong(&p.flow.brief);
-            ui.label(outline(p));
-            if primary(ui, "Approve handover") {
-                action = Some(Finish)
+            Testing if current == Testing => {
+                ui.label("Validate the schema, links and records, simulate saving and reopening, and scan field names. No files will be written.");
+                if primary(ui, "Run local checks") {
+                    action = Some(Run)
+                }
             }
-        }
-        _ => {
-            ui.label(format!("Continue in {} to proceed.", current.name()));
+            Testing | Privacy if matches!(p.flow.stage, Stage::Review(_) | Stage::Cleared(_)) => {
+                if let Stage::Review(report) | Stage::Cleared(report) = &p.flow.stage {
+                    ui.label(report);
+                }
+                if *page == Privacy && current == Privacy {
+                    ui.label("Review the brief and labels before delivery. No record values are included in the document.");
+                    ui.label(&p.flow.brief);
+                    p.flow.knowledge.preview(ui);
+                    if primary(ui, "Accept privacy review") {
+                        action = Some(AcceptPrivacy)
+                    }
+                    if ui.button("Return for changes").clicked() {
+                        action = Some(Revise)
+                    }
+                }
+            }
+            Delivery if done => {
+                if ui.button("Copy document").clicked() {
+                    ui.ctx().copy_text(p.flow.document.clone())
+                }
+                ui.label("Save a copy includes all records. Editing clears this handover.");
+                ui.label(&p.flow.document);
+                if ui.button("Clear handover and start again").clicked() {
+                    action = Some(Revise)
+                }
+            }
+            Delivery if current == Delivery => {
+                ui.label("Review and approve the local handover. Nothing is uploaded.");
+                if let Stage::Cleared(report) = &p.flow.stage {
+                    ui.label(report);
+                }
+                ui.strong(&p.flow.brief);
+                ui.collapsing("Review table structure", |ui| {
+                    ui.label(outline(p));
+                });
+                p.flow.knowledge.preview(ui);
+                ui.label("Approval clears temporary notes, unsent drafts, chat and the session key. Only listed decisions and sources enter the handover.");
+                if primary(ui, "Approve handover") {
+                    action = Some(Finish)
+                }
+            }
+            _ => {
+                ui.label(format!("Continue in {} to proceed.", current.name()));
+            }
         }
     };
     scroll.show(ui, content);
@@ -627,5 +655,61 @@ mod tests {
         }
         crate::tests::click(&ctx, &mut app, "Subjects    2");
         assert!(app.workspace.is_none());
+    }
+
+    #[test]
+    fn temporary_context_is_not_a_checkpoint() {
+        let mut p = start(0, true);
+        let before = serde_json::to_vec(&p).unwrap();
+        p.flow.knowledge.example();
+        assert!(p.flow.has_notes());
+        assert_eq!(before, serde_json::to_vec(&p).unwrap());
+        let restored: Project = serde_json::from_slice(&before).unwrap();
+        assert!(!restored.flow.has_notes());
+        advance(&mut p, Approve).unwrap();
+        assert!(advance(&mut p, Finish).is_err());
+        assert!(p.flow.has_notes());
+        assert!(!p.flow.generated.contains("Guide A"));
+        advance(&mut p, AcceptPrivacy).unwrap();
+        advance(&mut p, Finish).unwrap();
+        assert!(!p.flow.has_notes());
+        let saved = serde_json::to_string(&p).unwrap();
+        for secret in ["Hidden", "private example", "Unfinished note"] {
+            assert!(!saved.contains(secret))
+        }
+        assert!(p.flow.document.contains("Guide A"));
+        assert_eq!(saved.matches("Use stable IDs").count(), 1);
+    }
+    #[test]
+    fn task_notes_are_shared_then_dropped_on_switch() {
+        let mut app = crate::Studio {
+            p: start(0, false),
+            ..Default::default()
+        };
+        app.p.flow.knowledge.example();
+        let ctx = Context::default();
+        for page in WORKSPACES {
+            crate::tests::click(&ctx, &mut app, page.name());
+            assert!(app.p.flow.knowledge.selected().contains("Guide A"));
+        }
+        app.replace(Project::sample(1));
+        assert!(!app.p.flow.has_notes())
+    }
+
+    #[test]
+    fn open_and_close_shared_knowledge_panel() {
+        let mut app = crate::Studio {
+            p: start(0, false),
+            ..Default::default()
+        };
+        app.p.flow.knowledge.example();
+        let ctx = Context::default();
+        crate::tests::click(&ctx, &mut app, "Design");
+        crate::tests::click(&ctx, &mut app, "Task knowledge");
+        crate::tests::click(&ctx, &mut app, "Testing");
+        let labels = crate::tests::frame(&ctx, &mut app, vec![]);
+        assert!(labels.iter().any(|(s, _)| s.contains("Local guidance")));
+        crate::tests::click(&ctx, &mut app, "Task knowledge");
+        assert!(!app.dirty);
     }
 }

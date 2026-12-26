@@ -182,7 +182,7 @@ impl Chat {
             ui.checkbox(&mut self.analyze,"Analyze requirements and draft a brief");
             ui.horizontal_wrapped(|ui|{
                 if ui.add_enabled(!self.input.trim().is_empty()&&!self.key.trim().is_empty(),Button::new("Send to OpenRouter")).clicked(){self.start(ui.ctx().clone())}
-                if ui.button("Clear chat and key").clicked(){*self=Self::default()}
+                if ui.button("Clear chat and key").clicked(){crate::clear_edit_history(ui.ctx());*self=Self::default()}
             });
             if let Some(e)=self.error{ui.colored_label(Color32::LIGHT_RED,e);}
         });
