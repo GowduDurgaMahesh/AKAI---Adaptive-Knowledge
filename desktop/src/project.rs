@@ -1,0 +1,267 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashSet,
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
+pub enum Kind {
+    Text,
+    Count,
+    Done,
+    Link(usize),
+}
+use Kind::*;
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Field {
+    pub name: String,
+    pub kind: Kind,
+    pub required: bool,
+}
+impl Field {
+    pub fn new(name: &str, kind: Kind) -> Self {
+        Self {
+            name: name.into(),
+            kind,
+            required: true,
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub id: u64,
+    pub values: Vec<String>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Table {
+    pub name: String,
+    pub fields: Vec<Field>,
+    pub rows: Vec<Row>,
+}
+impl Table {
+    pub fn blank() -> Self {
+        Self {
+            name: String::new(),
+            fields: vec![Field::new("Name", Text)],
+            rows: vec![],
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Project {
+    version: u8,
+    pub name: String,
+    pub tables: Vec<Table>,
+}
+type Check = Result<(), String>;
+fn unique(set: &mut HashSet<String>, s: &str) -> Check {
+    if s.trim().is_empty()
+        || s.len() > 96
+        || s.chars().any(char::is_control)
+        || !set.insert(s.trim().to_lowercase())
+    {
+        return Err("Use distinct, nonempty names up to 96 bytes.".into());
+    }
+    Ok(())
+}
+impl Project {
+    pub fn sample(index: usize) -> Self {
+        let (name, a, b, key, number) = match index {
+            0 => (
+                "Study planner",
+                "Subjects",
+                "Assignments",
+                "Subject",
+                "Minutes",
+            ),
+            1 => ("BookNest", "Shelves", "Books", "Shelf", "Pages"),
+            2 => ("Stockroom", "Categories", "Items", "Category", "Quantity"),
+            _ => {
+                return Self {
+                    version: 1,
+                    name: "My project".into(),
+                    tables: vec![],
+                }
+            }
+        };
+        let mut first = Table::blank();
+        first.name = a.into();
+        let mut second = Table::blank();
+        second.name = b.into();
+        second.fields.extend([
+            Field::new(key, Link(0)),
+            Field::new(number, Count),
+            Field::new(["Submitted", "Read", "Checked"][index], Done),
+        ]);
+        let mut p = Self {
+            version: 1,
+            name: name.into(),
+            tables: vec![first, second],
+        };
+        if index == 0 {
+            for s in ["Machine learning", "Computer networks"] {
+                p.put(0, None, vec![s.into()]).unwrap()
+            }
+            for r in [
+                ["Train a classifier", "1", "45", "false"],
+                ["Compare routing protocols", "2", "30", "true"],
+                ["Review loss functions", "1", "20", "false"],
+            ] {
+                p.put(1, None, r.map(String::from).to_vec()).unwrap()
+            }
+        }
+        p
+    }
+    pub fn validate(&self) -> Check {
+        if self.version != 1 || self.tables.len() > 32 {
+            return Err("Expected a Phase 71 project with up to 32 tables.".into());
+        }
+        unique(&mut HashSet::new(), &self.name)?;
+        let mut names = HashSet::new();
+        let mut keys: Vec<HashSet<String>> = vec![];
+        for (i, t) in self.tables.iter().enumerate() {
+            unique(&mut names, &t.name)?;
+            if t.fields.is_empty()
+                || t.fields.len() > 16
+                || t.fields[0].kind != Text
+                || !t.fields[0].required
+            {
+                return Err("Start with a required text label. Limit 16 fields.".into());
+            }
+            let mut labels = HashSet::new();
+            for f in &t.fields {
+                unique(&mut labels, &f.name)?;
+                if matches!(f.kind,Link(j) if j>=i) {
+                    return Err("Links must point to an earlier table.".into());
+                }
+            }
+            let mut ids = HashSet::new();
+            let mut titles = HashSet::new();
+            for r in &t.rows {
+                if r.id == 0 || !ids.insert(r.id.to_string()) || r.values.len() != t.fields.len() {
+                    return Err("Invalid record structure.".into());
+                }
+                for (f, v) in t.fields.iter().zip(&r.values) {
+                    if v.trim().is_empty() && !f.required && f.kind != Done {
+                        continue;
+                    }
+                    let ok = match f.kind {
+                        Text => {
+                            !v.trim().is_empty()
+                                && v.len() <= 2048
+                                && !v.chars().any(char::is_control)
+                        }
+                        Count => v.parse::<u32>().is_ok(),
+                        Done => matches!(v.as_str(), "true" | "false"),
+                        Link(j) => keys[j].contains(v),
+                    };
+                    if !ok {
+                        return Err(format!(
+                            "Check {} in {}. Enter a valid value.",
+                            f.name, t.name
+                        ));
+                    }
+                }
+                if !titles.insert(r.values[0].trim().to_lowercase()) {
+                    return Err(format!("{} must be unique.", t.fields[0].name));
+                }
+            }
+            keys.push(ids)
+        }
+        Ok(())
+    }
+    pub fn add(&mut self, t: Table) -> Check {
+        self.tables.push(t);
+        let result = self.validate();
+        if result.is_err() {
+            self.tables.pop();
+        }
+        result
+    }
+    pub fn put(&mut self, i: usize, id: Option<u64>, values: Vec<String>) -> Check {
+        let rows = &mut self.tables[i].rows;
+        let mut updated = rows.clone();
+        if let Some(id) = id {
+            updated
+                .iter_mut()
+                .find(|r| r.id == id)
+                .ok_or("Missing row")?
+                .values = values
+        } else {
+            let id = rows
+                .iter()
+                .map(|r| r.id)
+                .max()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or("ID limit reached")?;
+            updated.push(Row { id, values })
+        }
+        let old = std::mem::replace(rows, updated);
+        let result = self.validate();
+        if result.is_err() {
+            self.tables[i].rows = old
+        }
+        result
+    }
+    pub fn remove(&mut self, i: usize, id: u64) -> Check {
+        let rows = &mut self.tables[i].rows;
+        let pos = rows
+            .iter()
+            .position(|r| r.id == id)
+            .ok_or("Missing record")?;
+        let row = rows.remove(pos);
+        if self.validate().is_err() {
+            self.tables[i].rows.insert(pos, row);
+            return Err("Another record links here. Change that link first.".into());
+        }
+        Ok(())
+    }
+    pub fn display<'a>(&'a self, k: Kind, v: &'a str) -> &'a str {
+        match k {
+            Link(i) => self.tables[i]
+                .rows
+                .iter()
+                .find(|r| Some(r.id) == v.parse().ok())
+                .map_or("Select…", |r| &r.values[0]),
+            Done => {
+                if v == "true" {
+                    "Yes"
+                } else {
+                    "No"
+                }
+            }
+            _ => v,
+        }
+    }
+    pub fn save(&self, path: &Path) -> Check {
+        self.validate()?;
+        let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
+        if bytes.len() > 8_000_000 {
+            return Err("Project exceeds the 8 MB file limit.".into());
+        }
+        let mut f = fs::File::create_new(path).map_err(|e| e.to_string())?;
+        f.write_all(&bytes)
+            .and_then(|_| f.sync_all())
+            .map_err(|e| e.to_string())
+    }
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let mut bytes = Vec::new();
+        fs::File::open(path)
+            .and_then(|f| f.take(8_000_001).read_to_end(&mut bytes))
+            .map_err(|e| e.to_string())?;
+        if bytes.len() > 8_000_000 {
+            return Err("File exceeds 8 MB.".into());
+        }
+        let p: Self = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        p.validate()?;
+        Ok(p)
+    }
+}

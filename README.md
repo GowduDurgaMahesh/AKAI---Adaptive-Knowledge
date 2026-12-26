@@ -1,5 +1,9 @@
 # AKAI — Adaptive Knowledge AI
 
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 71 brings the local tracker builder and editor into a single Rust application. No browser or account required.
+
+## Earlier hosted assistant
+
 AKAI is an invitation-only software development assistant in development. One coordinator guides a project through research, design, coding, testing, security review and release. The goal is to keep one verified project handover document after temporary research is cleared.
 
 **Status** · Source preview. There is no hosted studio URL yet. The public repository contains code and sample fixtures. Studio access requires a separate invitation once hosting is configured.
