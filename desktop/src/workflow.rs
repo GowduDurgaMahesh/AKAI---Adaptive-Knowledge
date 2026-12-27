@@ -955,4 +955,37 @@ mod tests {
         assert!(advance(&mut p, AcceptPrivacy).is_err());
         assert_eq!(p.flow.current(), Design);
     }
+
+    #[test]
+    fn recovery_keeps_one_document_without_restoring_session_authority() {
+        let root = std::env::temp_dir().join(format!(
+            "akai-flow-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let mut h = crate::history::Session::default();
+        let mut p = start(0, true);
+        p.flow.knowledge.example();
+        advance(&mut p, Approve).unwrap();
+        advance(&mut p, AcceptPrivacy).unwrap();
+        let draft = h.write(&root, &p, true).unwrap();
+        let mut reopened = Project::open(&draft).unwrap();
+        assert_eq!(reopened.flow.current(), Design);
+        assert!(!reopened.flow.has_notes());
+        assert!(advance(&mut reopened, Finish).is_err());
+        advance(&mut p, Finish).unwrap();
+        let complete = h.write(&root, &p, true).unwrap();
+        let saved = Project::open(&complete).unwrap();
+        assert_eq!(saved.flow.current(), Delivery);
+        assert!(saved.flow.approved_source().is_none());
+        let text = std::fs::read_to_string(&complete).unwrap();
+        assert_eq!(text.matches("Use stable IDs").count(), 1);
+        assert!(!text.contains("private example"));
+        assert!(!text.contains("pub struct"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

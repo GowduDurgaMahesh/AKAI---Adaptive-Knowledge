@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 77
+# AKAI Desktop · Phase 78
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -10,7 +10,17 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 2. Choose New project for BookNest, Stockroom or a blank project. Rename it in the project box.
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
-5. Choose Save a copy to write a new timestamped JSON file under %USERPROFILE%\AKAI. Open saved copy lists those files newest first. Each launch starts with the sample. Files are plain text, so keep them private. There is no automatic backup or sync.
+5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Local version history and recovery · Phase 78
+
+**Automatic recovery is off by default.** Open Project history and select **Enable recovery for this session**. AKAI checks the current project immediately and again after five seconds without edits. If recovery is enabled, final delivery also triggers an immediate checkpoint. Applying a record edit makes it eligible for recovery. Unapplied forms, keystrokes within the delay and unsaved temporary notes can be lost after a crash.
+
+- Versions live in %USERPROFILE%\AKAI\History as plain-text project.json files. AKAI syncs each staged file before renaming it in a new version folder. A partial write stays out of the history list. Identical automatic copies are skipped. If writing fails, the app disables recovery and displays an error. Fix the issue and re-enable it.
+- Use **Preview latest valid** to find the most recent readable version. A warning identifies how many newer files were skipped. **All versions** lets you choose a specific older snapshot. The preview shows the file, project name, record count and restart step. The history group keeps its initial label after renames.
+- Preview leaves your open project alone. Restore replaces the working session. Save current and restore preserves unsaved project edits first. Restoring does not overwrite newer versions. A subsequent save creates another version. Previous AKAI-*.json files directly under the AKAI folder also appear here.
+- A restored brief resumes in Coordinator. Plans return to Design for fresh approval and testing. A completed version retains one handover for reference. Pending jobs, approvals and export permission never resume. Recovery turns off when switching projects or restoring.
+- Files contain the brief, records and any completed handover. Session notes, chat history and keys are excluded. Text explicitly copied into project fields or approved for the handover remains part of that project. Existing versions can retain records you later delete. There is no automatic pruning, encryption or cloud sync. Keep the folder private, monitor disk space and maintain a separate backup for disk failure.
 
 ## Diagnostics and repair · Phase 77
 
@@ -45,7 +55,7 @@ Select **Task knowledge** inside any of the six workspaces before finishing. Loc
 3. Check **Include decision and source in handover** for each decision worth retaining. By default nothing is selected. Adding, removing or selecting notes resets design approval. Review the selected text in Security & Privacy and Final Delivery.
 4. Approving the handover clears the app's working notes, drafts, chat and session key. The document includes only selected decisions and their source labels from the notes panel. It also contains the original brief, schema and check results. Review these for personal information before sharing.
 
-Notes belong to the active project session. Revising the same brief keeps them available. Switching projects or closing the app drops them. A saved draft never includes this notebook, even when a decision is selected. Save the completed project or copy its document to keep approved decisions. This clears application state, without guaranteeing secure erasure of process memory, external clipboard data, previous files or any prior cloud chat requests.
+Notes belong to the active project session. Revising the same brief keeps them available. Switching projects or closing the app drops them. A saved draft never includes this notebook, even when a decision is selected. Save the completed project, enable recovery or copy its document to keep approved decisions. This clears application state, without guaranteeing secure erasure of process memory, external clipboard data, previous files or any prior cloud chat requests.
 
 ## Nemotron chat · Phase 73
 
@@ -70,7 +80,7 @@ Start with the sample planner and select Coordinator. The highlighted step shows
 
 Automatic mode generates the types and runs checks after design approval. Both modes require explicit privacy and delivery decisions. The Coding workspace remains available to copy types after generation.
 
-Editing a project clears prior approvals and its active handover. Use Save a copy to checkpoint a draft or preserve a completed handover first. Reopening a plan requires new approvals. Reopened documents are historical records. Copies from Phases 71–75 are supported. There is no autosave.
+Editing a project clears prior approvals and its active handover. Use Save a copy to checkpoint a draft or preserve a completed handover first. Reopening a plan requires new approvals. Reopened documents are historical records. Copies from Phases 71–77 are supported. Recovery is optional for each session.
 
 ## Scope
 

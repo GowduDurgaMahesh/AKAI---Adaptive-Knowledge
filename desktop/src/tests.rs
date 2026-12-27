@@ -1,4 +1,5 @@
 use super::*;
+use std::fs;
 #[test]
 fn relationships_survive_rename_and_reject_dangling_delete() {
     let mut p = Project::sample(0);

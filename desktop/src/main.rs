@@ -2,16 +2,13 @@
 mod chat;
 mod diagnostics;
 mod generator;
+mod history;
 mod knowledge;
 mod project;
 mod workflow;
 use eframe::egui::*;
 use project::*;
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{path::PathBuf, time::Instant};
 use Kind::*;
 const PLUM: Color32 = Color32::from_rgb(106, 45, 137);
 const ACCENT: Color32 = Color32::from_rgb(219, 170, 255);
@@ -35,12 +32,15 @@ fn folder() -> Result<PathBuf, String> {
 }
 enum Dialog {
     Start,
-    Files,
+    Files(Box<history::Browser>),
     Build(Table),
     Record(usize, Option<u64>, Vec<String>, bool),
     Quit,
 }
 struct Studio {
+    history: history::Session,
+    #[cfg(test)]
+    test_folder: Option<PathBuf>,
     job: Option<diagnostics::Job>,
     chat: chat::Chat,
     show_chat: bool,
@@ -57,6 +57,9 @@ struct Studio {
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            history: Default::default(),
+            #[cfg(test)]
+            test_folder: None,
             job: None,
             chat: Default::default(),
             show_chat: false,
@@ -73,22 +76,17 @@ impl Default for Studio {
     }
 }
 impl Studio {
+    fn history_folder(&self) -> Result<PathBuf, String> {
+        #[cfg(test)]
+        if let Some(root) = &self.test_folder {
+            return Ok(root.clone());
+        }
+        folder()
+    }
     fn save(&mut self) -> Result<(), String> {
-        let dir = folder()?;
-        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_millis();
-        let name: String = self
-            .p
-            .name
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .take(32)
-            .collect();
-        let file = dir.join(format!("AKAI-{stamp}-{name}.json"));
-        self.p.save(&file)?;
+        let file = self
+            .history
+            .write(&self.history_folder()?, &self.p, false)?;
         self.dirty = false;
         self.notice = if self.p.flow.has_notes() {
             format!(
@@ -101,6 +99,7 @@ impl Studio {
         Ok(())
     }
     fn replace(&mut self, p: Project) {
+        self.history = Default::default();
         self.chat = Default::default();
         self.show_chat = false;
         self.workspace = Some(p.flow.current());
@@ -110,11 +109,24 @@ impl Studio {
         self.dirty = false;
         self.notice = "Local project  /  Save a copy to keep your work.".into()
     }
+    fn checkpoint(&mut self) -> Result<(), String> {
+        self.history.write(&self.history_folder()?, &self.p, true)?;
+        self.dirty = false;
+        self.notice = "Recovery point ready. Notes and chat are temporary.".into();
+        Ok(())
+    }
+    fn restore(&mut self, preview: history::Preview) {
+        let session = history::Session::restored(&preview);
+        self.replace(preview.project);
+        self.history = session;
+        self.notice = "Version restored. Earlier copies are unchanged. Recovery is off.".into();
+    }
     fn changed(&mut self) {
         self.p.flow.invalidate();
         self.mark_dirty()
     }
     fn mark_dirty(&mut self) {
+        self.history.changed(Instant::now());
         self.dirty = true;
         self.notice = if self.p.flow.has_notes() {
             "Notes stay in memory only. Save a copy keeps project changes."
@@ -123,7 +135,146 @@ impl Studio {
         }
         .into()
     }
+    fn history_panel(
+        &mut self,
+        ui: &mut Ui,
+        ctx: &Context,
+        browser: &mut history::Browser,
+    ) -> bool {
+        let mut close = false;
+
+        ui.heading("Project history");
+        if let Some(preview) = &browser.preview {
+            ui.strong(&preview.project.name);
+            ui.label(format!(
+                "{}  •  {} tables  •  {} records",
+                preview.version.description(),
+                preview.project.tables.len(),
+                preview
+                    .project
+                    .tables
+                    .iter()
+                    .map(|t| t.rows.len())
+                    .sum::<usize>()
+            ));
+            ui.label(format!(
+                "Resume in {}. Saved approvals and running jobs are never restored.",
+                preview.project.flow.current().name()
+            ));
+            ui.weak(preview.version.file.display().to_string());
+            if preview.skipped > 0 {
+                ui.colored_label(
+                    Color32::YELLOW,
+                    format!(
+                        "Skipped {} unreadable newer versions. Review this older copy.",
+                        preview.skipped
+                    ),
+                );
+            }
+            ui.label("This replaces the open session and clears chat, key and temporary notes. All versions stay on disk.");
+            let mut open = false;
+            if self.dirty {
+                if primary(ui, "Save current and restore") {
+                    match self.save() {
+                        Ok(()) => open = true,
+                        Err(e) => self.error = e,
+                    }
+                }
+                if ui.button("Discard unsaved changes and restore").clicked() {
+                    open = true
+                }
+            } else if primary(ui, "Restore this version") {
+                open = true
+            }
+            if open {
+                self.restore(browser.preview.take().unwrap());
+                clear_edit_history(ctx);
+                close = true
+            } else if ui.button("Back to history").clicked() {
+                browser.preview = None;
+                self.error.clear()
+            }
+        } else {
+            ui.label("Recovery is optional for this open project. Enabling it saves now and after 5 seconds without changes. Versions keep the brief and records in plain text until you remove them. Notes and chat stay out.");
+            if self.history.enabled {
+                if ui.button("Turn off recovery").clicked() {
+                    self.history.disable();
+                    self.notice = "Recovery off. Existing versions retained.".into();
+                    close = true;
+                }
+            } else if ui.button("Enable recovery for this session").clicked() {
+                match self.checkpoint() {
+                    Ok(()) => {
+                        self.history.enabled = true;
+                        close = true
+                    }
+                    Err(e) => self.error = e,
+                }
+            }
+            ui.separator();
+            ui.add(
+                TextEdit::singleline(&mut browser.query).hint_text("Find project by initial name"),
+            );
+            if browser.groups.is_empty() {
+                ui.label("No local versions yet. Choose Save a copy to create one.");
+            }
+            let query = browser.query.trim().to_lowercase();
+            for (i, group) in browser.groups.iter().enumerate() {
+                if !group.title.to_lowercase().contains(&query) {
+                    continue;
+                }
+                ui.push_id(i, |ui| {
+                    ui.separator();
+                    ui.strong(&group.title);
+                    ui.weak(format!(
+                        "{} versions  •  {}",
+                        group.versions.len(),
+                        group.versions[0].description()
+                    ));
+                    let mut request = None;
+                    if ui.button("Preview latest valid").clicked() {
+                        request = Some(None)
+                    }
+                    ui.collapsing("All versions", |ui| {
+                        for (j, v) in group.versions.iter().enumerate() {
+                            if ui
+                                .button(format!(
+                                    "Version {}  /  {}",
+                                    group.versions.len() - j,
+                                    v.description()
+                                ))
+                                .clicked()
+                            {
+                                request = Some(Some(j))
+                            }
+                        }
+                    });
+                    if let Some(index) = request {
+                        match group.load(index) {
+                            Ok(preview) => {
+                                browser.preview = Some(preview);
+                                self.error.clear()
+                            }
+                            Err(e) => self.error = e,
+                        }
+                    }
+                });
+            }
+        }
+
+        close
+    }
     fn ui(&mut self, ctx: &Context) {
+        if let Some(delay) = self.history.remaining(Instant::now()) {
+            if delay.is_zero() {
+                if let Err(e) = self.checkpoint() {
+                    self.history.disable();
+                    self.notice = format!("Recovery stopped. Changes are unsaved. {e}");
+                }
+            } else {
+                ctx.request_repaint_after(delay)
+            }
+        }
         if let Some(job) = &self.job {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
             let result = match job.try_recv() {
@@ -190,7 +341,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    77").small().weak());
+                ui.label(RichText::new("DESKTOP    /    78").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -220,8 +371,21 @@ impl Studio {
                 if primary(ui, "+   New project") {
                     self.dialog = Some(Dialog::Start)
                 }
-                if ui.button("Open saved copy").clicked() {
-                    self.dialog = Some(Dialog::Files)
+                if ui
+                    .button(if self.history.enabled {
+                        "History • Auto on"
+                    } else {
+                        "Project history"
+                    })
+                    .clicked()
+                {
+                    match self
+                        .history_folder()
+                        .and_then(|dir| history::Browser::scan(&dir).map_err(|e| e.to_string()))
+                    {
+                        Ok(browser) => self.dialog = Some(Dialog::Files(Box::new(browser))),
+                        Err(e) => self.notice = e,
+                    }
                 }
                 if ui.button("Save a copy").clicked() {
                     if let Err(e) = self.save() {
@@ -299,6 +463,12 @@ impl Studio {
                                 clear_edit_history(ctx);
                                 self.chat = Default::default();
                                 self.notice = "Handover ready. Notes, chat and key cleared. Save a copy to keep the document.".into();
+                                if self.history.enabled {
+                                    if let Err(e) = self.checkpoint() {
+                                        self.history.disable();
+                                        self.notice = format!("Handover unsaved. {e}");
+                                    }
+                                }
                             }
                         }
                         Err(e) => self.notice = e,
@@ -419,20 +589,29 @@ impl Studio {
                         Dialog::Quit => {
                             ui.heading("Leave this session?");
                             ui.label("Unsaved changes and temporary notes will be lost.");
+                            if self.dirty && ui.button("Save project and exit").clicked() {
+                                match self.save() {
+                                    Ok(()) => {
+                                        self.exit = true;
+                                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                                        close = true;
+                                    }
+                                    Err(e) => self.error = e,
+                                }
+                            }
                             if ui.button("Discard changes and exit").clicked() {
                                 self.exit = true;
                                 ctx.send_viewport_cmd(ViewportCommand::Close);
                                 close = true
                             }
                         }
-                        Dialog::Start | Dialog::Files => {
-                            if self.dirty || self.p.flow.has_notes() {
-                                ui.colored_label(
-                                    Color32::YELLOW,
-                                    "Changing projects clears temporary notes and unsaved changes.",
-                                );
+                        Dialog::Start=>{
+                            if self.dirty || self.p.flow.has_notes(){
+                                ui.colored_label(Color32::YELLOW,"Choosing a new project clears temporary notes and unsaved changes.");
+                                if self.dirty && ui.button("Save current project first").clicked(){
+                                    if let Err(e)=self.save(){self.error=e}
+                                }
                             }
-                            if matches!(dialog, Dialog::Start) {
                                 ui.heading("Choose a starting point");
                                 for (j, s) in [
                                     "Study planner  /  Includes sample records",
@@ -449,57 +628,9 @@ impl Studio {
                                         close = true
                                     }
                                 }
-                            } else {
-                                ui.heading("Saved copies");
-                                match folder() {
-                                    Err(e) => self.error = e,
-                                    Ok(dir) => {
-                                        ui.label(dir.display().to_string());
-                                        let mut files = vec![];
-                                        if dir.exists() {
-                                            match fs::read_dir(dir) {
-                                                Err(e) => self.error = e.to_string(),
-                                                Ok(entries) => {
-                                                    for entry in entries.flatten() {
-                                                        let n = entry
-                                                            .file_name()
-                                                            .to_string_lossy()
-                                                            .into_owned();
-                                                        if n.starts_with("AKAI-")
-                                                            && n.ends_with(".json")
-                                                            && entry
-                                                                .file_type()
-                                                                .is_ok_and(|f| f.is_file())
-                                                        {
-                                                            files.push(entry.path())
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        files.sort();
-                                        if files.is_empty() {
-                                            ui.label("No saved projects here yet.");
-                                        }
-                                        for path in files.iter().rev() {
-                                            if ui
-                                                .button(path.file_name().unwrap().to_string_lossy())
-                                                .clicked()
-                                            {
-                                                match Project::open(path) {
-                                                    Ok(p) => {
-                                                        self.replace(p);
-                                                        clear_edit_history(ctx);
-                                                        close = true
-                                                    }
-                                                    Err(e) => self.error = e,
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+
                         }
+                        Dialog::Files(browser)=>{close=self.history_panel(ui,ctx,browser);}
                         Dialog::Build(t) => {
                             ui.heading("Build a table");
                             ui.add(TextEdit::singleline(&mut t.name).hint_text("Table name"));
@@ -673,6 +804,9 @@ impl Studio {
             } else {
                 self.dialog = Some(dialog)
             }
+        }
+        if let Some(delay) = self.history.remaining(Instant::now()) {
+            ctx.request_repaint_after(delay)
         }
     }
 }
