@@ -451,10 +451,24 @@ impl Chat {
             }
             for (q, a) in &s.history {
                 ui.separator();
-                ui.strong("You");
-                ui.label(q);
-                ui.colored_label(crate::ACCENT, if online { "Nemotron" } else { "Ollama" });
-                ui.label(a);
+                for (author, body, fill) in [
+                    ("You", q, Color32::from_rgb(47, 36, 60)),
+                    (
+                        if online { "Nemotron" } else { "Ollama" },
+                        a,
+                        Color32::from_rgb(34, 28, 44),
+                    ),
+                ] {
+                    Frame::NONE
+                        .fill(fill)
+                        .corner_radius(12)
+                        .inner_margin(12)
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.colored_label(crate::ACCENT, author);
+                            ui.add(Label::new(body.as_str()).wrap().selectable(true));
+                        });
+                }
             }
             ui.separator();
             if s.waiting.is_some() {

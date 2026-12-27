@@ -12,12 +12,13 @@ mod plan;
 mod project;
 mod rules;
 mod schema;
+mod shell;
 mod workflow;
 use eframe::egui::*;
 use project::*;
 use std::{path::PathBuf, time::Instant};
 use Kind::*;
-const PLUM: Color32 = Color32::from_rgb(106, 45, 137);
+const PLUM: Color32 = Color32::from_rgb(128, 57, 166);
 const ACCENT: Color32 = Color32::from_rgb(219, 170, 255);
 fn primary(ui: &mut Ui, s: &str) -> bool {
     ui.add(
@@ -57,6 +58,7 @@ struct Studio {
     chat: chat::Chat,
     undo: Option<migration::Change>,
     show_chat: bool,
+    hide_nav: bool,
     workspace: Option<workflow::Workspace>,
     p: Project,
     active: usize,
@@ -77,6 +79,7 @@ impl Default for Studio {
             chat: Default::default(),
             undo: None,
             show_chat: false,
+            hide_nav: false,
             workspace: None,
             p: Project::sample(0),
             active: 1,
@@ -340,136 +343,12 @@ impl Studio {
                 self.dialog = Some(Dialog::Quit)
             }
         }
-        let mut style = (*ctx.style()).clone();
-        style.spacing.item_spacing = vec2(10., 10.);
-        style.spacing.button_padding = vec2(12., 8.);
-        style.visuals = Visuals::dark();
-        style.visuals.selection.bg_fill = PLUM;
-        style.visuals.panel_fill = Color32::from_rgb(25, 21, 32);
-        style.visuals.window_fill = Color32::from_rgb(35, 28, 44);
-        style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(55, 45, 66);
-        style.visuals.override_text_color = Some(Color32::from_rgb(235, 230, 243));
-        style
-            .text_styles
-            .insert(TextStyle::Body, FontId::proportional(16.));
-        style
-            .text_styles
-            .insert(TextStyle::Button, FontId::proportional(15.));
-        ctx.set_style(style);
-        SidePanel::left("nav")
-            .exact_width(207.)
-            .resizable(false)
-            .frame(
-                Frame::NONE
-                    .fill(Color32::from_rgb(16, 13, 22))
-                    .inner_margin(18),
-            )
-            .show(ctx, |ui| {
-                ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    85").small().weak());
-                ui.spacing_mut().item_spacing.y = 4.;
-                ui.spacing_mut().button_padding.y = 4.;
-                ui.separator();
-                for page in workflow::WORKSPACES {
-                    let current = self.p.flow.current() == page;
-                    let title = if current {
-                        RichText::new(page.name()).color(ACCENT).strong()
-                    } else {
-                        RichText::new(page.name())
-                    };
-                    if ui
-                        .selectable_label(self.workspace == Some(page), title)
-                        .clicked()
-                    {
-                        self.show_chat = false;
-                        self.workspace = Some(page);
-                    }
-                }
-                ui.separator();
-                if ui
-                    .selectable_label(self.show_chat, "Project chat")
-                    .clicked()
-                {
-                    self.show_chat = true;
-                    self.workspace = None;
-                }
-                if primary(ui, "+   New project") {
-                    self.dialog = Some(Dialog::Start)
-                }
-                if ui
-                    .button(if self.history.enabled {
-                        "History • Auto on"
-                    } else {
-                        "Project history"
-                    })
-                    .clicked()
-                {
-                    match self
-                        .history_folder()
-                        .and_then(|dir| history::Browser::scan(&dir).map_err(|e| e.to_string()))
-                    {
-                        Ok(browser) => self.dialog = Some(Dialog::Files(Box::new(browser))),
-                        Err(e) => self.notice = e,
-                    }
-                }
-                if ui.button("Save a copy").clicked() {
-                    if let Err(e) = self.save() {
-                        self.notice = e
-                    }
-                }
-                ui.separator();
-                ui.label(RichText::new("TABLES").small().color(ACCENT));
-                ScrollArea::vertical()
-                    .max_height((ui.available_height() - 42.).max(40.))
-                    .show(ui, |ui| {
-                        for (j, t) in self.p.tables.iter().enumerate() {
-                            if ui
-                                .selectable_label(
-                                    !self.show_chat && self.workspace.is_none() && self.active == j,
-                                    format!("{}    {}", t.name, t.rows.len()),
-                                )
-                                .clicked()
-                            {
-                                self.show_chat = false;
-                                self.workspace = None;
-                                self.active = j;
-                                self.filter.clear()
-                            }
-                        }
-                    });
-                if ui.button("+   Build table").clicked() {
-                    self.dialog = Some(Dialog::Build(Table::blank()))
-                }
-            });
-        TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.add_space(4.);
-            ui.label(RichText::new(&self.notice).small().color(ACCENT));
-            ui.add_space(4.);
-        });
+        let compact = ctx.screen_rect().width() < 1020. || ctx.screen_rect().height() < 680.;
+        shell::style(ctx, compact);
+        self.shell(ctx, compact);
         CentralPanel::default()
-            .frame(
-                Frame::NONE
-                    .fill(Color32::from_rgb(25, 21, 32))
-                    .inner_margin(24),
-            )
+            .frame(Frame::NONE.fill(shell::CANVAS).inner_margin(if compact{12}else{22}))
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("PROJECT").color(ACCENT).small());
-                    let mut name = self.p.name.clone();
-                    if ui
-                        .add(
-                            TextEdit::singleline(&mut name)
-                                .char_limit(64)
-                                .desired_width(240.),
-                        )
-                        .changed()
-                    {
-                        self.p.name = name;
-                        self.changed()
-                    }
-                    ui.label(RichText::new("Local project").weak());
-                });
-                ui.add_space(10.);
                 if self.show_chat {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
                         let draft=match draft{
@@ -534,8 +413,11 @@ impl Studio {
                     .inner_margin(19)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(&t.name).strong().size(28.));
+                        let title_width=shell::ribbon(ui);
+                        ui.horizontal(|ui| {
+                            ui.allocate_ui_with_layout(vec2(title_width,34.),Layout::left_to_right(Align::Center),|ui|{
+                                ui.add(Label::new(RichText::new(&t.name).strong().size(if compact{24.}else{28.})).truncate()).on_hover_text(&t.name);
+                            });
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if primary(ui, "+  Add record") {
                                     self.dialog = Some(Dialog::Record(
@@ -569,23 +451,27 @@ impl Studio {
                     if self.undo.as_ref().is_some_and(|c|c.index==i) && ui.button("Undo table change").clicked(){
                         self.dialog=Some(Dialog::Undo);
                     }
-                    ui.add(
-                    TextEdit::singleline(&mut self.filter)
-                        .hint_text("Search all fields…")
-                        .desired_width(200.),
-                );});
+                    let search=ui.add(TextEdit::singleline(&mut self.filter).id(Id::new(("table-search",i))).hint_text("Search records    Ctrl+F").desired_width(if compact{170.}else{255.}));
+                    if self.dialog.is_none() && ctx.input_mut(|input|input.consume_key(Modifiers::CTRL,Key::F)){search.request_focus();}
+                    if !self.filter.is_empty() && (ui.button("Clear").clicked() || (search.lost_focus() && ctx.input(|input|input.key_pressed(Key::Escape)))){self.filter.clear();search.request_focus();}
+                });
                 ui.separator();
                 let query = self.filter.trim().to_lowercase();
-                ScrollArea::both().show(ui, |ui| {
+                let width=if compact{82.}else{((ui.available_width()-100.)/(t.fields.len()+t.columns.len()) as f32-26.).clamp(96.,206.)};
+                ScrollArea::both().id_salt(("table",i)).show(ui, |ui| {
                     let mut shown = 0;
                     Grid::new(("data", i))
                         .striped(true)
-                        .spacing([22., 12.])
+                        .spacing(if compact{[14.,9.]}else{[24.,14.]})
                         .max_col_width(220.)
                         .show(ui, |ui| {
                             ui.label("");
+
                             for f in &t.fields {
-                                ui.label(RichText::new(&f.name).strong().color(ACCENT));
+                                ui.allocate_ui_with_layout(vec2(width,24.),Layout::left_to_right(Align::Center),|ui|{
+                                    ui.set_min_width(width);
+                                    ui.add(Label::new(RichText::new(&f.name).strong().color(ACCENT)).truncate()).on_hover_text(&f.name);
+                                });
                             }
                             for col in &t.columns{
                                 let (total,missing)=col.calc.total(t.rows.iter().map(|r|r.values.as_slice()));
@@ -593,7 +479,7 @@ impl Studio {
                             }
                             ui.end_row();
                             for r in &t.rows {
-                                if !r.values.iter().zip(&t.fields).any(|(v, f)| {
+                                if !query.is_empty() && !t.columns.iter().any(|c|c.calc.value(&r.values).is_some_and(|n|n.to_string().contains(&query))) && !r.values.iter().zip(&t.fields).any(|(v, f)| {
                                     self.p.display(f.kind, v).to_lowercase().contains(&query)
                                 }) {
                                     continue;
@@ -607,6 +493,11 @@ impl Studio {
                                     let s = self.p.display(f.kind, v);
                                     if v.is_empty() {
                                         ui.weak("—");
+                                    } else if f.kind==Done{
+                                        let yes=v=="true";
+                                        Frame::NONE.fill(if yes{Color32::from_rgb(31,67,60)}else{Color32::from_rgb(58,47,71)}).corner_radius(12).inner_margin(Margin::symmetric(10,3)).show(ui,|ui|{
+                                            ui.label(RichText::new(s).size(14.).color(if yes{Color32::from_rgb(160,239,208)}else{Color32::from_rgb(222,203,238)}));
+                                        });
                                     } else if let Link(j) = f.kind {
                                         if ui.link(s).clicked() {
                                             self.show_chat = false;
@@ -622,6 +513,7 @@ impl Studio {
                                 ui.end_row();
                             }
                         });
+                    if !query.is_empty(){ui.weak(format!("{shown} of {} records",t.rows.len()));}
                     if shown == 0 {
                         ui.label(if t.rows.is_empty() {
                             "No records yet. Select Add record to begin."

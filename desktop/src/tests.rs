@@ -120,3 +120,87 @@ fn desktop_navigation() {
     click(&ctx, &mut app, "Blank project  /  Define your own tables");
     assert!(app.p.tables.is_empty())
 }
+
+#[test]
+fn shell_controls_fit_at_laptop_and_compact_sizes() {
+    let ctx = Context::default();
+    let mut app = Studio::default();
+    for size in [vec2(1366., 768.), vec2(820., 560.), vec2(1100., 700.)] {
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            seen.clear();
+            let output = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                    ..Default::default()
+                },
+                |ctx| app.ui(ctx),
+            );
+            for shape in output.shapes {
+                if let epaint::Shape::Text(t) = shape.shape {
+                    let label = t.galley.text().to_owned();
+                    let bounds = t.visual_bounding_rect();
+                    if shape.clip_rect.contains(bounds.center())
+                        && Rect::from_min_size(Pos2::ZERO, size).contains_rect(bounds)
+                    {
+                        seen.push(label);
+                    }
+                }
+            }
+        }
+        for label in [
+            "PHASE 86",
+            "Project history",
+            "Save a copy",
+            "Hide sidebar",
+            "Project chat",
+            "Security & Privacy",
+            "Final Delivery",
+            "Subjects",
+            "Edit table",
+            "Submitted",
+            "Train a classifier",
+        ] {
+            assert!(seen.iter().any(|s| s == label), "{label} outside {size:?}");
+        }
+    }
+}
+#[test]
+fn focus_mode_preserves_project_and_search() {
+    let ctx = Context::default();
+    let mut app = Studio {
+        filter: "routing".into(),
+        ..Default::default()
+    };
+    let original = serde_json::to_vec(&app.p).unwrap();
+    click(&ctx, &mut app, "Hide sidebar");
+    assert!(app.hide_nav);
+    let labels = frame(&ctx, &mut app, vec![]);
+    assert!(labels.iter().any(|(text, _)| text == "1 of 3 records"));
+    assert!(!labels.iter().any(|(text, _)| text == "Coordinator"));
+    click(&ctx, &mut app, "Show sidebar");
+    assert_eq!(app.filter, "routing");
+    click(&ctx, &mut app, "Clear");
+    assert!(app.filter.is_empty() && !app.hide_nav && !app.dirty);
+    assert_eq!(original, serde_json::to_vec(&app.p).unwrap());
+}
+#[test]
+fn search_finds_computed_values_and_keeps_full_totals() {
+    let ctx = Context::default();
+    let mut app = Studio::default();
+    crate::calc::apply(
+        &mut app.p,
+        "Assignments | Doubled | add | Minutes | Minutes | - | true",
+    )
+    .unwrap();
+    app.filter = "90".into();
+    let mut labels = vec![];
+    for _ in 0..4 {
+        labels = frame(&ctx, &mut app, vec![]);
+    }
+    assert!(labels.iter().any(|(text, _)| text == "Train a classifier"));
+    assert!(labels.iter().any(|(text, _)| text == "1 of 3 records"));
+    assert!(labels
+        .iter()
+        .any(|(text, _)| text.contains("All rows · 190")));
+}

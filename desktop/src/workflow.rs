@@ -397,7 +397,7 @@ pub fn panel(
         })
         .color(ACCENT),
     );
-    ui.separator();
+    crate::shell::step_bar(ui, step, done);
     let scroll = ScrollArea::vertical().id_salt(("page", *page));
     let content = |ui: &mut Ui| {
         if !done {
@@ -938,7 +938,7 @@ mod tests {
             assert_eq!(app.workspace, Some(page));
             assert_eq!(app.p.flow.current(), Coordinator);
         }
-        crate::tests::click(&ctx, &mut app, "Subjects    2");
+        crate::tests::click(&ctx, &mut app, "Subjects");
         assert!(app.workspace.is_none());
     }
 
