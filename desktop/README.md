@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 82
+# AKAI Desktop · Phase 83
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,16 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Edit an existing table · Phase 83
+
+Select a table and choose **Edit table**. Rename the table or its fields, change whether non-label text, number and link fields are required, or add one field per change. Existing field types, order and link targets are fixed. The first field stays required and unique. Completed projects need a new review before editing.
+
+1. For a new field, choose a starting value for existing rows. An optional field can start blank. A checkbox starts unchecked. A link must point to a record in an earlier table. These values apply to current rows only.
+2. Select **Preview changes**. Check names, requirements, row count and any starting value. Cancel leaves the tracker untouched. **Apply table change** checks the entire project and the 8 MB save limit before replacing the in-memory project. Approvals and tests reset. Record IDs and links are preserved.
+3. On that table choose **Undo table change**, review the reversal and select **Confirm undo**. Undo preserves later edits in pre-existing fields. It stops if the earlier rules would reject current data, or if removing the new field would discard changed values or encounter a different set of record IDs.
+
+Only the latest table edit can be reversed this way. Applying another table edit, finishing the handover, switching or restoring projects, or closing AKAI ends the previous undo opportunity. Undo information stays in memory. Use **Save a copy** before editing to keep an independent version across sessions. Optional recovery can save the changed project when enabled.
 
 ## Schema preview · Phase 82
 

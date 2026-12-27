@@ -5,6 +5,7 @@ mod generator;
 mod hardware;
 mod history;
 mod knowledge;
+mod migration;
 mod ollama;
 mod plan;
 mod project;
@@ -38,6 +39,8 @@ enum Dialog {
     Start,
     Files(Box<history::Browser>),
     Build(Table),
+    Migrate(Box<migration::Editor>),
+    Undo,
     Schema(schema::Editor),
     Record(usize, Option<u64>, Vec<String>, bool),
     Quit,
@@ -48,6 +51,7 @@ struct Studio {
     test_folder: Option<PathBuf>,
     job: Option<diagnostics::Job>,
     chat: chat::Chat,
+    undo: Option<migration::Change>,
     show_chat: bool,
     workspace: Option<workflow::Workspace>,
     p: Project,
@@ -67,6 +71,7 @@ impl Default for Studio {
             test_folder: None,
             job: None,
             chat: Default::default(),
+            undo: None,
             show_chat: false,
             workspace: None,
             p: Project::sample(0),
@@ -104,6 +109,7 @@ impl Studio {
         Ok(())
     }
     fn replace(&mut self, p: Project) {
+        self.undo = None;
         self.history = Default::default();
         self.chat = Default::default();
         self.show_chat = false;
@@ -315,7 +321,12 @@ impl Studio {
                 || self.p.flow.has_notes()
                 || matches!(
                     self.dialog,
-                    Some(Dialog::Build(_) | Dialog::Record(..) | Dialog::Schema(_))
+                    Some(
+                        Dialog::Build(_)
+                            | Dialog::Record(..)
+                            | Dialog::Schema(_)
+                            | Dialog::Migrate(_)
+                    )
                 ))
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
@@ -349,7 +360,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    82").small().weak());
+                ui.label(RichText::new("DESKTOP    /    83").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -477,6 +488,7 @@ impl Studio {
                             if !completed && self.p.flow.completed() {
                                 clear_edit_history(ctx);
                                 self.chat = Default::default();
+                                self.undo=None;
                                 self.notice = "Handover ready. Notes, chat and key cleared. Save a copy to keep the document.".into();
                                 if self.history.enabled {
                                     if let Err(e) = self.checkpoint() {
@@ -536,12 +548,18 @@ impl Studio {
                             t.fields.len()
                         ));
                     });
-                ui.add_space(6.);
-                ui.add(
+                ui.horizontal_wrapped(|ui|{
+                    if ui.add_enabled(!self.p.flow.completed(),Button::new("Edit table")).on_disabled_hover_text("Start a new review before changing a completed project.").clicked(){
+                        self.dialog=Some(Dialog::Migrate(Box::new(migration::Editor::open(i,t))));
+                    }
+                    if self.undo.as_ref().is_some_and(|c|c.index==i) && ui.button("Undo table change").clicked(){
+                        self.dialog=Some(Dialog::Undo);
+                    }
+                    ui.add(
                     TextEdit::singleline(&mut self.filter)
                         .hint_text("Search all fields…")
-                        .desired_width(310.),
-                );
+                        .desired_width(200.),
+                );});
                 ui.separator();
                 let query = self.filter.trim().to_lowercase();
                 ScrollArea::both().show(ui, |ui| {
@@ -658,11 +676,28 @@ impl Studio {
                                 close=true;
                             }
                         }
+                        Dialog::Migrate(editor)=>{
+                            if editor.panel(ui,&mut self.p,&mut self.undo){
+                                self.mark_dirty();
+                                self.filter.clear();
+                                self.notice="Table updated. Undo is available on this table for this session.".into();
+                                close=true;
+                            }
+                        }
+                        Dialog::Undo=>{
+                            if let Some(change)=&self.undo{
+                                match migration::undo_panel(ui,&mut self.p,change){
+                                    Ok(true)=>{self.undo=None;self.filter.clear();self.mark_dirty();self.notice="Table change reversed. Review the design again.".into();close=true;}
+                                    Ok(false)=>{}
+                                    Err(e)=>self.error=e,
+                                }
+                            }else{close=true;}
+                        }
                         Dialog::Build(t) => {
                             ui.heading("Build a table");
                             ui.add(TextEdit::singleline(&mut t.name).hint_text("Table name"));
                             ui.label(
-                                "The first field is a unique label. Fields are fixed once created.",
+                                "The first field is a unique label. Use Edit table later to rename fields or add a field.",
                             );
                             let mut remove = None;
                             for (j, f) in t.fields.iter_mut().enumerate() {
@@ -827,6 +862,9 @@ impl Studio {
                 }
             });
             if close {
+                if matches!(dialog, Dialog::Migrate(_)) {
+                    migration::Editor::clear_inputs(ctx);
+                }
                 if matches!(dialog, Dialog::Schema(_)) {
                     ctx.data_mut(|d| {
                         d.remove::<eframe::egui::text_edit::TextEditState>(Id::new("schema-source"))

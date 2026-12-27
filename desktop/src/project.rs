@@ -15,7 +15,7 @@ pub enum Kind {
 }
 use Kind::*;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Field {
     pub name: String,
