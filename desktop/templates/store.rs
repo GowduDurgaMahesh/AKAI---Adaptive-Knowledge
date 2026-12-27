@@ -35,7 +35,7 @@ impl Data {
                     return Err("Invalid record".into());
                 }
                 for (j, (v, (kind, required))) in row.values.iter().zip(table.fields).enumerate() {
-                    if !required && v.is_empty() && *kind != Kind::Done {
+                    if !required && v.trim().is_empty() && *kind != Kind::Done {
                         continue;
                     }
                     let valid = match kind {
@@ -185,13 +185,18 @@ mod tests {
             data = data.edited(i, None, Some(values.clone())).unwrap();
             assert!(data.edited(i, None, Some(values.clone())).is_err());
             for (j, (k, required)) in t.fields.iter().enumerate() {
+                if !required && *k != Kind::Done {
+                    let mut optional = values.clone();
+                    optional[j] = "  ".into();
+                    data.edited(i, Some(1), Some(optional)).unwrap();
+                }
                 let mut bad = values.clone();
                 bad[j] = match k {
                     Kind::Count => "-1",
                     Kind::Done => "maybe",
                     Kind::Link(_) => "999",
                     Kind::Text if *required => "",
-                    Kind::Text => "\n",
+                    Kind::Text => "bad\ntext",
                 }
                 .to_string();
                 assert!(data.edited(i, Some(1), Some(bad)).is_err());

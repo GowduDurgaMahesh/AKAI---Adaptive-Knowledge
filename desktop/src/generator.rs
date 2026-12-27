@@ -77,6 +77,9 @@ pub(crate) fn write_new(p: &Project, root: &Path, stamp: u128) -> Result<PathBuf
     if p.tables.is_empty() || schema(p, &crate::workflow::rust_types(p)) != approved {
         return Err("The schema changed. Review again.".into());
     }
+    write_template(approved, root, stamp)
+}
+pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result<PathBuf, String> {
     let name = format!("tracker-{stamp}");
     let dest = root.join(&name);
     let source = format!("{approved}pub const STORE: &str = \"{name}\";\n");

@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 76
+# AKAI Desktop · Phase 77
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -12,6 +12,18 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose Save a copy to write a new timestamped JSON file under %USERPROFILE%\AKAI. Open saved copy lists those files newest first. Each launch starts with the sample. Files are plain text, so keep them private. There is no automatic backup or sync.
 
+## Diagnostics and repair · Phase 77
+
+In Testing, choose **Run local checks** for the lightweight path. AKAI builds a separate fictional dataset from your fields. It checks valid and invalid inputs, duplicate labels, optional blanks and deletion of linked parents. It also checks the current data, JSON round trip and generated schema. This path works without Cargo. The report says Cargo skipped.
+
+If the generated schema is stale, AKAI regenerates that in-memory schema once from the approved tables and reruns the checks. A remaining failure returns to Design. No records or existing exports are edited. The repair is limited to schema drift. Other errors receive troubleshooting guidance.
+
+**Run checks and offline Cargo tests** adds a fresh build. Automatic mode initially runs only local checks. Return to Testing before privacy approval to request the optional build. The button runs Cargo from your machine with the bundled lockfile, one build job and offline mode. Use a trusted Rust installation and dependency cache. The temporary folder contains the generated schema and labels, fixed source templates and test outputs. The worker runs only the generated project tests, including a headless UI render. It does not launch a desktop window or test an existing export.
+
+- The offline build requires Rust, the appropriate linker, locally cached dependencies and free temporary disk space. It may take a few minutes. AKAI stops waiting after 15 minutes and attempts to stop Cargo and clean up. A forced exit can leave temporary files.
+- Once a build fails, review the suggested correction and approve the design again. A successful offline retest is required before that session can continue to privacy review. Edits invalidate in-flight results. Reopening a project begins a fresh review.
+- Choose **Copy test report** in Testing or read the result in the final handover. A failure report can be copied from Design. Reports summarize results and omit raw compiler output.
+
 ## Generate a native Rust project · Phase 76
 
 To try it, open the sample planner and choose Coordinator. Enter the goal, prepare the plan and approve the tables in Design. In manual mode, select **Generate Rust project** in Coding and **Go to Testing**. Run local checks, review Security & Privacy and approve the handover. In Final Delivery, select **Export new Rust project**.
@@ -19,7 +31,7 @@ To try it, open the sample planner and choose Coordinator. Enter the goal, prepa
 - The desktop app writes a new folder under %USERPROFILE%\AKAI\Exports. Every export uses a fresh directory and create-only writes. A conflict stops the export. AKAI has no overwrite mode. If writing fails, an incomplete folder may remain.
 - The generator uses the approved tracker schema. It includes project, table and field names. Review labels before sharing. It excludes record values, the brief, decisions, notes, chat and keys. Free-form requests do not become arbitrary executable code.
 - Export permission lasts only for the approved session. A saved handover is a historical document. After reopening, keep a copy and start a fresh review before exporting.
-- The new folder contains a Cargo manifest and lockfile, native interface, schema, storage logic, tests and build guide. From that folder run `cargo test --locked` then `cargo run --release --locked` with stable Rust and a platform linker. The first build may need a dependency download. The desktop app itself never runs a compiler.
+- The new folder contains a Cargo manifest and lockfile, native interface, schema, storage logic, tests and build guide. From that folder run `cargo test --locked` then `cargo run --release --locked` with stable Rust and a platform linker. The first build may need a dependency download.
 - The generated program runs offline. Its empty tables support add, edit, search, confirmed deletion and linked records. Applied edits write versioned plain-text JSON snapshots under the user's AKAI/Records directory. Older snapshots retain deleted values. Use one instance at a time.
 
 To test the generator during development, run `cargo test --locked -- --include-ignored` with dependencies cached. The optional nested build uses only the local Cargo cache. Setting AKAI_TEST_WINDOWS_EXPORT=1 also cross-builds the fictional example when the Windows GNU target and linker are installed.
@@ -52,7 +64,7 @@ Start with the sample planner and select Coordinator. The highlighted step shows
 1. **Coordinator** — Enter a goal and select Prepare plan. The workflow uses the existing tracker schema. Add tables manually with Build table.
 2. **Design** — Check names, types, required fields and links against the goal. Approve the design or revise the brief.
 3. **Coding** — Select Generate Rust project to prepare the approved schema. Copy Rust schema copies the generated data definitions. The complete project is exported in Final Delivery. Select Go to Testing.
-4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. The desktop app never executes generated code. A separate development test compiles an example module.
+4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. Select the optional offline Cargo test to compile and run the generated tests.
 5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan only checks labels for common sensitive terms. Accept privacy review or return for changes.
 6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records as plain text. Nothing is deployed.
 

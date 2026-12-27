@@ -16,6 +16,10 @@ pub struct Flow {
     #[serde(skip)]
     stage: Stage,
     #[serde(skip)]
+    needs_cargo: bool,
+    #[serde(skip)]
+    cargo_passed: bool,
+    #[serde(skip)]
     generated: String,
     #[serde(skip)]
     export_message: String,
@@ -28,6 +32,7 @@ enum Stage {
     Draft,
     Approved,
     Built,
+    Compiling(String),
     Cleared(String),
     Review(String),
     Repair(String),
@@ -43,6 +48,22 @@ enum Action {
     Finish,
 }
 impl Flow {
+    pub fn finish_build(&mut self, result: Result<(), String>) -> bool {
+        let Stage::Compiling(report) = &self.stage else {
+            return false;
+        };
+        self.needs_cargo = result.is_err();
+        self.cargo_passed = result.is_ok();
+        self.stage = match result {
+            Ok(()) => {
+                Stage::Review(report.replacen("Cargo skipped", "Cargo passed (storage + UI)", 1))
+            }
+            Err(reason) => Stage::Repair(format!(
+                "Offline check stopped. {reason} Reapprove the design to retry."
+            )),
+        };
+        true
+    }
     pub fn approved_source(&self) -> Option<&str> {
         (self.completed() && !self.generated.is_empty()).then_some(self.generated.as_str())
     }
@@ -72,6 +93,7 @@ impl Flow {
         Ok(())
     }
     pub fn invalidate(&mut self) {
+        self.cargo_passed = false;
         self.generated.clear();
         self.export_message.clear();
         self.stage = Stage::Draft;
@@ -131,6 +153,7 @@ fn checks(p: &Project) -> Result<String, String> {
         return Err("Build at least one table, then review the design again.".into());
     }
     p.validate()?;
+    let probes = crate::diagnostics::probe(p)?;
     std::thread::scope(|scope| {
         let worker = retry(|| {
             std::thread::Builder::new().spawn_scoped(scope, || {
@@ -167,7 +190,7 @@ fn checks(p: &Project) -> Result<String, String> {
             }
         }
         worker.join().map_err(|_| "Local test interrupted")??;
-        Ok(format!("Schema, links, JSON round trip and Rust type regeneration passed.\nSensitive field name hints: {}.\nReview all values yourself. Only field names were scanned. Copies are plain text.",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
+        Ok(format!("PASS • {probes} record checks, JSON and Rust schema • Cargo skipped\nSensitive field name hints: {}.\nReview all values yourself. Only field names were scanned. Copies are plain text.",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
     })
 }
 fn advance(p: &mut Project, a: Action) -> Result<(), String> {
@@ -200,12 +223,24 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
             }
         }
         Run if f.stage == Stage::Built => {
-            p.flow.stage = match checks(p) {
+            let canonical = crate::generator::schema(p, &rust_types(p));
+            let mismatch = canonical != p.flow.generated;
+            let first = checks(p);
+            // Only a reproducible source mismatch is eligible. Never patch user records.
+            let result = if mismatch && first.is_err() && p.validate().is_ok() {
+                p.flow.generated = canonical;
+                checks(p).map(|r| format!("Stale schema rebuilt once. Retest passed.\n{r}"))
+            } else {
+                first
+            };
+            p.flow.stage = match result {
                 Ok(report) => Stage::Review(report),
-                Err(err) => Stage::Repair(err),
+                Err(e) => Stage::Repair(format!(
+                    "{e} Review the affected fields, then approve again to retest."
+                )),
             }
         }
-        AcceptPrivacy if matches!(f.stage, Stage::Review(_)) => {
+        AcceptPrivacy if !f.needs_cargo && matches!(f.stage, Stage::Review(_)) => {
             if let Stage::Review(report) = &f.stage {
                 f.stage = Stage::Cleared(report.clone())
             }
@@ -276,7 +311,8 @@ impl Flow {
         match self.stage {
             Stage::Draft | Stage::Repair(_) => Design,
             Stage::Approved => Coding,
-            Stage::Built => Testing,
+            Stage::Built | Stage::Compiling(_) => Testing,
+            Stage::Review(_) if self.needs_cargo => Testing,
             Stage::Review(_) => Privacy,
             Stage::Cleared(_) => Delivery,
         }
@@ -311,10 +347,16 @@ pub(crate) fn rust_types(p: &Project) -> String {
     }
     code
 }
-pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool, String> {
+pub fn panel(
+    ui: &mut Ui,
+    p: &mut Project,
+    page: &mut Workspace,
+    job: &mut Option<crate::diagnostics::Job>,
+) -> Result<bool, String> {
     use Action::*;
     let mut changed = false;
     let mut action = None;
+    let mut compile = false;
     let current = p.flow.current();
     let done = !p.flow.document.is_empty();
     ui.horizontal_wrapped(|ui| {
@@ -383,6 +425,9 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
                 ui.strong(p.flow.brief.trim());
                 if let Stage::Repair(reason) = &p.flow.stage {
                     ui.colored_label(Color32::LIGHT_RED, reason);
+                    if ui.button("Copy failure report").clicked() {
+                        ui.ctx().copy_text(reason.clone());
+                    }
                 }
                 if p.tables.is_empty() {
                     ui.label("Choose Build table to add your first table.");
@@ -429,15 +474,50 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
                 }
                 ui.monospace(code);
             }
-            Testing if current == Testing => {
-                ui.label("Validate the schema, links and records, simulate saving and reopening, and scan field names. No files will be written.");
+            Testing if matches!(p.flow.stage, Stage::Compiling(_)) => {
+                ui.spinner();
+                ui.label("Compiling a temporary tracker and running storage and interface tests offline. Allow up to 15 minutes. Edits invalidate this result.");
+            }
+            Testing if p.flow.stage == Stage::Built => {
+                ui.label("Test synthetic records, references, JSON recovery, schema generation and sensitive field names. A stale schema is rebuilt and retested once.");
                 if primary(ui, "Run local checks") {
+                    action = Some(Run)
+                }
+                ui.separator();
+                ui.label("Optional • Test a temporary project with local Cargo and cached dependencies. Uses one build job. No user records or external projects.");
+                if ui
+                    .add_enabled(
+                        job.is_none(),
+                        Button::new("Run checks and offline Cargo tests"),
+                    )
+                    .clicked()
+                {
+                    compile = true;
                     action = Some(Run)
                 }
             }
             Testing | Privacy if matches!(p.flow.stage, Stage::Review(_) | Stage::Cleared(_)) => {
                 if let Stage::Review(report) | Stage::Cleared(report) = &p.flow.stage {
                     ui.label(report);
+                    if *page == Testing {
+                        if ui.button("Copy test report").clicked() {
+                            ui.ctx().copy_text(report.clone())
+                        }
+                        if matches!(p.flow.stage, Stage::Review(_)) && !p.flow.cargo_passed {
+                            let guidance = if p.flow.needs_cargo {
+                                "A previous build failed. Run offline Cargo tests again to unlock review."
+                            } else {
+                                "Optional • Build and test a temporary tracker offline with local Cargo and cached dependencies."
+                            };
+                            ui.label(guidance);
+                            if ui
+                                .add_enabled(job.is_none(), Button::new("Run offline Cargo tests"))
+                                .clicked()
+                            {
+                                compile = true
+                            }
+                        }
+                    }
                 }
                 if *page == Privacy && current == Privacy {
                     ui.label("Review the brief and labels before delivery. No record values are included in the document.");
@@ -483,7 +563,9 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
             Delivery if current == Delivery => {
                 ui.label("Review and approve the local handover. Nothing is uploaded.");
                 if let Stage::Cleared(report) = &p.flow.stage {
-                    ui.label(report);
+                    ui.collapsing("Review test report", |ui| {
+                        ui.label(report);
+                    });
                 }
                 ui.strong(&p.flow.brief);
                 ui.collapsing("Review table structure", |ui| {
@@ -509,6 +591,22 @@ pub fn panel(ui: &mut Ui, p: &mut Project, page: &mut Workspace) -> Result<bool,
             p.flow.current()
         };
         changed = true
+    }
+    if compile && job.is_none() {
+        if let Stage::Review(report) = &p.flow.stage {
+            match crate::diagnostics::launch(p.flow.generated.clone()) {
+                Ok(rx) => {
+                    *job = Some(rx);
+                    p.flow.stage = Stage::Compiling(report.clone());
+                    *page = Testing;
+                }
+                Err(e) => {
+                    p.flow.needs_cargo = true;
+                    p.flow.stage = Stage::Repair(e);
+                    *page = Design;
+                }
+            }
+        }
     }
     Ok(changed)
 }
@@ -642,14 +740,15 @@ mod tests {
         );
     }
     #[test]
-    fn failed_regeneration_returns_to_design() {
+    fn stale_generation_is_rebuilt_and_retested_once() {
         let mut p = start(0, false);
         advance(&mut p, Approve).unwrap();
         advance(&mut p, Build).unwrap();
         p.flow.generated.clear();
         advance(&mut p, Run).unwrap();
-        assert_eq!(p.flow.current(), Design);
-        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        assert_eq!(p.flow.current(), Privacy);
+        assert!(matches!(&p.flow.stage,Stage::Review(r) if r.contains("rebuilt once")));
+        assert!(advance(&mut p, Run).is_err());
         assert!(advance(&mut p, Finish).is_err());
     }
     #[test]
@@ -821,5 +920,39 @@ mod tests {
             );
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn failed_build_blocks_local_only_delivery_until_retested() {
+        let mut p = start(0, true);
+        advance(&mut p, Approve).unwrap();
+        let Stage::Review(report) = &p.flow.stage else {
+            panic!()
+        };
+        p.flow.stage = Stage::Compiling(report.clone());
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        assert!(p.flow.finish_build(Err("Missing dependency".into())));
+        assert!(advance(&mut p, Finish).is_err());
+        advance(&mut p, Approve).unwrap();
+        assert_eq!(p.flow.current(), Testing);
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        let Stage::Review(report) = &p.flow.stage else {
+            panic!()
+        };
+        p.flow.stage = Stage::Compiling(report.clone());
+        assert!(p.flow.finish_build(Ok(())));
+        advance(&mut p, AcceptPrivacy).unwrap();
+        advance(&mut p, Finish).unwrap();
+        assert!(p.flow.document.contains("Cargo passed"));
+    }
+    #[test]
+    fn stale_worker_result_cannot_approve_an_edit() {
+        let mut p = start(0, true);
+        advance(&mut p, Approve).unwrap();
+        p.flow.stage = Stage::Compiling("in flight".into());
+        p.put(0, None, vec!["New subject".into()]).unwrap();
+        assert!(!p.flow.finish_build(Ok(())));
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        assert_eq!(p.flow.current(), Design);
     }
 }

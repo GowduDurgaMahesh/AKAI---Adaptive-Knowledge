@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod chat;
+mod diagnostics;
 mod generator;
 mod knowledge;
 mod project;
@@ -40,6 +41,7 @@ enum Dialog {
     Quit,
 }
 struct Studio {
+    job: Option<diagnostics::Job>,
     chat: chat::Chat,
     show_chat: bool,
     workspace: Option<workflow::Workspace>,
@@ -55,6 +57,7 @@ struct Studio {
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            job: None,
             chat: Default::default(),
             show_chat: false,
             workspace: None,
@@ -121,7 +124,36 @@ impl Studio {
         .into()
     }
     fn ui(&mut self, ctx: &Context) {
-        if ctx.input(|i| i.viewport().close_requested())
+        if let Some(job) = &self.job {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            let result = match job.try_recv() {
+                Ok(r) => Some(r),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(
+                    "Compiler worker stopped. Check memory and retry.".into(),
+                )),
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            };
+            if let Some(result) = result {
+                self.job = None;
+                let passed = result.is_ok();
+                if self.p.flow.finish_build(result) {
+                    self.notice = if passed {
+                        "Build passed. Review the report in Testing."
+                    } else {
+                        "Build stopped. See Design for the suggested correction."
+                    }
+                    .into();
+                    if self.workspace == Some(workflow::Workspace::Testing) {
+                        self.workspace = Some(self.p.flow.current())
+                    }
+                }
+            } else if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.notice = "Please wait for the offline test and cleanup before exiting.".into();
+            }
+        }
+        if self.job.is_none()
+            && ctx.input(|i| i.viewport().close_requested())
             && !self.exit
             && (self.dirty
                 || self.p.flow.has_notes()
@@ -158,7 +190,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    76").small().weak());
+                ui.label(RichText::new("DESKTOP    /    77").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -260,7 +292,7 @@ impl Studio {
                 }
                 if let Some(page) = self.workspace.as_mut() {
                     let completed = self.p.flow.completed();
-                    match workflow::panel(ui, &mut self.p, page) {
+                    match workflow::panel(ui, &mut self.p, page, &mut self.job) {
                         Ok(true) => {
                             self.mark_dirty();
                             if !completed && self.p.flow.completed() {
