@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod local_io;
 mod schema;
 mod store;
 mod transfer;
@@ -20,6 +21,7 @@ struct App {
     draft: Option<Draft>,
     status: String,
     blocked: bool,
+    recovery: Option<store::Recovery>,
     transfer: Option<(usize, transfer::Panel)>,
 }
 impl App {
@@ -44,6 +46,7 @@ impl App {
             draft: None,
             status,
             blocked,
+            recovery: None,
             transfer: None,
         }
     }
@@ -82,7 +85,64 @@ impl App {
             ui.add_space(12.);
             ui.heading(RichText::new(t.title).color(Color32::from_rgb(220, 170, 255)));
             if self.blocked {
-                ui.label(&self.status);
+                ui.heading("Recovery");
+                ui.label("Editing is paused. Earlier snapshots stay on this computer.");
+                if ui.button("Reload latest").clicked() {
+                    self.recovery = None;
+                    match Data::load(&self.dir) {
+                        Ok(data) => {
+                            self.data = data;
+                            self.blocked = false;
+                            self.status = "Reloaded local records.".into();
+                        }
+                        Err(e) => self.status = e,
+                    }
+                    return;
+                }
+                if ui.button("Preview earlier snapshot").clicked() {
+                    self.recovery = None;
+                    match Data::recover(&self.dir) {
+                        Ok(preview) => {
+                            self.recovery = Some(preview);
+                            self.status = "Review this copy before restoring.".into();
+                        }
+                        Err(e) => self.status = e,
+                    }
+                }
+                if let Some(copy) = &self.recovery {
+                    ui.label(format!(
+                        "Skipped {} unreadable snapshots. Source records-{:039}.json",
+                        copy.skipped, copy.stamp
+                    ));
+                    ui.label("Confirmation saves a new copy. Original files remain unchanged.");
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Restore as new snapshot").clicked() {
+                            let selected = self.recovery.take().unwrap();
+                            match selected.confirm(&self.dir) {
+                                Ok(()) => {
+                                    self.data = selected.data;
+                                    self.blocked = false;
+                                    self.status = "New recovery snapshot saved.".into();
+                                }
+                                Err(e) => self.status = e,
+                            }
+                        }
+                        if ui.button("Cancel preview").clicked() {
+                            self.recovery = None;
+                            self.status = "Editing paused.".into();
+                        }
+                    });
+                    if let Some(preview) = &self.recovery {
+                        ScrollArea::vertical().show(ui, |ui| {
+                            for (table, rows) in TABLES.iter().zip(&preview.data.0) {
+                                ui.strong(format!("{} · {} records", table.title, rows.len()));
+                                for r in rows.iter().take(3) {
+                                    ui.add(Label::new(&r.values[0]).truncate());
+                                }
+                            }
+                        });
+                    }
+                }
                 return;
             }
             ui.horizontal_wrapped(|ui| {
@@ -345,4 +405,73 @@ fn calculated_dependencies_match_generated_schema() {
             assert_eq!(c.value(&row), Some(if c.right.is_some() { 4 } else { 2 }));
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn recovery_ui_requires_explicit_confirmation() {
+    fn frame(app: &mut App, ctx: &Context, events: Vec<Event>) -> Vec<(String, Pos2)> {
+        let out = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(760., 520.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| app.ui(ctx),
+        );
+        out.shapes
+            .into_iter()
+            .filter_map(|s| match s.shape {
+                epaint::Shape::Text(t) => Some((
+                    t.galley.text().to_string(),
+                    t.visual_bounding_rect().center(),
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+    fn click(app: &mut App, ctx: &Context, label: &str) {
+        for _ in 0..3 {
+            frame(app, ctx, vec![]);
+        }
+        let pos = frame(app, ctx, vec![])
+            .into_iter()
+            .find(|(s, _)| s == label)
+            .unwrap()
+            .1;
+        for pressed in [true, false] {
+            frame(
+                app,
+                ctx,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("tracker-recovery-view-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    Data::empty().save(&dir).unwrap();
+    let bad = Data::empty().save(&dir).unwrap();
+    std::fs::write(&bad, b"broken").unwrap();
+    let mut app = App::new(dir.clone());
+    let ctx = Context::default();
+    assert!(app.blocked);
+    click(&mut app, &ctx, "Preview earlier snapshot");
+    assert!(app.recovery.is_some());
+    click(&mut app, &ctx, "Cancel preview");
+    assert!(app.blocked && app.recovery.is_none());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    click(&mut app, &ctx, "Preview earlier snapshot");
+    click(&mut app, &ctx, "Restore as new snapshot");
+    assert!(!app.blocked);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
+    assert_eq!(std::fs::read(bad).unwrap(), b"broken");
+    std::fs::remove_dir_all(dir).unwrap();
 }

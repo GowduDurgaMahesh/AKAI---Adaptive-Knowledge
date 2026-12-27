@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
     fs,
-    io::{Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -127,33 +126,61 @@ impl Data {
             _ => v,
         }
     }
-    pub fn load(dir: &Path) -> Result<Self, String> {
-        if !dir.try_exists().map_err(|e| e.to_string())? {
-            return Ok(Self::empty());
+    fn versions(dir: &Path) -> Result<Vec<(u128, PathBuf)>, String> {
+        if !crate::local_io::folders(dir, 3, false).map_err(|e| e.to_string())? {
+            return Ok(vec![]);
         }
-        let mut latest = None;
+        let mut versions = vec![];
         for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
-            if entry.file_type().map_err(|e| e.to_string())?.is_file()
-                && entry.file_name().to_string_lossy().starts_with("records-")
-                && entry.path().extension().is_some_and(|s| s == "json")
-            {
-                latest = latest.max(Some(entry.path()))
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            let Some(id) = name
+                .strip_prefix("records-")
+                .and_then(|n| n.strip_suffix(".json"))
+            else {
+                continue;
+            };
+            if id.len() != 39 || !id.bytes().all(|b| b.is_ascii_digit()) {
+                continue;
             }
+            let stamp = id
+                .parse::<u128>()
+                .map_err(|_| "Snapshot number out of range.")?;
+            versions.push((stamp, entry.path()));
         }
-        let Some(file) = latest else {
-            return Ok(Self::empty());
-        };
-        let mut buf = Vec::new();
-        fs::File::open(file)
-            .and_then(|f| f.take(8_000_001).read_to_end(&mut buf))
-            .map_err(|e| e.to_string())?;
-        if buf.len() > 8_000_000 {
-            return Err("Snapshot too large".into());
-        }
-        let data: Self = serde_json::from_slice(&buf).map_err(|e| e.to_string())?;
+        versions.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        Ok(versions)
+    }
+    fn read_snapshot(path: &Path) -> Result<Self, String> {
+        let bytes = crate::local_io::read(path, 8_000_000)?;
+        let data: Self = serde_json::from_slice(&bytes).map_err(|_| "Unreadable snapshot.")?;
         data.validate()?;
         Ok(data)
+    }
+    pub fn load(dir: &Path) -> Result<Self, String> {
+        match Self::versions(dir)?.first() {
+            Some((_, file)) => Self::read_snapshot(file),
+            None => Ok(Self::empty()),
+        }
+    }
+    pub fn recover(dir: &Path) -> Result<Recovery, String> {
+        let files = Self::versions(dir)?;
+        let latest = files.first().ok_or("No snapshots available.")?.0;
+        for (skipped, (stamp, file)) in files.into_iter().enumerate() {
+            if let Ok(data) = Self::read_snapshot(&file) {
+                if skipped == 0 {
+                    return Err("The latest snapshot is readable again. Reload it first.".into());
+                }
+                return Ok(Recovery {
+                    latest,
+                    stamp,
+                    skipped,
+                    data,
+                });
+            }
+        }
+        Err("No readable earlier snapshot found. Files were left untouched.".into())
     }
     pub fn save(&self, dir: &Path) -> Result<PathBuf, String> {
         self.validate()?;
@@ -161,24 +188,81 @@ impl Data {
         if bytes.len() > 8_000_000 {
             return Err("Snapshot exceeds 8 MB".into());
         }
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let stamp = SystemTime::now()
+        crate::local_io::folders(dir, 3, true).map_err(|e| e.to_string())?;
+        let mut stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|e| e.to_string())?
             .as_nanos();
-        let path = dir.join(format!("records-{stamp:039}.json"));
-        let mut file = fs::File::create_new(&path).map_err(|e| e.to_string())?;
-        if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
-            drop(file);
-            let _ = fs::remove_file(&path);
-            return Err(e.to_string());
+        if let Some((last, _)) = Self::versions(dir)?.first() {
+            stamp = stamp.max(last.checked_add(1).ok_or("Snapshot ID limit reached.")?);
         }
+        let path = dir.join(format!("records-{stamp:039}.json"));
+        crate::local_io::publish(&path, &bytes)?;
         Ok(path)
+    }
+}
+pub struct Recovery {
+    latest: u128,
+    pub stamp: u128,
+    pub skipped: usize,
+    pub data: Data,
+}
+impl Recovery {
+    pub fn confirm(&self, dir: &Path) -> Result<(), String> {
+        let current = Data::recover(dir)?;
+        if self.latest != current.latest
+            || self.stamp != current.stamp
+            || self.skipped != current.skipped
+            || serde_json::to_vec(&self.data).map_err(|e| e.to_string())?
+                != serde_json::to_vec(&current.data).map_err(|e| e.to_string())?
+        {
+            return Err("Snapshot history changed. Preview it again.".into());
+        }
+        self.data.save(dir)?;
+        Ok(())
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn snapshot_recovery_keeps_originals_and_ignores_partial_writes() {
+        let dir = std::env::temp_dir().join(format!("akai-recovery-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let good = Data::empty().save(&dir).unwrap();
+        let original = fs::read(&good).unwrap();
+        let later = u128::MAX - 10;
+        let bad = dir.join(format!("records-{later:039}.json"));
+        fs::write(bad.with_extension("part"), b"incomplete").unwrap();
+        Data::load(&dir).unwrap();
+        fs::write(&bad, b"bad").unwrap();
+        assert!(Data::load(&dir).is_err());
+        let recovery = Data::recover(&dir).unwrap();
+        assert_eq!(recovery.skipped, 1);
+        assert_eq!(Data::versions(&dir).unwrap().len(), 2);
+        recovery.confirm(&dir).unwrap();
+        Data::load(&dir).unwrap();
+        assert!(recovery.confirm(&dir).is_err());
+        assert_eq!(Data::versions(&dir).unwrap().len(), 3);
+        assert_eq!(fs::read(&good).unwrap(), original);
+        assert_eq!(fs::read(&bad).unwrap(), b"bad");
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn recovery_blocks_changed_or_unreadable_history() {
+        let dir =
+            std::env::temp_dir().join(format!("akai-recovery-invalid-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let good = Data::empty().save(&dir).unwrap();
+        let bad = Data::empty().save(&dir).unwrap();
+        fs::write(&bad, b"{").unwrap();
+        let recovery = Data::recover(&dir).unwrap();
+        fs::write(&good, b"corrupt").unwrap();
+        assert!(recovery.confirm(&dir).is_err());
+        assert!(Data::recover(&dir).is_err());
+        assert_eq!(Data::versions(&dir).unwrap().len(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn exercise_every_table() {
         let mut data = Data::empty();

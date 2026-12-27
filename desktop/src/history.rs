@@ -42,18 +42,34 @@ fn tick() -> Result<u128, String> {
         .map(|s| s.as_nanos())
         .map_err(|e| e.to_string())
 }
-fn plain_dir(p: &Path) -> io::Result<()> {
-    let meta = fs::symlink_metadata(p)?;
-    if !meta.is_dir() || meta.is_symlink() {
-        return Err(io::Error::other("Expected a local history folder"));
+use crate::local_io::{directory as plain_dir, folders, plain};
+fn load_version(path: &Path) -> Result<Project, String> {
+    let dir = path.parent().ok_or("Missing version directory.")?;
+    let levels = if path.file_name().is_some_and(|n| n == "project.json") {
+        4
+    } else {
+        1
+    };
+    if !folders(dir, levels, false).map_err(|e| e.to_string())? {
+        return Err("Version directory is missing.".into());
     }
-    Ok(())
+    Project::open(path)
+}
+impl Preview {
+    pub fn verify(&self) -> Result<(), String> {
+        let message = "Version changed or disappeared. Preview the file again before restoring.";
+        let current = load_version(&self.version.file).map_err(|_| message)?;
+        if serde_json::to_vec(&current).map_err(|_| message)?
+            != serde_json::to_vec(&self.project).map_err(|_| message)?
+        {
+            return Err(message.into());
+        }
+        Ok(())
+    }
 }
 fn create_group(root: &Path, p: &Project) -> Result<PathBuf, String> {
     let base = root.join("History");
-    fs::create_dir_all(&base)
-        .and_then(|_| plain_dir(&base))
-        .map_err(|e| e.to_string())?;
+    folders(&base, 2, true).map_err(|e| e.to_string())?;
     let label: String = p
         .name
         .chars()
@@ -95,7 +111,7 @@ impl Session {
         if checkpoint {
             if let Some(last) = &self.last {
                 // Compare serialized state, never raw notes, approvals or chat.
-                if let Ok(prev) = Project::open(last) {
+                if let Ok(prev) = load_version(last) {
                     if serde_json::to_vec(&prev).map_err(|e| e.to_string())?
                         == serde_json::to_vec(p).map_err(|e| e.to_string())?
                     {
@@ -110,7 +126,8 @@ impl Session {
                 if dir.parent() != Some(root.join("History").as_path()) {
                     return Err("History location changed.".into());
                 }
-                plain_dir(&root.join("History"))
+                plain_dir(root)
+                    .and_then(|_| plain_dir(&root.join("History")))
                     .and_then(|_| plain_dir(dir))
                     .map_err(|e| e.to_string())?;
                 dir.clone()
@@ -140,7 +157,7 @@ impl Session {
 impl Version {
     fn inspect(file: PathBuf, checkpoint: bool) -> Option<Self> {
         let m = fs::symlink_metadata(&file).ok()?;
-        if !m.is_file() || m.is_symlink() {
+        if !m.is_file() || !plain(&m) {
             return None;
         }
         Some(Self {
@@ -171,7 +188,7 @@ impl Group {
             if index.is_some_and(|selected| selected != i) {
                 continue;
             }
-            match Project::open(&version.file) {
+            match load_version(&version.file) {
                 Ok(project) => {
                     return Ok(Preview {
                         project,
@@ -192,7 +209,7 @@ impl Group {
 impl Browser {
     pub fn scan(root: &Path) -> io::Result<Self> {
         let mut groups = Vec::new();
-        if !root.try_exists()? {
+        if !folders(root, 1, false)? {
             return Ok(Self::default());
         }
         for item in fs::read_dir(root)? {
@@ -209,20 +226,20 @@ impl Browser {
             }
         }
         let base = root.join("History");
-        if base.try_exists()? {
+        if folders(&base, 1, false)? {
             plain_dir(&base)?;
             for item in fs::read_dir(base)? {
                 let item = item?;
                 let dir = item.path();
                 let name = item.file_name().to_string_lossy().into_owned();
-                if !name.starts_with("P-") || !item.file_type()?.is_dir() {
+                if !name.starts_with("P-") || plain_dir(&dir).is_err() {
                     continue;
                 }
                 let mut versions = Vec::new();
                 for entry in fs::read_dir(&dir)? {
                     let entry = entry?;
                     let label = entry.file_name().to_string_lossy().into_owned();
-                    if !entry.file_type()?.is_dir()
+                    if plain_dir(&entry.path()).is_err()
                         || !(label.ends_with("-Saved") || label.ends_with("-Auto"))
                     {
                         continue;
@@ -352,6 +369,37 @@ mod tests {
         fs::remove_dir_all(root).unwrap()
     }
     #[test]
+    fn preview_rechecks_contents_before_restoring() {
+        let root = fixture("verify");
+        let file = Session::default()
+            .write(&root, &Project::sample(0), false)
+            .unwrap();
+        let b = Browser::scan(&root).unwrap();
+        let preview = b.groups[0].load(None).unwrap();
+        preview.verify().unwrap();
+        fs::write(&file, serde_json::to_vec(&Project::sample(1)).unwrap()).unwrap();
+        assert!(preview.verify().is_err());
+        assert_eq!(b.groups[0].load(None).unwrap().project.name, "BookNest");
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn replaced_history_parent_is_rejected_after_scan() {
+        let root = fixture("swap");
+        let mut session = Session::default();
+        let p = Project::sample(0);
+        session.write(&root, &p, false).unwrap();
+        let b = Browser::scan(&root).unwrap();
+        let history = root.join("History");
+        let moved = root.join("old");
+        fs::rename(&history, &moved).unwrap();
+        std::os::unix::fs::symlink(&moved, &history).unwrap();
+        assert!(b.groups[0].load(None).is_err());
+        assert!(session.write(&root, &p, true).is_err());
+        assert!(Browser::scan(&root).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn history_preview_is_non_destructive() {
         let root = fixture("preview");
         let mut app = Studio::default();
@@ -367,6 +415,26 @@ mod tests {
         crate::tests::click(&ctx, &mut app, "Restore this version");
         assert_eq!(app.p.name, "BookNest");
         fs::remove_dir_all(root).unwrap()
+    }
+
+    #[test]
+    fn changed_preview_keeps_the_open_session() {
+        let root = fixture("changed-preview");
+        let mut app = Studio::default();
+        let file = Session::default()
+            .write(&root, &Project::sample(1), false)
+            .unwrap();
+        app.dialog = Some(crate::Dialog::Files(Box::new(
+            Browser::scan(&root).unwrap(),
+        )));
+        let ctx = eframe::egui::Context::default();
+        crate::tests::click(&ctx, &mut app, "Preview latest valid");
+        fs::write(file, b"broken").unwrap();
+        crate::tests::click(&ctx, &mut app, "Restore this version");
+        assert_eq!(app.p.name, "Study planner");
+        assert!(app.error.contains("Preview the file again"));
+        assert!(app.dialog.is_some());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

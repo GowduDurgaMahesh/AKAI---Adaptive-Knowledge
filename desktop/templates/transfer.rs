@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs,
-    io::{Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -224,50 +223,19 @@ fn decode(bytes: &[u8], csv: bool, table: &str) -> Result<Packet> {
         rows: rows.collect(),
     })
 }
-fn plain(meta: &fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 {
-            return false;
-        }
-    }
-    !meta.is_symlink()
-}
 fn folder(root: &Path) -> Result<PathBuf> {
     let dir = root.join("Transfers");
-    for path in [root, dir.as_path()] {
-        if !path.exists() {
-            fs::create_dir(path).map_err(|_| "Cannot create transfer folder.")?
-        }
-        let m = fs::symlink_metadata(path).map_err(|_| "Cannot read transfer folder.")?;
-        if !plain(&m) || !m.is_dir() {
-            return Err("Choose a regular local transfer folder.".into());
-        }
-    }
+    crate::local_io::folders(&dir, 2, true).map_err(|e| e.to_string())?;
     Ok(dir)
 }
 fn save(dir: &Path, bytes: &[u8], csv: bool, stamp: u128) -> Result<PathBuf> {
     let ext = if csv { "csv" } else { "json" };
     let path = dir.join(format!("table-{stamp}.{ext}"));
-    let mut file = fs::File::create_new(&path)
-        .map_err(|_| "Cannot create a new file. Existing files were preserved.")?;
-    if file.write_all(bytes).and_then(|_| file.sync_all()).is_err() {
-        drop(file);
-        let _ = fs::remove_file(&path);
-        return Err("Write failed.".into());
-    }
+    crate::local_io::publish(&path, bytes)?;
     Ok(path)
 }
 fn load(path: &Path, table: &str) -> Result<Packet> {
-    let meta = fs::symlink_metadata(path).map_err(|_| "File missing. Refresh the list.")?;
-    if !meta.is_file() || !plain(&meta) || meta.len() > BYTES as u64 {
-        return Err("Select a regular file of at most 2 MB.".into());
-    }
-    let mut buf = Vec::new();
-    fs::File::open(path)
-        .and_then(|f| f.take(BYTES as u64 + 1).read_to_end(&mut buf))
-        .map_err(|_| "Cannot read transfer file.")?;
+    let buf = crate::local_io::read(path, BYTES)?;
     decode(
         &buf,
         path.extension()

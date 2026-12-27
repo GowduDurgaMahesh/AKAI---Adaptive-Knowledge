@@ -23,6 +23,8 @@ The first build may need internet access to download dependencies. Copy the rele
 
 Create parent records before linked records. The first field must be unique. Apply and Confirm deletion save new plain JSON snapshots in the user home folder under AKAI/Records, in the folder shown in the window. The latest timestamped snapshot loads at startup. Older copies remain on disk even after a record is deleted. Keep snapshots private and manage old copies manually. Use one running instance per tracker and a stable system clock. Each snapshot is limited to 8 MB.
 
+If the newest snapshot is unreadable, editing pauses. Choose Preview earlier snapshot to check the previous readable copy. Restore as new snapshot creates a new file while preserving the originals. If no readable snapshot exists, use a separate backup. Files ending in .part are incomplete writes and are ignored.
+
 Import / Export exchanges CSV and AKAI table JSON in AKAI/Transfers. Files contain all stored records in the selected table. Import parents first. Confirming an import appends rows and saves a new snapshot.
 
 src/schema.rs contains the generated labels, types and field rules. Table and field order determines storage. Changing those definitions requires a data migration.
@@ -87,7 +89,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
     let name = format!("tracker-{stamp}");
     let dest = root.join(&name);
     let source = format!("{approved}pub const STORE: &str = \"{name}\";\n");
-    fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    crate::local_io::folders(root, 2, true).map_err(|e| e.to_string())?;
     fs::create_dir(&dest).map_err(|e| format!("Cannot create new project folder: {e}"))?;
     let write = || -> std::io::Result<()> {
         fs::create_dir(dest.join("src"))?;
@@ -95,6 +97,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/schema.rs", source.as_str()),
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
+            ("src/local_io.rs", include_str!("../templates/local_io.rs")),
             ("src/transfer.rs", include_str!("../templates/transfer.rs")),
             ("README.md", GUIDE),
             ("Cargo.lock", LOCK),

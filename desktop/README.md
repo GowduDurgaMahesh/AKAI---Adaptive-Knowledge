@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 87
+# AKAI Desktop · Phase 88
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,13 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## File checks and recovery · Phase 88
+
+- In **Project history**, preview a version and review its record counts. AKAI rereads the selected file before restoring. If it disappears, changes project contents or becomes unreadable, the current project stays open. Preview again to inspect the new contents.
+- In newly generated trackers, an unreadable latest snapshot pauses editing. **Preview earlier snapshot** searches for a readable version and shows the number skipped, the source file, table counts and up to three labels per table. **Cancel preview** leaves all files untouched. **Restore as new snapshot** rechecks the selection and saves a separate version. **Reload latest** retries the current data. If no version is readable, keep the files and recover from an independent backup.
+- Transfers and generated tracker snapshots write a temporary file and sync it before publishing the final name. Incomplete .part files are ignored. The app checks for redirected AKAI folders and linked files, including Windows reparse points. Keep the storage folders private. These checks do not protect against another process racing file operations or changes made before the first preview.
+- Local files are plain text. Keep an independent backup. Use one instance per tracker. Existing generated applications need a new export to receive these changes. A new export starts in a separate record folder.
 
 ## Local CSV and JSON transfers · Phase 87
 

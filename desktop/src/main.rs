@@ -6,6 +6,8 @@ mod generator;
 mod hardware;
 mod history;
 mod knowledge;
+#[path = "../templates/local_io.rs"]
+mod local_io;
 mod migration;
 mod ollama;
 mod plan;
@@ -208,6 +210,11 @@ impl Studio {
                 open = true
             }
             if open {
+                if let Err(e) = preview.verify() {
+                    browser.preview = None;
+                    self.error = e;
+                    return false;
+                }
                 self.restore(browser.preview.take().unwrap());
                 clear_edit_history(ctx);
                 close = true

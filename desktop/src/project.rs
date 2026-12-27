@@ -1,10 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashSet,
-    fs,
-    io::{Read, Write},
-    path::Path,
-};
+use std::{collections::HashSet, fs, io::Write, path::Path};
 
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
 pub enum Kind {
@@ -287,13 +282,7 @@ impl Project {
             .map_err(|e| e.to_string())
     }
     pub fn open(path: &Path) -> Result<Self, String> {
-        let mut bytes = Vec::new();
-        fs::File::open(path)
-            .and_then(|f| f.take(8_000_001).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
-        if bytes.len() > 8_000_000 {
-            return Err("File exceeds 8 MB.".into());
-        }
+        let bytes = crate::local_io::read(path, 8_000_000)?;
         let p: Self = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         p.validate()?;
         Ok(p)
