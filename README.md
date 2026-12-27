@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 83 adds migration previews and session undo for existing tracker tables. Phase 82 introduced new table proposals and an offline schema editor. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 84 adds reviewable Rust validation rules for number ranges and text lengths, with local conflict checks and enforcement in exported trackers. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

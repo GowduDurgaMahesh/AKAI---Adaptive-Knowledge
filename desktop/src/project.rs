@@ -21,6 +21,8 @@ pub struct Field {
     pub name: String,
     pub kind: Kind,
     pub required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<[u32; 2]>,
 }
 impl Field {
     pub fn new(name: &str, kind: Kind) -> Self {
@@ -28,6 +30,7 @@ impl Field {
             name: name.into(),
             kind,
             required: true,
+            bounds: None,
         }
     }
 }
@@ -143,6 +146,9 @@ impl Project {
             let mut labels = HashSet::new();
             for f in &t.fields {
                 unique(&mut labels, &f.name)?;
+                if f.bounds.is_some_and(|b| !crate::rules::valid(f.kind, b)) {
+                    return Err("Invalid field limits.".into());
+                }
                 if matches!(f.kind,Link(j) if j>=i) {
                     return Err("Links must point to an earlier table.".into());
                 }
@@ -167,6 +173,14 @@ impl Project {
                         Done => matches!(v.as_str(), "true" | "false"),
                         Link(j) => keys[j].contains(v),
                     };
+                    if !crate::rules::accepts(f, v) {
+                        return Err(format!(
+                            "{} / {} needs {}",
+                            t.name,
+                            f.name,
+                            crate::rules::describe(f)
+                        ));
+                    }
                     if !ok {
                         return Err(format!(
                             "Check {} in {}. Enter a valid value.",

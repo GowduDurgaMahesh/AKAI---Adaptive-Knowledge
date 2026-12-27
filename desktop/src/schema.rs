@@ -53,6 +53,7 @@ fn line(input: &str, previous: &[Table]) -> Result<Table, String> {
             }
         };
         table.fields.push(Field {
+            bounds: None,
             name: field.into(),
             kind,
             required,

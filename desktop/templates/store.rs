@@ -48,6 +48,20 @@ impl Data {
                         Kind::Done => matches!(v.as_str(), "true" | "false"),
                         Kind::Link(k) => *k < i && prior[*k].contains(v),
                     };
+                    if let Some((lo, hi)) = crate::schema::bounds(i, j) {
+                        if !crate::schema::in_range(*kind, v, lo, hi) {
+                            return Err(format!(
+                                "{} / {} requires {lo} to {hi} {}",
+                                table.title,
+                                table.labels[j],
+                                if *kind == Kind::Text {
+                                    "characters"
+                                } else {
+                                    "inclusive"
+                                }
+                            ));
+                        }
+                    }
                     if !valid {
                         return Err(format!(
                             "Check {} / {}. Linked records must exist.",
@@ -172,7 +186,15 @@ mod tests {
             let values: Vec<String> = t
                 .fields
                 .iter()
-                .map(|(k, _)| {
+                .enumerate()
+                .map(|(j, (k, _))| {
+                    if let Some((lo, _)) = crate::schema::bounds(i, j) {
+                        return if *k == Kind::Text {
+                            "X".repeat(lo as usize)
+                        } else {
+                            lo.to_string()
+                        };
+                    }
                     match k {
                         Kind::Text => "Example",
                         Kind::Count => "0",
@@ -189,6 +211,20 @@ mod tests {
                     let mut optional = values.clone();
                     optional[j] = "  ".into();
                     data.edited(i, Some(1), Some(optional)).unwrap();
+                }
+                if let Some((lo, hi)) = crate::schema::bounds(i, j) {
+                    for n in [lo.checked_sub(1), hi.checked_add(1)].into_iter().flatten() {
+                        let mut outside = values.clone();
+                        outside[j] = if *k == Kind::Text {
+                            "X".repeat(n as usize)
+                        } else {
+                            n.to_string()
+                        };
+                        if !*required && outside[j].is_empty() {
+                            continue;
+                        }
+                        assert!(data.edited(i, Some(1), Some(outside)).is_err());
+                    }
                 }
                 let mut bad = values.clone();
                 bad[j] = match k {

@@ -157,6 +157,16 @@ impl App {
                                 t.labels[j],
                                 if *required { " *" } else { "" }
                             ));
+                            if let Some((lo, hi)) = crate::schema::bounds(i, j) {
+                                ui.weak(format!(
+                                    "{lo}–{hi} {}",
+                                    if *kind == Kind::Text {
+                                        "characters"
+                                    } else {
+                                        "inclusive"
+                                    }
+                                ));
+                            }
                             match kind {
                                 Kind::Done => {
                                     let mut b = v == "true";

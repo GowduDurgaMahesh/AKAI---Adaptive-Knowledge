@@ -307,6 +307,7 @@ impl Editor {
             }
         } else if self.draft.fields.len() < 16 && ui.button("Add field").clicked() {
             self.extra = Some(Field {
+                bounds: None,
                 name: String::new(),
                 kind: Text,
                 required: false,

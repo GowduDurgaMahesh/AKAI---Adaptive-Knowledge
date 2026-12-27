@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 83
+# AKAI Desktop · Phase 84
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,17 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Review Rust validation rules · Phase 84
+
+In **Project chat** choose **Open rule editor** to work offline. For an AI proposal, choose **Propose rule**, describe one table, field and range, send via your selected provider and choose **Review proposed rule**. Project rows and schema are never attached automatically. Any details you type into cloud chat are shared with the provider.
+
+1. In the sample planner, try `Assignments | Minutes | 1..60`. Both endpoints count. Try `Assignments | Minutes | 1..30` to see conflicting records block approval. **Available fields** inserts the selected name pair. Names with a vertical bar cannot be addressed by this format.
+2. Choose **Preview Rust rule**. Check the current and proposed limits, conflict count and generated Rust. **Inspect validation code** shows how the exported tracker evaluates the range. This editor accepts a single declarative rule. AKAI generates Rust using validated field indices and numbers. No model-supplied program is compiled or executed.
+3. Select **Approve Rust rule** to apply the rule in memory. Record values stay unchanged. Prior approvals, table undo and check results reset. Use **Save a copy** to keep the project, or enable recovery. Return to Design for a fresh review before exporting. Previously exported trackers remain unchanged.
+4. To remove a limit, preview and approve `Assignments | Minutes | clear`. Existing required, unique and type checks still apply.
+
+Whole numbers accept limits from 0 through 4294967295. Text counts Unicode scalar values from 1 through 2048, subject to the existing 2048-byte limit. Optional fields can remain blank. Links and checkboxes use their existing checks. Older desktop versions cannot open projects containing these new rules. Save a separate copy before sharing.
 
 ## Edit an existing table · Phase 83
 

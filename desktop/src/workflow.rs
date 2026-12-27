@@ -131,6 +131,11 @@ fn outline(p: &Project) -> String {
                             Kind::Text => "text".into(),
                             Kind::Done => "checkbox".into(),
                         };
+                        let kind = if f.bounds.is_some() {
+                            format!("{kind}, {}", crate::rules::describe(f))
+                        } else {
+                            kind
+                        };
                         format!(
                             "{} ({kind}{})",
                             f.name,
@@ -731,6 +736,27 @@ mod tests {
         assert_eq!(old, serde_json::to_vec(&p).unwrap());
     }
     #[test]
+    fn rule_changes_require_fresh_approval_and_reach_handover() {
+        let mut p = start(0, true);
+        advance(&mut p, Approve).unwrap();
+        assert_eq!(p.flow.current(), Privacy);
+        assert!(crate::rules::apply(&mut p, "Assignments | Minutes | 1..25").is_err());
+        assert_eq!(p.flow.current(), Privacy);
+        crate::rules::apply(&mut p, "Assignments | Minutes | 1..60").unwrap();
+        assert_eq!(p.flow.current(), Design);
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        for action in [Approve, AcceptPrivacy, Finish] {
+            advance(&mut p, action).unwrap();
+        }
+        assert!(p.flow.document.contains("1–60 inclusive"));
+        assert!(p
+            .flow
+            .approved_source()
+            .unwrap()
+            .contains("(1, 2) => Some((1, 60))"));
+        assert!(crate::rules::apply(&mut p, "Assignments | Minutes | clear").is_err());
+    }
+    #[test]
     fn manual_gates_and_handover() {
         let mut p = start(0, false);
         assert!(advance(&mut p, Run).is_err());
@@ -976,6 +1002,8 @@ mod tests {
         p.flow.knowledge.example();
         p.tables[0].name = "Shelves / 雪 \" ".into();
         p.tables[1].fields[2].required = false;
+        p.tables[1].fields[2].bounds = Some([5, 90]);
+        p.tables[0].fields[0].bounds = Some([2, 40]);
         for a in [Approve, AcceptPrivacy, Finish] {
             advance(&mut p, a).unwrap()
         }

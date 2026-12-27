@@ -9,6 +9,7 @@ mod migration;
 mod ollama;
 mod plan;
 mod project;
+mod rules;
 mod schema;
 mod workflow;
 use eframe::egui::*;
@@ -42,6 +43,7 @@ enum Dialog {
     Migrate(Box<migration::Editor>),
     Undo,
     Schema(schema::Editor),
+    Rule(rules::Editor),
     Record(usize, Option<u64>, Vec<String>, bool),
     Quit,
 }
@@ -325,6 +327,7 @@ impl Studio {
                         Dialog::Build(_)
                             | Dialog::Record(..)
                             | Dialog::Schema(_)
+                            | Dialog::Rule(_)
                             | Dialog::Migrate(_)
                     )
                 ))
@@ -360,7 +363,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    83").small().weak());
+                ui.label(RichText::new("DESKTOP    /    84").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -467,6 +470,10 @@ impl Studio {
                 if self.show_chat {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
                         let draft=match draft{
+                            chat::Draft::Rule(text)=>{
+                                self.dialog=Some(Dialog::Rule(rules::Editor::new(text)));
+                                return;
+                            }
                             chat::Draft::Schema(text)=>{
                                 self.dialog=Some(Dialog::Schema(schema::Editor::new(text)));
                                 return;
@@ -664,6 +671,14 @@ impl Studio {
 
                         }
                         Dialog::Files(browser)=>{close=self.history_panel(ui,ctx,browser);}
+                        Dialog::Rule(editor)=>{
+                            if editor.panel(ui,&mut self.p){
+                                self.undo=None;
+                                self.mark_dirty();
+                                self.notice="Validation rule updated. Review the design before export.".into();
+                                close=true;
+                            }
+                        }
                         Dialog::Schema(editor)=>{
                             let first=self.p.tables.len();
                             if editor.panel(ui,&mut self.p){
@@ -786,6 +801,7 @@ impl Studio {
                                         ""
                                     }
                                 ));
+                                if f.bounds.is_some(){ui.weak(rules::describe(f));}
                                 match f.kind {
                                     Done => {
                                         let mut b = v == "true";
@@ -864,6 +880,11 @@ impl Studio {
             if close {
                 if matches!(dialog, Dialog::Migrate(_)) {
                     migration::Editor::clear_inputs(ctx);
+                }
+                if matches!(dialog, Dialog::Rule(_)) {
+                    ctx.data_mut(|d| {
+                        d.remove::<eframe::egui::text_edit::TextEditState>(Id::new("rule-source"))
+                    });
                 }
                 if matches!(dialog, Dialog::Schema(_)) {
                     ctx.data_mut(|d| {

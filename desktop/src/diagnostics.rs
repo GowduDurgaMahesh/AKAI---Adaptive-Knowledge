@@ -25,6 +25,13 @@ pub fn probe(p: &Project) -> Result<usize, String> {
             .fields
             .iter()
             .map(|f| {
+                if let Some([lo, _]) = f.bounds {
+                    return if f.kind == Kind::Text {
+                        "X".repeat(lo as usize)
+                    } else {
+                        lo.to_string()
+                    };
+                }
                 match f.kind {
                     Kind::Text => "Sample",
                     Kind::Count => "0",

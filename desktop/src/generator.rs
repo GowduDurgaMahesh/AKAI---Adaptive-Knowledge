@@ -59,6 +59,7 @@ pub const TABLES:&[Table]=&[
         s.push_str("    ] },\n");
     }
     s.push_str("];\n");
+    s.push_str(&crate::rules::source(p));
     s
 }
 pub fn export(p: &Project) -> Result<PathBuf, String> {

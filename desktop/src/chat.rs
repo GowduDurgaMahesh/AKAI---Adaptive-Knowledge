@@ -34,13 +34,17 @@ enum Mode {
     Chat,
     Plan,
     Schema,
+    Rule,
 }
 pub enum Draft {
     Brief(String),
     Schema(String),
+    Rule(String),
 }
 fn messages(input: &str, history: &[(String, String)], mode: Mode) -> Value {
-    let prompt = if mode == Mode::Schema {
+    let prompt = if mode == Mode::Rule {
+        crate::rules::PROMPT
+    } else if mode == Mode::Schema {
         crate::schema::PROMPT
     } else if mode == Mode::Plan {
         crate::plan::PROMPT
@@ -366,9 +370,14 @@ impl Chat {
         });
         let online = self.online;
         let mut draft = None;
-        if ui.button("Open schema editor").clicked() {
-            draft = Some(Draft::Schema(String::new()))
-        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Open schema editor").clicked() {
+                draft = Some(Draft::Schema(String::new()))
+            }
+            if ui.button("Open rule editor").clicked() {
+                draft = Some(Draft::Rule(String::new()))
+            }
+        });
         let mut send = false;
         let mut clear = false;
         let scroll = ScrollArea::vertical().id_salt(("chat", online));
@@ -397,6 +406,10 @@ impl Chat {
                     }
                     if sensitive(&json!([{"content":answer}]), &self.key) {
                         ui.colored_label(Color32::YELLOW, "Possible key in reply. Import blocked.");
+                    } else if s.mode == Mode::Rule {
+                        if ui.button("Review proposed rule").clicked() {
+                            draft = Some(Draft::Rule(answer.clone()))
+                        }
                     } else if s.mode == Mode::Schema
                         || answer
                             .lines()
@@ -463,9 +476,13 @@ impl Chat {
                 ui.selectable_value(&mut s.mode, Mode::Chat, "Chat");
                 ui.selectable_value(&mut s.mode, Mode::Plan, "Draft a six-workspace plan");
                 ui.selectable_value(&mut s.mode, Mode::Schema, "Propose tables");
+                ui.selectable_value(&mut s.mode, Mode::Rule, "Propose rule");
             });
             if s.mode == Mode::Schema {
                 ui.label("Describe the tables you need. Only chat text is sent. Review the proposal before applying it.");
+            }
+            if s.mode == Mode::Rule {
+                ui.label("Include the table, field and desired limits in your request. No project data is attached.");
             }
             let ready = if online {
                 !self.key.trim().is_empty()
@@ -593,6 +610,39 @@ mod tests {
         assert_eq!(b["messages"].as_array().unwrap().len(), 8);
         assert!(!b.to_string().contains("question1"));
         assert!(b.to_string().contains("acceptance tests"));
+    }
+    #[test]
+    fn rule_review_cancel_and_approve() {
+        let mut app = crate::Studio::default();
+        app.chat.scanned = true;
+        app.chat.local.mode = Mode::Rule;
+        app.chat.local.input = "fictional".into();
+        let msg = app.chat.local_messages();
+        assert_eq!(msg[0]["content"], crate::rules::PROMPT);
+        assert!(!msg.to_string().contains("Train a classifier"));
+        assert_eq!(payload("fictional", &[], Mode::Rule)["messages"], msg);
+        app.chat
+            .local
+            .history
+            .push(("fictional".into(), "Assignments | Minutes | 1..60".into()));
+        let ctx = Context::default();
+        crate::tests::click(&ctx, &mut app, "Project chat");
+        for confirm in [false, true] {
+            crate::tests::click(&ctx, &mut app, "Review proposed rule");
+            crate::tests::click(&ctx, &mut app, "Preview Rust rule");
+            assert!(app.p.tables[1].fields[2].bounds.is_none());
+            crate::tests::click(
+                &ctx,
+                &mut app,
+                if confirm {
+                    "Approve Rust rule"
+                } else {
+                    "Cancel"
+                },
+            );
+            assert_eq!(app.dirty, confirm);
+        }
+        assert_eq!(app.p.tables[1].fields[2].bounds, Some([1, 60]));
     }
     #[test]
     fn schema_preview_requires_explicit_apply() {
