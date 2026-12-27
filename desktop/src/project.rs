@@ -213,13 +213,9 @@ impl Project {
     }
     pub fn put(&mut self, i: usize, id: Option<u64>, values: Vec<String>) -> Check {
         let rows = &mut self.tables[i].rows;
-        let mut updated = rows.clone();
-        if let Some(id) = id {
-            updated
-                .iter_mut()
-                .find(|r| r.id == id)
-                .ok_or("Missing row")?
-                .values = values
+        let old = if let Some(id) = id {
+            let pos = rows.iter().position(|r| r.id == id).ok_or("Missing row")?;
+            Some((pos, std::mem::replace(&mut rows[pos].values, values)))
         } else {
             let id = rows
                 .iter()
@@ -228,12 +224,17 @@ impl Project {
                 .unwrap_or(0)
                 .checked_add(1)
                 .ok_or("ID limit reached")?;
-            updated.push(Row { id, values })
-        }
-        let old = std::mem::replace(rows, updated);
+            rows.push(Row { id, values });
+            None
+        };
         let result = self.validate();
         if result.is_err() {
-            self.tables[i].rows = old
+            let rows = &mut self.tables[i].rows;
+            if let Some((pos, values)) = old {
+                rows[pos].values = values;
+            } else {
+                rows.pop();
+            }
         } else {
             self.flow.invalidate()
         }

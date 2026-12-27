@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 88 adds local path checks, staged writes and recovery previews for damaged snapshots in newly generated trackers. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 89 adds 50-row pages, full-table search and cached totals to AKAI and newly generated trackers. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

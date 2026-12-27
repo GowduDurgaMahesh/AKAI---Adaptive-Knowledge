@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod local_io;
+mod paging;
 mod schema;
 mod store;
 mod transfer;
@@ -17,6 +18,7 @@ struct App {
     data: Data,
     dir: PathBuf,
     active: usize,
+    pages: paging::Pages,
     search: String,
     draft: Option<Draft>,
     status: String,
@@ -42,6 +44,7 @@ impl App {
             data,
             dir,
             active: 0,
+            pages: Default::default(),
             search: String::new(),
             draft: None,
             status,
@@ -91,6 +94,7 @@ impl App {
                     self.recovery = None;
                     match Data::load(&self.dir) {
                         Ok(data) => {
+                            self.pages.clear();
                             self.data = data;
                             self.blocked = false;
                             self.status = "Reloaded local records.".into();
@@ -120,6 +124,7 @@ impl App {
                             let selected = self.recovery.take().unwrap();
                             match selected.confirm(&self.dir) {
                                 Ok(()) => {
+                                    self.pages.clear();
                                     self.data = selected.data;
                                     self.blocked = false;
                                     self.status = "New recovery snapshot saved.".into();
@@ -169,8 +174,31 @@ impl App {
                 }
             });
             let q = self.search.trim().to_lowercase();
+            let rows = &self.data.0[i];
+            self.pages.select(i, rows.len(), &q, |n| {
+                let r = &rows[n];
+                schema::CALCS[i].iter().any(|(_, calc)| {
+                    calc.value(&r.values)
+                        .is_some_and(|n| n.to_string().contains(&q))
+                }) || r
+                    .values
+                    .iter()
+                    .zip(t.fields)
+                    .any(|(v, (k, _))| self.data.label(*k, v).to_lowercase().contains(&q))
+            });
+            if self.pages.totals.len() != schema::CALCS[i].len() {
+                self.pages.totals = schema::CALCS[i]
+                    .iter()
+                    .map(|(_, calc)| calc.total(rows.iter().map(|r| r.values.as_slice())))
+                    .collect();
+            }
+            let page = self.pages.controls(ui);
             ui.separator();
-            ScrollArea::both().show(ui, |ui| {
+            let mut scroll = ScrollArea::both().id_salt(("table", i));
+            if std::mem::take(&mut self.pages.reset_scroll) {
+                scroll = scroll.vertical_scroll_offset(0.);
+            }
+            scroll.show(ui, |ui| {
                 Grid::new(("data", i))
                     .striped(true)
                     .max_col_width(220.)
@@ -179,21 +207,19 @@ impl App {
                         for name in t.labels {
                             ui.strong(*name);
                         }
-                        for (name, calc) in schema::CALCS[i] {
-                            let (total, missing) =
-                                calc.total(self.data.0[i].iter().map(|r| r.values.as_slice()));
+                        for ((name, _), (total, missing)) in
+                            schema::CALCS[i].iter().zip(&self.pages.totals)
+                        {
                             ui.strong(format!("{name}\nAll rows · {total} · {missing} missing"));
                         }
                         ui.end_row();
-                        for r in &self.data.0[i] {
+                        for n in page {
+                            let r = &rows[self.pages.index(n)];
                             let cells = r
                                 .values
                                 .iter()
                                 .zip(t.fields)
                                 .map(|(v, (k, _))| self.data.label(*k, v));
-                            if !cells.clone().any(|s| s.to_lowercase().contains(&q)) {
-                                continue;
-                            }
                             if ui.button("Edit").clicked() {
                                 self.draft = Some(Draft {
                                     id: Some(r.id),
@@ -212,7 +238,9 @@ impl App {
                             ui.end_row()
                         }
                     });
-                if self.data.0[i].is_empty() {
+                if self.pages.count() == 0 && !rows.is_empty() {
+                    ui.label("No matching records.");
+                } else if rows.is_empty() {
                     ui.label("No records yet. Add a record to begin.");
                 }
             });
@@ -229,6 +257,7 @@ impl App {
                             if let Some(next) = panel.show(ui, root, &self.data, index) {
                                 match next.save(&self.dir) {
                                     Ok(_) => {
+                                        self.pages.clear();
                                         self.data = next;
                                         self.search.clear();
                                         self.status = "Imported records and saved snapshot.".into();
@@ -329,6 +358,7 @@ impl App {
                             .and_then(|next| next.save(&self.dir).map(|_| next))
                         {
                             Ok(next) => {
+                                self.pages.clear();
                                 self.data = next;
                                 self.search.clear();
                                 self.status = "Snapshot saved.".into();

@@ -10,6 +10,8 @@ mod knowledge;
 mod local_io;
 mod migration;
 mod ollama;
+#[path = "../templates/paging.rs"]
+mod paging;
 mod plan;
 mod project;
 mod rules;
@@ -67,6 +69,7 @@ struct Studio {
     workspace: Option<workflow::Workspace>,
     p: Project,
     active: usize,
+    pages: paging::Pages,
     filter: String,
     dirty: bool,
     dialog: Option<Dialog>,
@@ -88,6 +91,7 @@ impl Default for Studio {
             workspace: None,
             p: Project::sample(0),
             active: 1,
+            pages: Default::default(),
             filter: String::new(),
             dirty: false,
             dialog: None,
@@ -127,6 +131,7 @@ impl Studio {
         self.show_chat = false;
         self.workspace = Some(p.flow.current());
         self.active = p.tables.len().saturating_sub(1);
+        self.pages.clear();
         self.p = p;
         self.filter.clear();
         self.dirty = false;
@@ -149,6 +154,7 @@ impl Studio {
         self.mark_dirty()
     }
     fn mark_dirty(&mut self) {
+        self.pages.clear();
         self.history.changed(Instant::now());
         self.dirty = true;
         self.notice = if self.p.flow.has_notes() {
@@ -469,8 +475,19 @@ impl Studio {
                 ui.separator();
                 let query = self.filter.trim().to_lowercase();
                 let width=if compact{82.}else{((ui.available_width()-100.)/(t.fields.len()+t.columns.len()) as f32-26.).clamp(96.,206.)};
-                ScrollArea::both().id_salt(("table",i)).show(ui, |ui| {
-                    let mut shown = 0;
+                self.pages.select(i,t.rows.len(),&query,|n|{
+                    let r=&t.rows[n];
+                    t.columns.iter().any(|c|c.calc.value(&r.values).is_some_and(|n|n.to_string().contains(&query))) ||
+                    r.values.iter().zip(&t.fields).any(|(v,f)|self.p.display(f.kind,v).to_lowercase().contains(&query))
+                });
+                if self.pages.totals.len()!=t.columns.len(){
+                    self.pages.totals=t.columns.iter().map(|c|c.calc.total(t.rows.iter().map(|r|r.values.as_slice()))).collect();
+                }
+                let shown=self.pages.count();
+                let page=self.pages.controls(ui);
+                let mut scroll=ScrollArea::both().id_salt(("table",i));
+                if std::mem::take(&mut self.pages.reset_scroll){scroll=scroll.vertical_scroll_offset(0.);}
+                scroll.show(ui, |ui| {
                     Grid::new(("data", i))
                         .striped(true)
                         .spacing(if compact{[14.,9.]}else{[24.,14.]})
@@ -484,18 +501,12 @@ impl Studio {
                                     ui.add(Label::new(RichText::new(&f.name).strong().color(ACCENT)).truncate()).on_hover_text(&f.name);
                                 });
                             }
-                            for col in &t.columns{
-                                let (total,missing)=col.calc.total(t.rows.iter().map(|r|r.values.as_slice()));
+                            for (col,(total,missing)) in t.columns.iter().zip(&self.pages.totals){
                                 ui.strong(format!("{}\nAll rows · {total} · {missing} missing",col.name)).on_hover_text(col.describe(t));
                             }
                             ui.end_row();
-                            for r in &t.rows {
-                                if !query.is_empty() && !t.columns.iter().any(|c|c.calc.value(&r.values).is_some_and(|n|n.to_string().contains(&query))) && !r.values.iter().zip(&t.fields).any(|(v, f)| {
-                                    self.p.display(f.kind, v).to_lowercase().contains(&query)
-                                }) {
-                                    continue;
-                                }
-                                shown += 1;
+                            for n in page {
+                                let r=&t.rows[self.pages.index(n)];
                                 if ui.button("Edit").clicked() {
                                     self.dialog =
                                         Some(Dialog::Record(i, Some(r.id), r.values.clone(), false))

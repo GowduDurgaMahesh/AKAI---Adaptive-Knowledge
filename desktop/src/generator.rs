@@ -25,6 +25,8 @@ Create parent records before linked records. The first field must be unique. App
 
 If the newest snapshot is unreadable, editing pauses. Choose Preview earlier snapshot to check the previous readable copy. Restore as new snapshot creates a new file while preserving the originals. If no readable snapshot exists, use a separate backup. Files ending in .part are incomplete writes and are ignored.
 
+Tables show up to 50 records per page. Search includes linked labels and calculated values across pages. Totals and exports cover all records.
+
 Import / Export exchanges CSV and AKAI table JSON in AKAI/Transfers. Files contain all stored records in the selected table. Import parents first. Confirming an import appends rows and saves a new snapshot.
 
 src/schema.rs contains the generated labels, types and field rules. Table and field order determines storage. Changing those definitions requires a data migration.
@@ -97,6 +99,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/schema.rs", source.as_str()),
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
+            ("src/paging.rs", include_str!("../templates/paging.rs")),
             ("src/local_io.rs", include_str!("../templates/local_io.rs")),
             ("src/transfer.rs", include_str!("../templates/transfer.rs")),
             ("README.md", GUIDE),

@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 88
+# AKAI Desktop · Phase 89
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,12 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Large tables · Phase 89
+
+AKAI and newly generated trackers show 50 records per page. Use First, Previous, Next and Last above the table. Search covers all pages, including linked labels and calculated values. Changing the search starts at the first match. Totals and exports always include the full table. After an edit, search results and totals refresh. Existing standalone trackers keep their original interface.
+
+To repeat the fictional 10,000-row measurement from the source directory, run `cargo test --locked large_tracker_benchmark -- --ignored --nocapture`. This measures headless debug frames. Linux also reports peak test process memory. Results depend on the machine and build.
 
 ## File checks and recovery · Phase 88
 

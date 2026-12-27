@@ -149,7 +149,7 @@ fn shell_controls_fit_at_laptop_and_compact_sizes() {
             }
         }
         for label in [
-            "PHASE 88",
+            "PHASE 89",
             "Project history",
             "Save a copy",
             "Hide sidebar",
@@ -280,5 +280,105 @@ fn invalid_batch_leaves_prior_rows_and_approval_state_untouched() {
         ];
         assert!(p.appended(1, rows).is_err());
         assert_eq!(original, serde_json::to_vec(&p).unwrap());
+    }
+}
+
+#[test]
+#[ignore = "manual headless performance measurement"]
+fn large_tracker_benchmark() {
+    let mut app = Studio::default();
+    app.p.tables[1].rows = (1..=10000)
+        .map(|id| Row {
+            id,
+            values: vec![
+                format!("Task {id:05}"),
+                "1".into(),
+                "45".into(),
+                "false".into(),
+            ],
+        })
+        .collect();
+    app.p.validate().unwrap();
+    let ctx = Context::default();
+    for q in ["", "", "Task 09999", "Task 09999"] {
+        app.filter = q.into();
+        let now = Instant::now();
+        let labels = frame(&ctx, &mut app, vec![]);
+        eprintln!("query={q:?} {:?} labels={}", now.elapsed(), labels.len());
+        if !q.is_empty() {
+            assert!(labels.iter().any(|(s, _)| s == "Task 09999"));
+        }
+    }
+    let now = Instant::now();
+    app.p
+        .put(
+            1,
+            Some(9999),
+            vec!["Updated".into(), "1".into(), "45".into(), "true".into()],
+        )
+        .unwrap();
+    eprintln!("edit {:?}", now.elapsed());
+    if let Ok(s) = fs::read_to_string("/proc/self/status") {
+        eprintln!("{:?}", s.lines().find(|l| l.starts_with("VmHWM:")));
+    }
+}
+
+#[test]
+fn paging_search_edit_and_last_partial_page() {
+    let mut app = Studio::default();
+    let ctx = Context::default();
+    app.p.tables[1].rows = (1..=103)
+        .map(|id| Row {
+            id,
+            values: vec![
+                format!("Task {id:03}"),
+                "1".into(),
+                "45".into(),
+                "false".into(),
+            ],
+        })
+        .collect();
+    crate::calc::apply(
+        &mut app.p,
+        "Assignments | Doubled | add | Minutes | Minutes | - | true",
+    )
+    .unwrap();
+    click(&ctx, &mut app, "Next");
+    assert!(frame(&ctx, &mut app, vec![])
+        .iter()
+        .any(|(s, _)| s == "Task 051"));
+    click(&ctx, &mut app, "Last");
+    let labels = frame(&ctx, &mut app, vec![]);
+    assert!(labels.iter().any(|(s, _)| s == "101–103 of 103"));
+    assert!(labels.iter().any(|(s, _)| s == "Task 103"));
+    click(&ctx, &mut app, "Previous");
+    click(&ctx, &mut app, "First");
+    assert!(frame(&ctx, &mut app, vec![])
+        .iter()
+        .any(|(s, _)| s == "Task 001"));
+    app.filter = "task 103".into();
+    let labels = frame(&ctx, &mut app, vec![]);
+    assert!(labels.iter().any(|(s, _)| s == "Task 103"));
+    assert_eq!(app.pages.totals, vec![(9270, 0)]);
+    app.p
+        .put(
+            1,
+            Some(103),
+            vec!["Updated".into(), "1".into(), "10".into(), "true".into()],
+        )
+        .unwrap();
+    app.changed();
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.pages.count(), 0);
+    assert_eq!(app.pages.totals, vec![(9200, 0)]);
+}
+
+#[test]
+fn rejected_row_edits_and_inserts_leave_project_intact() {
+    let mut p = Project::sample(0);
+    let original = serde_json::to_vec(&p).unwrap();
+    for id in [Some(2), None, Some(999)] {
+        assert!(p.put(1, id, p.tables[1].rows[0].values.clone()).is_err());
+        assert_eq!(serde_json::to_vec(&p).unwrap(), original);
     }
 }
