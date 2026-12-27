@@ -20,12 +20,17 @@ pub fn probe(p: &Project) -> Result<usize, String> {
             rows: Vec::new(),
         });
     }
+    sample.loans = p.loans;
     let mut count = 0;
     for (i, table) in p.tables.iter().enumerate() {
         let values: Vec<String> = table
             .fields
             .iter()
-            .map(|f| {
+            .enumerate()
+            .map(|(j, f)| {
+                if p.loans == Some(i) && j == 3 {
+                    return "2028-02-29".to_owned();
+                }
                 if let Some([lo, _]) = f.bounds {
                     return if f.kind == Kind::Text {
                         "X".repeat(lo as usize)
@@ -94,6 +99,25 @@ pub fn probe(p: &Project) -> Result<usize, String> {
                 count += 1;
             }
         }
+    }
+    if let Some(i) = p.loans {
+        let mut row = sample.tables[i].rows[0].values.clone();
+        row[0] = "Other".into();
+        if !sample
+            .put(i, None, row.clone())
+            .is_err_and(|e| e.contains("active loan"))
+        {
+            return Err("Duplicate lending check failed.".into());
+        }
+        let mut one = sample.tables[i].rows[0].values.clone();
+        one[4] = "true".into();
+        sample.put(i, Some(1), one)?;
+        sample.put(i, None, row.clone())?;
+        row[3] = "2027-02-29".into();
+        if sample.put(i, Some(2), row).is_ok() {
+            return Err("Invalid due date accepted.".into());
+        }
+        count += 3;
     }
     Ok(count)
 }
@@ -243,8 +267,8 @@ mod tests {
     #[test]
     #[ignore = "Builds a fresh temporary tracker with local Cargo"]
     fn offline_job_tests_real_generated_project() {
-        let mut p = Project::sample(0);
-        p.tables[1].fields[2].required = false;
+        let mut p = Project::sample(1);
+        p.enable_lending().unwrap();
         let source = crate::generator::schema(&p, &crate::workflow::rust_types(&p));
         launch(source).unwrap().recv().unwrap().unwrap();
     }

@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod lending;
 mod local_io;
 mod paging;
 mod schema;
@@ -212,6 +213,9 @@ impl App {
                         {
                             ui.strong(format!("{name}\nAll rows · {total} · {missing} missing"));
                         }
+                        if schema::LOANS == Some(i) {
+                            ui.strong("Loan status (UTC)");
+                        }
                         ui.end_row();
                         for n in page {
                             let r = &rows[self.pages.index(n)];
@@ -234,6 +238,9 @@ impl App {
                                 ui.label(
                                     calc.value(&r.values).map_or("—".into(), |n| n.to_string()),
                                 );
+                            }
+                            if schema::LOANS == Some(i) {
+                                ui.label(lending::status(&r.values));
                             }
                             ui.end_row()
                         }

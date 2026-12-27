@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 90 beta
+# AKAI Desktop · Beta
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -12,7 +12,22 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned Windows x64 be
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
 
-## Beta walkthrough · Phase 90
+## Requirements and delivery
+
+Local editing, lending and saving work without Cargo. Final handover and source export require a successful offline Cargo test of the current generated tracker, a review of every brief item, confirmation of any planned manual test, privacy approval and final approval. Missing build tools or cached dependencies will block delivery. Save a draft if the build cannot run. Previously saved handovers remain historical records.
+
+Use one requirement per line or separate them with semicolons. In Testing, confirm each item only after observing the expected behavior. The checkboxes record your judgment. The compiler tests and synthetic records cannot establish that arbitrary natural-language requests were fulfilled. Editing, reopening or retesting clears confirmations.
+
+### Reproduce the library challenge
+
+1. Select **New project**, then **BookNest**. Enter “Library with student registration, borrowing, returns and overdue calculations” in Coordinator and prepare the plan.
+2. In Design, select **Add lending tables and rules**. Review Students and Loans. This action preserves existing BookNest rows. It can also set up a blank project. Conflicting tables block the operation. English lending keywords trigger this suggestion and can misinterpret unrelated requests.
+3. Add a shelf, a uniquely named book per copy and a student with a unique ID. Enter a loan with a unique ID, the book, the student and a due date such as 2028-02-29. Leave Returned unchecked. An active second loan for the same copy must fail. Mark the first returned, then reissue the book. Outstanding days use the UTC date. Returned books display Returned.
+4. After editing, approve the design again. Run Cargo in Testing. Check the requirements, complete privacy review and approve delivery. A generated project starts empty.
+
+The privacy check counts possible sensitive values without copying them into its report. It checks some common credential patterns in chat and handover inputs. Expect missed cases and false alarms. Saved data is plain text. Never paste real credentials into a brief, note or record.
+
+## Beta walkthrough
 
 1. Open **Project check** in the bottom bar. It validates the current data, measures the JSON size and shows the workflow stage, memory and recovery status. Opening the panel requires no network access or disk writes. The size check cannot predict available disk space.
 2. Try a fictional assignment. Select **Save verified copy**. AKAI syncs the staged project, reads it back and compares every byte before adding it to history. This also applies to regular saves and new automatic checkpoints. A failed verification leaves the session open. Keep a separate backup in case of later disk damage.
@@ -130,7 +145,7 @@ Delivery | Provide an empty tracker and list open questions
 ```
 
 3. Edit the brief and select **Prepare plan**. Use each label once with one vertical bar per line, up to 2,000 characters total. Incomplete or ambiguous replies can still be edited as plain text. Each workspace displays its proposed task. Review your actual tables in Design. The generator uses those tables. Model text cannot run code, edit tables or grant approval.
-4. After local checks, select **Review manual test** in Security & Privacy to return to Testing. Only confirm if you performed the proposed test and observed the expected result. Return with **Go to Security & Privacy**. The handover distinguishes user confirmation from an unverified suggestion. Reopening a draft, revising it or rerunning the offline build clears confirmation. Previously saved final documents retain their historical text.
+4. After Cargo passes, confirm the proposed test in Testing only if you performed it and observed the expected result. Check each requirement and continue to Security & Privacy. Reopening a draft, revising it or rerunning the offline build clears confirmation. Previously saved final documents retain their historical text.
 
 ## Project chat · Phase 80
 
@@ -174,7 +189,7 @@ In Testing, choose **Run local checks** for the lightweight path. AKAI builds a 
 
 If the generated schema is stale, AKAI regenerates that in-memory schema once from the approved tables and reruns the checks. A remaining failure returns to Design. No records or existing exports are edited. The repair is limited to schema drift. Other errors receive troubleshooting guidance.
 
-**Run checks and offline Cargo tests** adds a fresh build. Automatic mode initially runs only local checks. Return to Testing before privacy approval to request the optional build. The button runs Cargo from your machine with the bundled lockfile, one build job and offline mode. Use a trusted Rust installation and dependency cache. The temporary folder contains the generated schema and labels, fixed source templates and test outputs. The worker runs only the generated project tests, including a headless UI render. It does not launch a desktop window or test an existing export.
+**Run checks and offline Cargo tests** adds a fresh build. Automatic mode initially runs only local checks. Run the offline build in Testing before privacy approval. The button runs Cargo from your machine with the bundled lockfile, one build job and offline mode. Use a trusted Rust installation and dependency cache. The temporary folder contains the generated schema and labels, fixed source templates and test outputs. The worker runs only the generated project tests, including a headless UI render. It does not launch a desktop window or test an existing export.
 
 - The offline build requires Rust, the appropriate linker, locally cached dependencies and free temporary disk space. It may take a few minutes. AKAI stops waiting after 15 minutes and attempts to stop Cargo and clean up. A forced exit can leave temporary files.
 - Once a build fails, review the suggested correction and approve the design again. A successful offline retest is required before that session can continue to privacy review. Edits invalidate in-flight results. Reopening a project begins a fresh review.
@@ -182,7 +197,7 @@ If the generated schema is stale, AKAI regenerates that in-memory schema once fr
 
 ## Generate a native Rust project · Phase 76
 
-To try it, open the sample planner and choose Coordinator. Enter the goal, prepare the plan and approve the tables in Design. In manual mode, select **Generate Rust project** in Coding and **Go to Testing**. Run local checks, review Security & Privacy and approve the handover. In Final Delivery, select **Export new Rust project**.
+To try it, open the sample planner and choose Coordinator. Enter the goal, prepare the plan and approve the tables in Design. In manual mode, select **Generate Rust project** in Coding and **Go to Testing**. Run local checks and offline Cargo tests, verify each requirement, review Security & Privacy and approve the handover. In Final Delivery, select **Export new Rust project**.
 
 - The desktop app writes a new folder under %USERPROFILE%\AKAI\Exports. Every export uses a fresh directory and create-only writes. A conflict stops the export. AKAI has no overwrite mode. If writing fails, an incomplete folder may remain.
 - The generator uses the approved tracker schema. It includes project, table and field names. Review labels before sharing. It excludes record values, the brief, decisions, notes, chat and keys. Free-form requests do not become arbitrary executable code.
@@ -220,8 +235,8 @@ Start with the sample planner and select Coordinator. The highlighted step shows
 1. **Coordinator** — Enter a goal and select Prepare plan. The workflow uses the existing tracker schema. Add tables manually with Build table.
 2. **Design** — Check names, types, required fields and links against the goal. Approve the design or revise the brief.
 3. **Coding** — Select Generate Rust project to prepare the approved schema. Copy Rust schema copies the generated data definitions. The complete project is exported in Final Delivery. Select Go to Testing.
-4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. Select the optional offline Cargo test to compile and run the generated tests.
-5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan only checks labels for common sensitive terms. Accept privacy review or return for changes.
+4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. Run the offline Cargo test and verify the brief before continuing.
+5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan checks labels and counts some possible sensitive values. Accept privacy review or return for changes.
 6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records as plain text. Nothing is deployed.
 
 Automatic mode generates the types and runs checks after design approval. Both modes require explicit privacy and delivery decisions. The Coding workspace remains available to copy types after generation.

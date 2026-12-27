@@ -149,7 +149,7 @@ fn shell_controls_fit_at_laptop_and_compact_sizes() {
             }
         }
         for label in [
-            "BETA 90",
+            "BETA",
             "Project history",
             "Save a copy",
             "Hide sidebar",

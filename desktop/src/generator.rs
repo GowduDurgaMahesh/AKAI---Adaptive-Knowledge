@@ -25,6 +25,8 @@ Create parent records before linked records. The first field must be unique. App
 
 If the newest snapshot is unreadable, editing pauses. Choose Preview earlier snapshot to check the previous readable copy. Restore as new snapshot creates a new file while preserving the originals. If no readable snapshot exists, use a separate backup. Files ending in .part are incomplete writes and are ignored.
 
+For lending trackers, create one book per physical copy and register students by unique ID. Each loan has a unique ID and a due date in YYYY-MM-DD format. Mark Returned before lending that copy again. Status counts outstanding overdue days in UTC.
+
 Tables show up to 50 records per page. Search includes linked labels and calculated values across pages. Totals and exports cover all records.
 
 Import / Export exchanges CSV and AKAI table JSON in AKAI/Transfers. Files contain all stored records in the selected table. Import parents first. Confirming an import appends rows and saves a new snapshot.
@@ -65,6 +67,7 @@ pub const TABLES:&[Table]=&[
         s.push_str("    ] },\n");
     }
     s.push_str("];\n");
+    writeln!(s, "pub const LOANS: Option<usize> = {:?};", p.loans).unwrap();
     s.push_str(&crate::rules::source(p));
     s.push_str(&crate::calc::source(p));
     s
@@ -100,6 +103,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
             ("src/paging.rs", include_str!("../templates/paging.rs")),
+            ("src/lending.rs", include_str!("../templates/lending.rs")),
             ("src/local_io.rs", include_str!("../templates/local_io.rs")),
             ("src/transfer.rs", include_str!("../templates/transfer.rs")),
             ("README.md", GUIDE),

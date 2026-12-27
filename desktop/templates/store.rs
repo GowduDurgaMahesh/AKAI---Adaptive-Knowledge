@@ -72,6 +72,9 @@ impl Data {
                     return Err(format!("{} must be unique.", table.labels[0]));
                 }
             }
+            if crate::schema::LOANS == Some(i) {
+                crate::lending::validate(rows.iter().map(|r| r.values.as_slice()))?;
+            }
             prior.push(ids)
         }
         Ok(())
@@ -272,6 +275,9 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(j, (k, _))| {
+                    if crate::schema::LOANS == Some(i) && j == 3 {
+                        return "2028-02-29".to_owned();
+                    }
                     if let Some((lo, _)) = crate::schema::bounds(i, j) {
                         return if *k == Kind::Text {
                             "X".repeat(lo as usize)
@@ -324,6 +330,19 @@ mod tests {
                     assert!(data.edited(*parent, Some(1), None).is_err());
                 }
             }
+        }
+        if let Some(i) = crate::schema::LOANS {
+            let mut second = data.0[i][0].values.clone();
+            second[0] = "Other".into();
+            assert!(data
+                .edited(i, None, Some(second.clone()))
+                .err()
+                .unwrap()
+                .contains("active loan"));
+            let mut first = data.0[i][0].values.clone();
+            first[4] = "true".into();
+            data = data.edited(i, Some(1), Some(first)).unwrap();
+            data = data.edited(i, None, Some(second)).unwrap();
         }
         let _restored = crate::transfer::round_trip(&data, Data::empty(), TABLES.len());
         let dir = std::env::temp_dir().join(format!(

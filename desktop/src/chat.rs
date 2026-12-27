@@ -189,7 +189,7 @@ fn sensitive(messages: &Value, key: &str) -> bool {
     messages.as_array().is_none_or(|items| {
         items.iter().any(|m| {
             m["content"].as_str().is_none_or(|s| {
-                s.to_ascii_lowercase().contains("sk-or-") || (!key.is_empty() && s.contains(key))
+                crate::review::credential(s) || (!key.is_empty() && s.contains(key))
             })
         })
     })
@@ -265,7 +265,7 @@ impl Chat {
                 return;
             }
             if sensitive(&body["messages"], &key) {
-                s.error = Some("Remove API keys from chat or clear this session.");
+                s.error = Some("Remove possible credentials from chat or clear this session.");
                 return;
             }
             s.launch(ctx, move || request(key, body))
@@ -277,7 +277,7 @@ impl Chat {
             let s = &mut self.local;
             let low = !self.standard;
             if sensitive(&body, self.key.trim()) {
-                s.error = Some("Remove API keys before sending.");
+                s.error = Some("Remove possible credentials before sending.");
                 return;
             }
             if low && s.input.chars().count() > 1200 {
@@ -591,6 +591,24 @@ mod tests {
         assert_eq!(chat.selected, 0);
         assert!(!chat.standard);
         assert_eq!(chat.local.input, "fictional");
+    }
+    #[test]
+    fn detect_credentials_in_prior_turns_before_transport() {
+        for text in [
+            "password=example",
+            "Authorization: Bearer example",
+            "github_pat_example",
+            "-----BEGIN PRIVATE KEY-----",
+        ] {
+            assert!(sensitive(
+                &json!([{"content":text},{"content":"continue"}]),
+                ""
+            ));
+        }
+        assert!(!sensitive(
+            &json!([{"content":"Create a password field"}]),
+            ""
+        ));
     }
     fn catalog() -> Value {
         json!({"data":[{"id":MODEL,"pricing":{"prompt":"0","completion":"0"}}]})

@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 90 is the desktop beta. Open Project check to validate your data and save a verified local copy. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — The desktop beta requires offline build tests and requirement review before handover. BookNest supports student loans, returns and overdue days. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

@@ -6,6 +6,8 @@ mod generator;
 mod hardware;
 mod history;
 mod knowledge;
+#[path = "../templates/lending.rs"]
+mod lending;
 #[path = "../templates/local_io.rs"]
 mod local_io;
 mod migration;
@@ -14,6 +16,7 @@ mod ollama;
 mod paging;
 mod plan;
 mod project;
+mod review;
 mod rules;
 mod schema;
 mod shell;
@@ -505,6 +508,7 @@ impl Studio {
                             for (col,(total,missing)) in t.columns.iter().zip(&self.pages.totals){
                                 ui.strong(format!("{}\nAll rows · {total} · {missing} missing",col.name)).on_hover_text(col.describe(t));
                             }
+                            if self.p.loans==Some(i){ui.strong("Loan status (UTC)");}
                             ui.end_row();
                             for n in page {
                                 let r=&t.rows[self.pages.index(n)];
@@ -533,6 +537,7 @@ impl Studio {
                                     }
                                 }
                                 for col in &t.columns{ui.label(col.calc.value(&r.values).map_or("—".into(),|v|v.to_string()));}
+                                if self.p.loans==Some(i){ui.label(lending::status(&r.values));}
                                 ui.end_row();
                             }
                         });
@@ -554,7 +559,7 @@ impl Studio {
                     .max_height(ctx.screen_rect().height() - 155.)
                     .show(ui, |ui| match &mut dialog {
                         Dialog::Check(result,hardware)=>{
-                            ui.heading("AKAI Desktop · Beta 90");
+                            ui.heading("AKAI Desktop · Beta");
                             ui.weak(hardware.as_str());
                             ui.separator();
                             ui.strong(format!("{} tables · {} records", self.p.tables.len(),self.p.tables.iter().map(|t|t.rows.len()).sum::<usize>()));
@@ -885,7 +890,7 @@ impl eframe::App for Studio {
 }
 fn main() -> eframe::Result<()> {
     eframe::run_native(
-        "AKAI Desktop · Beta 90",
+        "AKAI Desktop · Beta",
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1100., 700.])

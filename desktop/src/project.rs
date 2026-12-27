@@ -59,6 +59,8 @@ impl Table {
 pub struct Project {
     #[serde(default)]
     pub flow: crate::workflow::Flow,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loans: Option<usize>,
     version: u8,
     pub name: String,
     pub tables: Vec<Table>,
@@ -88,6 +90,7 @@ impl Project {
             2 => ("Stockroom", "Categories", "Items", "Category", "Quantity"),
             _ => {
                 return Self {
+                    loans: None,
                     version: 1,
                     flow: Default::default(),
                     name: "My project".into(),
@@ -105,6 +108,7 @@ impl Project {
             Field::new(["Submitted", "Read", "Checked"][index], Done),
         ]);
         let mut p = Self {
+            loans: None,
             version: 1,
             flow: Default::default(),
             name: name.into(),
@@ -124,12 +128,63 @@ impl Project {
         }
         p
     }
+    pub fn enable_lending(&mut self) -> Check {
+        if self.loans.is_some() {
+            return Err("Lending is already enabled.".into());
+        }
+        let start = self.tables.len();
+        let extra = if self.tables.is_empty() {
+            "Shelves | Name:text\nBooks | Name:text | Shelf:link(Shelves)\n"
+        } else {
+            ""
+        };
+        let schema=format!("{extra}Students | Student ID:text | Name:text\nLoans | Loan ID:text | Book:link(Books) | Student:link(Students) | Due YYYY-MM-DD:text | Returned:done");
+        let mut candidate = self.clone();
+        crate::schema::apply(&mut candidate, &schema)?;
+        candidate.loans = Some(candidate.tables.len() - 1);
+        candidate.save_bytes()?;
+        self.tables.extend(candidate.tables.drain(start..));
+        self.loans = candidate.loans;
+        self.flow.invalidate();
+        Ok(())
+    }
     pub fn validate(&self) -> Check {
         self.flow.validate()?;
         if self.version != 1 || self.tables.len() > 32 {
             return Err("Expected an AKAI tracker with up to 32 tables.".into());
         }
         unique(&mut HashSet::new(), &self.name)?;
+        if let Some(i) = self.loans {
+            let t = self.tables.get(i).ok_or("Missing lending table.")?;
+            let invalid = "Keep the lending fields, links and required date format intact.";
+            let [id, book, student, due, returned] = t.fields.as_slice() else {
+                return Err(invalid.into());
+            };
+            let (Link(b), Link(s)) = (book.kind, student.kind) else {
+                return Err(invalid.into());
+            };
+            if b >= i
+                || s >= i
+                || b == s
+                || self.tables[b].name != "Books"
+                || self.tables[s].name != "Students"
+                || t.name != "Loans"
+                || id.kind != Text
+                || due.kind != Text
+                || returned.kind != Done
+                || t.fields.iter().any(|f| !f.required || f.bounds.is_some())
+                || t.fields.iter().map(|f| f.name.as_str()).ne([
+                    "Loan ID",
+                    "Book",
+                    "Student",
+                    "Due YYYY-MM-DD",
+                    "Returned",
+                ])
+            {
+                return Err(invalid.into());
+            }
+            crate::lending::validate(t.rows.iter().map(|r| r.values.as_slice()))?;
+        }
         let mut names = HashSet::new();
         let mut keys: Vec<HashSet<String>> = vec![];
         for (i, t) in self.tables.iter().enumerate() {

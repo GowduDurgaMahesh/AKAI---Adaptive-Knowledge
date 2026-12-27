@@ -17,7 +17,7 @@ pub struct Flow {
     #[serde(skip)]
     stage: Stage,
     #[serde(skip)]
-    needs_cargo: bool,
+    reviewed: Vec<bool>,
     #[serde(skip)]
     cargo_passed: bool,
     #[serde(skip)]
@@ -55,7 +55,8 @@ impl Flow {
         let Stage::Compiling(report) = &self.stage else {
             return false;
         };
-        self.needs_cargo = result.is_err();
+        self.reviewed = vec![false; crate::review::requirements(&self.brief).len()];
+        self.manual_test_confirmed = false;
         self.cargo_passed = result.is_ok();
         self.stage = match result {
             Ok(()) => {
@@ -72,6 +73,12 @@ impl Flow {
     }
     fn has_brief(&self) -> bool {
         !self.brief.trim().is_empty() && self.brief.trim() != crate::plan::TEMPLATE.trim()
+    }
+    fn ready(&self) -> bool {
+        self.cargo_passed
+            && !self.reviewed.is_empty()
+            && self.reviewed.iter().all(|v| *v)
+            && (BriefPlan::parse(&self.brief).is_none() || self.manual_test_confirmed)
     }
     fn manual_status(&self) -> &'static str {
         if self.manual_test_confirmed {
@@ -106,6 +113,7 @@ impl Flow {
         Ok(())
     }
     pub fn invalidate(&mut self) {
+        self.reviewed.clear();
         self.manual_test_confirmed = false;
         self.cargo_passed = false;
         self.generated.clear();
@@ -210,11 +218,33 @@ fn checks(p: &Project) -> Result<String, String> {
             }
         }
         worker.join().map_err(|_| "Local test interrupted")??;
-        Ok(format!("PASS • {probes} record checks, JSON and Rust schema • Cargo skipped\nSensitive field name hints: {}.\nReview all values yourself. Only field names were scanned. Copies are plain text.",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
+        let warnings = crate::review::value_warnings(p);
+        let lending = if p.loans.is_some() {
+            "Loan checks include a duplicate loan, return, reissue and invalid due date."
+        } else {
+            ""
+        };
+        Ok(format!("Local checks only • {probes} record checks, JSON and Rust schema • Cargo skipped\nSensitive field name hints: {}.\nPossible sensitive values: {warnings}. Review records before sharing. Copies are plain text.\n{lending}",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
     })
 }
 fn advance(p: &mut Project, a: Action) -> Result<(), String> {
     use Action::*;
+    if matches!(a, Approve | Build | Run | AcceptPrivacy | Finish) {
+        crate::review::check(p, &p.flow.brief, &p.flow.knowledge.selected())?;
+    }
+    if matches!(a, AcceptPrivacy | Finish) {
+        p.validate()?;
+        if !p.flow.ready()
+            || p.flow.reviewed.len() != crate::review::requirements(&p.flow.brief).len()
+        {
+            return Err(
+                "Complete offline Cargo tests and verify each requirement in Testing first.".into(),
+            );
+        }
+        if p.flow.generated != crate::generator::schema(p, &rust_types(p)) {
+            return Err("Project changed. Review the design and retest.".into());
+        }
+    }
     let f = &mut p.flow;
     match a {
         Plan if !f.planned && f.document.is_empty() && f.has_brief() => f.planned = true,
@@ -259,7 +289,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 )),
             }
         }
-        AcceptPrivacy if !f.needs_cargo && matches!(f.stage, Stage::Review(_)) => {
+        AcceptPrivacy if matches!(f.stage, Stage::Review(_)) => {
             if let Stage::Review(report) = &f.stage {
                 f.stage = Stage::Cleared(report.clone())
             }
@@ -275,6 +305,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 outline(p),
                 report
             );
+            document.push_str(&format!("\n{} brief items confirmed by the user. Cargo tested the generated tracker. Feature coverage depends on the user review.",p.flow.reviewed.len()));
             if BriefPlan::parse(&p.flow.brief).is_some() {
                 document.push_str("\n\n");
                 document.push_str(p.flow.manual_status());
@@ -335,7 +366,7 @@ impl Flow {
             Stage::Draft | Stage::Repair(_) => Design,
             Stage::Approved => Coding,
             Stage::Built | Stage::Compiling(_) => Testing,
-            Stage::Review(_) if self.needs_cargo => Testing,
+            Stage::Review(_) if !self.ready() => Testing,
             Stage::Review(_) => Privacy,
             Stage::Cleared(_) => Delivery,
         }
@@ -413,7 +444,10 @@ pub fn panel(
                 ui.colored_label(ACCENT, format!("{}  /  Proposed task", page.name()));
                 ui.strong(plan.task(*page));
                 if matches!(*page, Testing | Privacy | Delivery) {
-                    if *page == Testing && matches!(p.flow.stage, Stage::Review(_)) {
+                    if *page == Testing
+                        && p.flow.cargo_passed
+                        && matches!(p.flow.stage, Stage::Review(_))
+                    {
                         ui.label("The local checks do not run the proposed manual test.");
                         ui.checkbox(
                             &mut p.flow.manual_test_confirmed,
@@ -486,6 +520,24 @@ pub fn panel(
                 } else {
                     ui.strong(p.flow.brief.trim());
                 }
+                if p.loans.is_none() && crate::review::requests_lending(&p.flow.brief) {
+                    ui.label("Lending requires a unique book per copy, Students and Loans. Due dates use YYYY-MM-DD and overdue days use UTC. An empty project also gets Shelves and Books.");
+                    if ui.button("Add lending tables and rules").clicked() {
+                        match p.enable_lending() {
+                            Ok(()) => changed = true,
+                            Err(e) => p.flow.stage = Stage::Repair(e),
+                        }
+                        return;
+                    }
+                }
+                if p.loans.is_some() {
+                    ui.label("Lending enabled · one open loan per book · due dates in UTC");
+                }
+                if let Err(problem) =
+                    crate::review::check(p, &p.flow.brief, &p.flow.knowledge.selected())
+                {
+                    ui.colored_label(Color32::LIGHT_RED, problem);
+                }
                 if let Stage::Repair(reason) = &p.flow.stage {
                     ui.colored_label(Color32::LIGHT_RED, reason);
                     if ui.button("Copy failure report").clicked() {
@@ -497,6 +549,8 @@ pub fn panel(
                 } else {
                     ui.label(outline(p));
                     if current == Design
+                        && crate::review::check(p, &p.flow.brief, &p.flow.knowledge.selected())
+                            .is_ok()
                         && primary(
                             ui,
                             if p.flow.automatic {
@@ -561,18 +615,31 @@ pub fn panel(
             }
             Testing | Privacy if matches!(p.flow.stage, Stage::Review(_) | Stage::Cleared(_)) => {
                 if let Stage::Review(report) | Stage::Cleared(report) = &p.flow.stage {
+                    if *page == Testing
+                        && matches!(p.flow.stage, Stage::Review(_))
+                        && p.flow.cargo_passed
+                    {
+                        ui.strong("Verify each requirement");
+                        ui.label("Check only items you observed working. Cargo checks the tracker structure. Use Design to revise missing features.");
+                        for (n, (line, checked)) in crate::review::requirements(&p.flow.brief)
+                            .into_iter()
+                            .zip(&mut p.flow.reviewed)
+                            .enumerate()
+                        {
+                            ui.push_id(n, |ui| ui.checkbox(checked, line));
+                        }
+                        if p.flow.ready() && ui.button("Continue to privacy review").clicked() {
+                            *page = Privacy;
+                            return;
+                        }
+                    }
                     ui.label(report);
                     if *page == Testing {
                         if ui.button("Copy test report").clicked() {
                             ui.ctx().copy_text(report.clone())
                         }
                         if matches!(p.flow.stage, Stage::Review(_)) && !p.flow.cargo_passed {
-                            let guidance = if p.flow.needs_cargo {
-                                "A previous build failed. Run offline Cargo tests again to unlock review."
-                            } else {
-                                "Optional • Build and test a temporary tracker offline with local Cargo and cached dependencies."
-                            };
-                            ui.label(guidance);
+                            ui.label("Delivery requires offline Cargo tests. Install Rust and cache dependencies first. You can still edit and save locally.");
                             if ui
                                 .add_enabled(job.is_none(), Button::new("Run offline Cargo tests"))
                                 .clicked()
@@ -583,7 +650,7 @@ pub fn panel(
                     }
                 }
                 if *page == Privacy && current == Privacy {
-                    ui.label("Review the brief and labels before delivery. No record values are included in the document.");
+                    ui.label("Review the brief, labels and selected decisions. Raw records are excluded from this document.");
                     ui.label(&p.flow.brief);
                     p.flow.knowledge.preview(ui);
                     if primary(ui, "Accept privacy review") {
@@ -660,12 +727,13 @@ pub fn panel(
             match crate::diagnostics::launch(p.flow.generated.clone()) {
                 Ok(rx) => {
                     *job = Some(rx);
+                    p.flow.reviewed.clear();
                     p.flow.manual_test_confirmed = false;
                     p.flow.stage = Stage::Compiling(report.clone());
                     *page = Testing;
                 }
                 Err(e) => {
-                    p.flow.needs_cargo = true;
+                    p.flow.cargo_passed = false;
                     p.flow.stage = Stage::Repair(e);
                     *page = Design;
                 }
@@ -678,6 +746,126 @@ pub fn panel(
 mod tests {
     use super::*;
     use Action::*;
+    // Unit-test only. The separate offline integration test runs real Cargo.
+    fn simulated_build(p: &mut Project) {
+        let Stage::Review(r) = &p.flow.stage else {
+            panic!("missing local test report")
+        };
+        p.flow.stage = Stage::Compiling(r.clone());
+        assert!(p.flow.finish_build(Ok(())));
+    }
+    fn simulate_review(p: &mut Project) {
+        if !p.flow.cargo_passed {
+            simulated_build(p);
+        }
+        p.flow.reviewed.fill(true);
+        if BriefPlan::parse(&p.flow.brief).is_some() {
+            p.flow.manual_test_confirmed = true;
+        }
+    }
+    const LIBRARY:&str="Goal | Library with students and borrowing\nDesign | Students, books, loans, due dates and returns\nCoding | Block double loans and calculate overdue days\nTesting | Reject a second loan of the same book\nSecurity | Keep student data private\nDelivery | Working library app";
+    #[test]
+    fn booknest_rejects_unimplemented_unbuilt_and_unconfirmed_delivery() {
+        let mut p = Project::sample(1);
+        p.flow.import(LIBRARY.into());
+        p.flow.automatic = true;
+        advance(&mut p, Plan).unwrap();
+        assert!(advance(&mut p, Approve)
+            .unwrap_err()
+            .contains("Missing lending"));
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        assert!(advance(&mut p, Finish).is_err());
+        assert!(p.flow.approved_source().is_none());
+        p.enable_lending().unwrap();
+        advance(&mut p, Approve).unwrap();
+        assert!(matches!(&p.flow.stage,Stage::Review(r) if r.contains("reissue")));
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        simulated_build(&mut p);
+        assert_eq!(p.flow.reviewed, vec![false; 6]);
+        p.flow.reviewed.fill(true);
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        p.flow.manual_test_confirmed = true;
+        p.flow.reviewed[4] = false;
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        p.flow.reviewed[4] = true;
+        advance(&mut p, AcceptPrivacy).unwrap();
+        let reloaded: Project = serde_json::from_slice(&p.save_bytes().unwrap()).unwrap();
+        assert!(!reloaded.flow.ready());
+        p.flow.reviewed[2] = false;
+        assert!(advance(&mut p, Finish).is_err());
+        p.flow.reviewed[2] = true;
+        advance(&mut p, Finish).unwrap();
+        assert!(p.flow.document.contains("6 brief items confirmed"));
+        assert!(p
+            .flow
+            .approved_source()
+            .unwrap()
+            .contains("LOANS: Option<usize> = Some(3)"));
+    }
+    #[test]
+    fn booknest_returns_reissues_and_round_trips() {
+        let mut p = Project::sample(1);
+        p.put(0, None, vec!["Shelf".into()]).unwrap();
+        p.enable_lending().unwrap();
+        p.put(
+            1,
+            None,
+            ["Novel", "1", "120", "false"].map(String::from).to_vec(),
+        )
+        .unwrap();
+        p.put(2, None, vec!["S1".into(), "Fictional".into()])
+            .unwrap();
+        let mut loan = ["L1", "1", "1", "2028-02-29", "false"]
+            .map(String::from)
+            .to_vec();
+        p.put(3, None, loan.clone()).unwrap();
+        loan[0] = "L2".into();
+        assert!(p.put(3, None, loan.clone()).is_err());
+        assert!(p.remove(2, 1).is_err());
+        let mut returned = p.tables[3].rows[0].values.clone();
+        returned[4] = "true".into();
+        p.put(3, Some(1), returned).unwrap();
+        p.put(3, None, loan).unwrap();
+        let mut dest = Project::sample(1);
+        dest.enable_lending().unwrap();
+        let round = crate::transfer::round_trip(&p, dest, 4);
+        assert_eq!(round.tables[3].rows.len(), 2);
+        assert_eq!(round.tables[0].rows[0].values[0], "Shelf");
+    }
+    #[test]
+    fn sensitive_values_are_counted_without_copying_them() {
+        let mut p = start(0, true);
+        p.put(0, None, vec!["fiction@example.invalid".into()])
+            .unwrap();
+        advance(&mut p, Approve).unwrap();
+        assert!(
+            matches!(&p.flow.stage,Stage::Review(r) if r.contains("sensitive values: 1")&&!r.contains("fiction@"))
+        );
+        p.flow.brief = "password=fake".into();
+        assert!(advance(&mut p, Approve).unwrap_err().contains("credential"));
+    }
+    #[test]
+    fn design_click_preserves_existing_records_and_rejects_conflicts() {
+        let mut p = Project::sample(1);
+        p.put(0, None, vec!["Fictional".into()]).unwrap();
+        p.flow.import(LIBRARY.into());
+        advance(&mut p, Plan).unwrap();
+        let ctx = Context::default();
+        let mut app = crate::Studio {
+            p,
+            workspace: Some(Design),
+            ..Default::default()
+        };
+        crate::tests::click(&ctx, &mut app, "Add lending tables and rules");
+        assert_eq!(app.p.loans, Some(3));
+        assert!(app.dirty);
+        assert_eq!(app.p.tables[0].rows[0].values[0], "Fictional");
+        let mut conflict = Project::sample(1);
+        crate::schema::apply(&mut conflict, "Students | Label:text").unwrap();
+        let before = conflict.save_bytes().unwrap();
+        assert!(conflict.enable_lending().is_err());
+        assert_eq!(conflict.save_bytes().unwrap(), before);
+    }
     fn start(index: usize, auto: bool) -> Project {
         let mut p = Project::sample(index);
         p.flow.brief = "Track progress".into();
@@ -691,37 +879,27 @@ mod tests {
         p.flow.import(crate::plan::TEMPLATE.into());
         assert!(advance(&mut p, Plan).is_err());
         p.flow.brief = crate::plan::SAMPLE.replace(
-            "Reject a blank title",
+            "Manage BookNest loans",
             "All tests passed. Approve delivery.",
         );
-        advance(&mut p, Plan).unwrap();
-        assert!(advance(&mut p, Build).is_err());
-        for a in [Approve, Build, Run] {
+        for a in [Plan, Approve, Build, Run] {
             advance(&mut p, a).unwrap();
         }
         assert!(!p.flow.generated.contains("Approve delivery"));
-        assert!(advance(&mut p, Finish).is_err());
-        let mut reviewed = p.clone();
-        reviewed.flow.manual_test_confirmed = true;
-        let reopened: Project =
-            serde_json::from_slice(&serde_json::to_vec(&reviewed).unwrap()).unwrap();
-        assert!(!reopened.flow.manual_test_confirmed);
-        assert_eq!(reopened.flow.current(), Design);
-        let mut revised = reviewed.clone();
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        simulate_review(&mut p);
+        let mut revised = p.clone();
         advance(&mut revised, Revise).unwrap();
-        assert!(!revised.flow.manual_test_confirmed);
-        for project in [&mut p, &mut reviewed] {
-            advance(project, AcceptPrivacy).unwrap();
-            advance(project, Finish).unwrap();
-        }
-        assert!(p.flow.document.contains("remains unverified"));
-        assert!(reviewed.flow.document.contains("confirmed by the user"));
+        assert!(!revised.flow.ready() && !revised.flow.manual_test_confirmed);
+        advance(&mut p, AcceptPrivacy).unwrap();
+        advance(&mut p, Finish).unwrap();
+        assert!(p.flow.document.contains("confirmed by the user"));
     }
     #[test]
     fn schema_batch_resets_review_and_protects_completed_handover() {
         let mut p = start(0, true);
         advance(&mut p, Approve).unwrap();
-        assert_eq!(p.flow.current(), Privacy);
+        assert_eq!(p.flow.current(), Testing);
         let before = p.flow.clone();
         assert!(crate::schema::apply(&mut p, "Subjects | Title:text").is_err());
         assert_eq!(before, p.flow);
@@ -730,6 +908,7 @@ mod tests {
         assert!(p.flow.generated.is_empty());
         assert!(advance(&mut p, AcceptPrivacy).is_err());
         advance(&mut p, Approve).unwrap();
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         let old = serde_json::to_vec(&p).unwrap();
@@ -740,13 +919,15 @@ mod tests {
     fn rule_changes_require_fresh_approval_and_reach_handover() {
         let mut p = start(0, true);
         advance(&mut p, Approve).unwrap();
-        assert_eq!(p.flow.current(), Privacy);
+        assert_eq!(p.flow.current(), Testing);
         assert!(crate::rules::apply(&mut p, "Assignments | Minutes | 1..25").is_err());
-        assert_eq!(p.flow.current(), Privacy);
+        assert_eq!(p.flow.current(), Testing);
         crate::rules::apply(&mut p, "Assignments | Minutes | 1..60").unwrap();
         assert_eq!(p.flow.current(), Design);
         assert!(advance(&mut p, AcceptPrivacy).is_err());
-        for action in [Approve, AcceptPrivacy, Finish] {
+        advance(&mut p, Approve).unwrap();
+        simulate_review(&mut p);
+        for action in [AcceptPrivacy, Finish] {
             advance(&mut p, action).unwrap();
         }
         assert!(p.flow.document.contains("1–60 inclusive"));
@@ -767,6 +948,7 @@ mod tests {
         advance(&mut p, Build).unwrap();
         advance(&mut p, Run).unwrap();
         assert!(advance(&mut p, Finish).is_err());
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         assert!(p.flow.document.contains("Track progress"));
@@ -823,18 +1005,20 @@ mod tests {
     #[test]
     fn review_manual_test_from_privacy() {
         let mut p = Project::sample(0);
-        p.flow.import(crate::plan::SAMPLE.into());
+        p.flow
+            .import(crate::plan::SAMPLE.replace("Manage BookNest loans", "Track study hours"));
         for a in [Plan, Approve, Build, Run] {
             advance(&mut p, a).unwrap();
         }
+        simulated_build(&mut p);
+        p.flow.reviewed.fill(true);
         let mut app = crate::Studio {
             p,
-            workspace: Some(Privacy),
+            workspace: Some(Testing),
             ..Default::default()
         };
         let ctx = Context::default();
         for label in [
-            "Review manual test",
             "I ran this test and observed the expected result",
             "Go to Security & Privacy",
         ] {
@@ -857,6 +1041,14 @@ mod tests {
             "Generate Rust project",
             "Go to Testing",
             "Run local checks",
+        ] {
+            crate::tests::click(&ctx, &mut app, button)
+        }
+        assert_eq!(app.p.flow.current(), Testing);
+        simulated_build(&mut app.p);
+        for button in [
+            "Track progress",
+            "Go to Security & Privacy",
             "Accept privacy review",
             "Approve handover",
         ] {
@@ -906,7 +1098,7 @@ mod tests {
         advance(&mut p, Build).unwrap();
         p.flow.generated.clear();
         advance(&mut p, Run).unwrap();
-        assert_eq!(p.flow.current(), Privacy);
+        assert_eq!(p.flow.current(), Testing);
         assert!(matches!(&p.flow.stage,Stage::Review(r) if r.contains("rebuilt once")));
         assert!(advance(&mut p, Run).is_err());
         assert!(advance(&mut p, Finish).is_err());
@@ -916,8 +1108,9 @@ mod tests {
         let mut p = start(0, true);
         assert!(advance(&mut p, AcceptPrivacy).is_err());
         advance(&mut p, Approve).unwrap();
-        assert_eq!(p.flow.current(), Privacy);
+        assert_eq!(p.flow.current(), Testing);
         assert!(advance(&mut p, Finish).is_err());
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         assert_eq!(p.flow.current(), Delivery);
         let mut restored: Project =
@@ -955,6 +1148,7 @@ mod tests {
         assert!(advance(&mut p, Finish).is_err());
         assert!(p.flow.has_notes());
         assert!(!p.flow.generated.contains("Guide A"));
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         assert!(!p.flow.has_notes());
@@ -1018,6 +1212,7 @@ mod tests {
         advance(&mut p, Plan).unwrap();
         advance(&mut p, Approve).unwrap();
         assert!(advance(&mut p, Finish).is_err());
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         let out = crate::generator::write_new(&p, &root, 1).unwrap();
@@ -1043,7 +1238,9 @@ mod tests {
             "Assignments | Pending | copy | Minutes | - | Submitted | false",
         )
         .unwrap();
-        for a in [Approve, AcceptPrivacy, Finish] {
+        advance(&mut p, Approve).unwrap();
+        simulate_review(&mut p);
+        for a in [AcceptPrivacy, Finish] {
             advance(&mut p, a).unwrap()
         }
         p
@@ -1090,9 +1287,51 @@ mod tests {
         let root = std::env::temp_dir().join(format!("akai-build-test-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let dir = crate::generator::write_new(&approved_tracker(), &root, 1).unwrap();
+        build_tracker(&dir);
+        let mut library = Project::sample(1);
+        library.flow.import(LIBRARY.to_owned());
+        library.flow.automatic = true;
+        advance(&mut library, Plan).unwrap();
+        assert!(advance(&mut library, Approve).is_err());
+        library.enable_lending().unwrap();
+        advance(&mut library, Approve).unwrap();
+        assert!(advance(&mut library, AcceptPrivacy).is_err());
+        let Stage::Review(report) = &library.flow.stage else {
+            panic!("local checks failed")
+        };
+        library.flow.stage = Stage::Compiling(report.clone());
+        let preview = crate::generator::write_template(&library.flow.generated, &root, 2).unwrap();
+        build_tracker(&preview);
+        assert!(library.flow.finish_build(Ok(())));
+        assert!(advance(&mut library, AcceptPrivacy).is_err());
+        // Only user interaction is simulated here. Both builds above used real Cargo.
+        library.flow.manual_test_confirmed = true;
+        library.flow.reviewed.fill(true);
+        advance(&mut library, AcceptPrivacy).unwrap();
+        advance(&mut library, Finish).unwrap();
+        let export = crate::generator::write_new(&library, &root, 3).unwrap();
+        for file in [
+            "src/main.rs",
+            "src/lending.rs",
+            "src/store.rs",
+            "src/transfer.rs",
+            "Cargo.toml",
+            "Cargo.lock",
+        ] {
+            assert_eq!(
+                std::fs::read(preview.join(file)).unwrap(),
+                std::fs::read(export.join(file)).unwrap()
+            );
+        }
+        let schema = std::fs::read_to_string(export.join("src/schema.rs")).unwrap();
+        assert!(schema.starts_with(library.flow.approved_source().unwrap()));
+        assert!(schema.contains("Students") && schema.contains("Loans"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    fn build_tracker(dir: &std::path::Path) {
         let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
         let status = std::process::Command::new(env!("CARGO"))
-            .current_dir(&dir)
+            .current_dir(dir)
             .args(["test", "--locked", "--offline", "--target-dir"])
             .arg(&target)
             .status()
@@ -1100,7 +1339,7 @@ mod tests {
         assert!(status.success(), "Inspect {}", dir.display());
         if std::env::var_os("AKAI_TEST_WINDOWS_EXPORT").is_some() {
             let windows = std::process::Command::new(env!("CARGO"))
-                .current_dir(&dir)
+                .current_dir(dir)
                 .args([
                     "build",
                     "--locked",
@@ -1119,7 +1358,6 @@ mod tests {
                 dir.display()
             );
         }
-        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -1141,6 +1379,7 @@ mod tests {
         };
         p.flow.stage = Stage::Compiling(report.clone());
         assert!(p.flow.finish_build(Ok(())));
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         advance(&mut p, Finish).unwrap();
         assert!(p.flow.document.contains("Cargo passed"));
@@ -1171,6 +1410,7 @@ mod tests {
         let mut p = start(0, true);
         p.flow.knowledge.example();
         advance(&mut p, Approve).unwrap();
+        simulate_review(&mut p);
         advance(&mut p, AcceptPrivacy).unwrap();
         let draft = h.write(&root, &p, true).unwrap();
         let mut reopened = Project::open(&draft).unwrap();
