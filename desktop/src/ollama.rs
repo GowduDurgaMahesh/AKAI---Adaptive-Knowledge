@@ -22,7 +22,7 @@ fn remote(v: &Value) -> bool {
         .iter()
         .any(|field| v.get(*field).is_some_and(|s| s != ""))
 }
-fn models(value: &Value) -> Result<Vec<Model>> {
+pub(crate) fn models(value: &Value) -> Result<Vec<Model>> {
     let items = value["models"]
         .as_array()
         .ok_or("Unexpected Ollama model list.")?;
@@ -145,7 +145,13 @@ impl Local {
             .call();
         models(&decode(response, 2_000_000)?)
     }
-    fn send(&self, model: &Model, messages: Value, low: bool) -> Result<String> {
+    fn send(
+        &self,
+        model: &Model,
+        messages: Value,
+        low: bool,
+        probe: impl FnOnce() -> crate::hardware::Hardware,
+    ) -> Result<String> {
         // Never include message content in discovery or metadata checks.
         if !self.discover()?.contains(model) {
             return Err("Model changed or was removed. Refresh before sending.");
@@ -156,9 +162,11 @@ impl Local {
             .timeout(Duration::from_secs(12))
             .send_json(json!({"model":model.name}));
         confirm(&decode(info, 4_000_000)?)?;
+        let hardware = probe();
+        hardware.check(model.bytes, low)?;
         let body = json!({"model":model.name,"messages":messages,"stream":false,
             "keep_alive":if low{json!(0)}else{json!("2m")},
-            "options":if low{json!({"num_ctx":1024,"num_predict":192,"num_thread":2})}
+            "options":if low{json!({"num_ctx":1024,"num_predict":192,"num_thread":hardware.low_threads()})}
                 else{json!({"num_ctx":4096,"num_predict":768})}});
         let response = self
             .agent
@@ -172,7 +180,7 @@ pub fn discover() -> Result<Vec<Model>> {
     Local::new(11434).discover()
 }
 pub fn send(model: &Model, messages: Value, low: bool) -> Result<String> {
-    Local::new(11434).send(model, messages, low)
+    Local::new(11434).send(model, messages, low, crate::hardware::detect)
 }
 
 #[cfg(test)]
@@ -275,7 +283,13 @@ mod tests {
             ]);
             let model = models(&tags()).unwrap().remove(0);
             let input = json!([{"role":"user","content":"fictional"}]);
-            assert_eq!(api.send(&model, input.clone(), low).unwrap(), "ready");
+            assert_eq!(
+                api.send(&model, input.clone(), low, || crate::hardware::fixture(
+                    6000
+                ))
+                .unwrap(),
+                "ready"
+            );
             let seen = handle.join().unwrap();
             assert!(seen[0].0.starts_with("GET /api/tags "));
             assert!(seen[1].0.starts_with("POST /api/show "));
@@ -303,17 +317,33 @@ mod tests {
         let (api, h) = fixture(vec![tags(), info]);
         let mut model = models(&tags()).unwrap().remove(0);
         assert!(api
-            .send(&model, json!(["fictional"]), true)
+            .send(&model, json!(["fictional"]), true, crate::hardware::detect)
             .unwrap_err()
             .contains("verify"));
         assert_eq!(h.join().unwrap().len(), 2);
         let (api, h) = fixture(vec![tags()]);
         model.digest = "stale".into();
         assert!(api
-            .send(&model, json!([]), true)
+            .send(&model, json!([]), true, crate::hardware::detect)
             .unwrap_err()
             .contains("changed"));
         assert_eq!(h.join().unwrap().len(), 1);
+    }
+    #[test]
+    fn memory_drop_after_metadata_stops_before_chat() {
+        let (api, h) = fixture(vec![tags(), details()]);
+        let m = models(&tags()).unwrap().remove(0);
+        let err = api
+            .send(&m, json!(["fictional"]), true, || {
+                crate::hardware::fixture(100)
+            })
+            .unwrap_err();
+        assert!(err.contains("RAM budget"));
+        let seen = h.join().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert!(seen
+            .iter()
+            .all(|(_, body)| !body.to_string().contains("fictional")));
     }
     #[test]
     fn partial_and_remote_replies_are_rejected() {

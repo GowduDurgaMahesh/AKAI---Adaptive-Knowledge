@@ -193,7 +193,7 @@ impl Chat {
         self.scan_error = None;
         self.scan = Some(rx);
     }
-    fn poll_models(&mut self, ctx: &Context) {
+    fn poll_models(&mut self, ctx: &Context, hardware: crate::hardware::Hardware) {
         let Some(rx) = &self.scan else { return };
         let result = match rx.try_recv() {
             Ok(r) => r,
@@ -213,7 +213,13 @@ impl Chat {
             .models
             .iter()
             .position(|m| Some(m) == before.as_ref())
-            .unwrap_or_default();
+            .unwrap_or_else(|| {
+                let (index, low) = hardware
+                    .recommend(self.models.iter().map(|m| m.bytes))
+                    .unwrap_or((0, true));
+                self.standard = !low;
+                index
+            });
         if before.as_ref() != self.models.get(self.selected) {
             self.local.history.clear();
             self.local.error = None;
@@ -264,7 +270,10 @@ impl Chat {
         if !self.scanned {
             self.refresh(ui.ctx().clone())
         }
-        self.poll_models(ui.ctx());
+        let hardware = crate::hardware::detect();
+        self.poll_models(ui.ctx(), hardware);
+        ui.ctx().request_repaint_after(Duration::from_secs(3));
+        ui.label(hardware.summary());
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Ollama  •  This computer").color(crate::ACCENT));
             if ui
@@ -291,6 +300,19 @@ impl Chat {
         }
         let before = self.selected;
         ui.add_enabled_ui(self.local.waiting.is_none() && self.scan.is_none(), |ui| {
+            if let Some((index, low)) = hardware.recommend(self.models.iter().map(|m| m.bytes)) {
+                let profile = if low { "Low memory" } else { "Standard" };
+                if ui
+                    .button(format!(
+                        "Use recommended  ·  {}  ·  {profile}",
+                        self.models[index].name
+                    ))
+                    .clicked()
+                {
+                    self.selected = index;
+                    self.standard = !low;
+                }
+            }
             ComboBox::from_id_salt("local-model")
                 .selected_text(self.models[self.selected].label())
                 .show_ui(ui, |ui| {
@@ -310,13 +332,15 @@ impl Chat {
         if self.standard {
             ui.label("Includes one prior exchange. Uses a larger context and keeps the model loaded for two minutes.");
         } else {
-            ui.label("Current message only. Short replies, two CPU threads and unload after each request. File size is not RAM usage.");
+            ui.label("Current message only. Short replies, up to two CPU threads and unload after each request.");
         }
-        if self.models[self.selected].bytes > 1_073_741_824 {
-            ui.colored_label(
-                Color32::YELLOW,
-                "Over 1 GiB on disk. This may be too large for a 4 GB computer.",
-            );
+        let bytes = self.models[self.selected].bytes;
+        ui.weak(format!(
+            "Estimated RAM needed · {} MiB including reserve. Actual usage may vary.",
+            crate::hardware::Hardware::estimate(bytes, !self.standard)
+        ));
+        if let Err(reason) = hardware.check(bytes, !self.standard) {
+            ui.colored_label(Color32::YELLOW, reason);
         }
     }
     pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<String> {
@@ -394,7 +418,12 @@ impl Chat {
             let ready = if online {
                 !self.key.trim().is_empty()
             } else {
-                self.scan.is_none() && !self.models.is_empty()
+                self.scan.is_none()
+                    && self.models.get(self.selected).is_some_and(|m| {
+                        crate::hardware::detect()
+                            .check(m.bytes, !self.standard)
+                            .is_ok()
+                    })
             };
             ui.horizontal_wrapped(|ui| {
                 send = ui
@@ -438,6 +467,31 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn initial_pick_and_refresh_preserve_manual_selection() {
+        let mut chat = Chat::default();
+        let ctx = Context::default();
+        let scan = |c: &mut Chat, free| {
+            let (tx, rx) = mpsc::channel();
+            c.scan = Some(rx);
+            tx.send(crate::ollama::models(&json!({"models":[
+                {"name":"tiny","size":104857600,"digest":"x"},
+                {"name":"medium","size":1073741824,"digest":"y"}
+            ]})))
+            .unwrap();
+            c.poll_models(&ctx, crate::hardware::fixture(free));
+        };
+        scan(&mut chat, 6000);
+        assert_eq!(chat.selected, 1);
+        assert!(chat.standard);
+        chat.selected = 0;
+        chat.standard = false;
+        chat.local.input = "fictional".into();
+        scan(&mut chat, 6000);
+        assert_eq!(chat.selected, 0);
+        assert!(!chat.standard);
+        assert_eq!(chat.local.input, "fictional");
+    }
     fn catalog() -> Value {
         json!({"data":[{"id":MODEL,"pricing":{"prompt":"0","completion":"0"}}]})
     }

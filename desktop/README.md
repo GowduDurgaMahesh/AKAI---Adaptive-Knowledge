@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 79
+# AKAI Desktop · Phase 80
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -12,21 +12,29 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
 
-## Project chat · Phase 79
+## Project chat · Phase 80
 
 **Local Ollama** opens by default. Install [Ollama for Windows](https://ollama.com/download/windows) separately and have a small text model installed before going offline. AKAI does not bundle a model, download weights, start the service or require a key for this mode.
 
 1. Start Ollama. For additional isolation set the Ollama environment variable `OLLAMA_NO_CLOUD=1` and restart Ollama. See the [Ollama local FAQ](https://docs.ollama.com/faq).
 2. Open Project chat. Refresh models after starting Ollama or changing installed models. AKAI lists local candidates smallest first. Sizes are disk sizes. A missing model, incompatible metadata or unavailable server stops local chat.
-3. Select a model and profile. For a 4 GB machine start with the smallest available model and Low memory. Even small models may exceed available RAM.
+3. Check available RAM and logical CPUs. AKAI selects a recommended model and profile when there is no previous selection. Refresh preserves your choice while the same model remains installed. Click **Use recommended** to apply the current suggestion. Changing models clears local conversation history and keeps the draft.
 4. Enter a short question and choose Send to local Ollama. You can use a short response as an empty coordinator draft. Always review the draft before continuing.
 
 | Local profile | Context | Reply limit | Conversation sent | After reply |
 | --- | --- | --- | --- | --- |
-| Low memory | 1,024 tokens | 192 tokens | Current message only, up to 1,200 characters | Requests immediate unload and uses two CPU threads |
+| Low memory | 1,024 tokens | 192 tokens | Current message only, up to 1,200 characters | Requests immediate unload and uses up to two CPU threads |
 | Standard | 4,096 tokens | 768 tokens | Current message and one prior local exchange | Requests a two-minute keep-alive |
 
 Both profiles add AKAI's planning instructions. Settings are requests to Ollama. They do not cap total memory. The app connects only to 127.0.0.1 on port 11434 for local mode, disables proxy discovery and redirects, and checks model metadata before each send. Use a trusted local server. AKAI cannot control a separate service's logging or network behavior.
+
+### How the RAM check works
+
+Windows reports physical memory locally. With 4 GiB or less, only Low memory is allowed. Below 7,680 MiB total RAM, AKAI suggests the smallest eligible candidate. At or above that threshold it prefers the largest candidate within the Standard budget, falling back to the smallest eligible Low memory candidate. File size cannot predict answer quality or establish text support. AKAI verifies text support before sending.
+
+The estimated budget is the file size rounded up to MiB plus 25% rounded up, plus 512 MiB for Low memory or 1,536 MiB for Standard. For example, a 512 MiB file needs 1,152 MiB available in Low memory. This heuristic may overestimate memory for a loaded model or underestimate runtime needs. GPU memory is excluded. If the reading fails, only Low memory with files up to 1 GiB is allowed.
+
+When over budget, close unused apps or select a smaller candidate. The panel rechecks automatically and the worker checks again immediately before sending the prompt. A blocked request preserves the draft. No cloud fallback, downloads or hardware telemetry.
 
 **Cloud Nemotron** is a separate opt-in tab. Switching tabs preserves separate session drafts and histories. A failed request never switches providers. Local and cloud chat are excluded from project saves and recovery. Importing a reply into the brief explicitly makes that text part of the project. Clearing chat does not recall a submitted request.
 
