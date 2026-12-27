@@ -1,6 +1,6 @@
-# AKAI Desktop · Phase 78
+# AKAI Desktop · Phase 79
 
-One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Optional cloud chat requires internet access and an OpenRouter key.
+One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
 ## Start
 
@@ -11,6 +11,24 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Project chat · Phase 79
+
+**Local Ollama** opens by default. Install [Ollama for Windows](https://ollama.com/download/windows) separately and have a small text model installed before going offline. AKAI does not bundle a model, download weights, start the service or require a key for this mode.
+
+1. Start Ollama. For additional isolation set the Ollama environment variable `OLLAMA_NO_CLOUD=1` and restart Ollama. See the [Ollama local FAQ](https://docs.ollama.com/faq).
+2. Open Project chat. Refresh models after starting Ollama or changing installed models. AKAI lists local candidates smallest first. Sizes are disk sizes. A missing model, incompatible metadata or unavailable server stops local chat.
+3. Select a model and profile. For a 4 GB machine start with the smallest available model and Low memory. Even small models may exceed available RAM.
+4. Enter a short question and choose Send to local Ollama. You can use a short response as an empty coordinator draft. Always review the draft before continuing.
+
+| Local profile | Context | Reply limit | Conversation sent | After reply |
+| --- | --- | --- | --- | --- |
+| Low memory | 1,024 tokens | 192 tokens | Current message only, up to 1,200 characters | Requests immediate unload and uses two CPU threads |
+| Standard | 4,096 tokens | 768 tokens | Current message and one prior local exchange | Requests a two-minute keep-alive |
+
+Both profiles add AKAI's planning instructions. Settings are requests to Ollama. They do not cap total memory. The app connects only to 127.0.0.1 on port 11434 for local mode, disables proxy discovery and redirects, and checks model metadata before each send. Use a trusted local server. AKAI cannot control a separate service's logging or network behavior.
+
+**Cloud Nemotron** is a separate opt-in tab. Switching tabs preserves separate session drafts and histories. A failed request never switches providers. Local and cloud chat are excluded from project saves and recovery. Importing a reply into the brief explicitly makes that text part of the project. Clearing chat does not recall a submitted request.
 
 ## Local version history and recovery · Phase 78
 
@@ -59,11 +77,11 @@ Notes belong to the active project session. Revising the same brief keeps them a
 
 ## Nemotron chat · Phase 73
 
-1. Select Nemotron chat and enter an OpenRouter key in the masked field. Never paste a key into the message box.
+1. Select Project chat, choose Cloud Nemotron and enter an OpenRouter key in the masked field. Never paste a key into the message box.
 2. Ask a question or select Analyze requirements and draft a brief. For example, ask for a student reading tracker with a shelf, books and a reading status.
 3. Send to OpenRouter authorizes a single chat request with your current text and up to three previous visible exchanges. The app checks the public model catalog before sending. OpenRouter and its provider process shared text under their own policies. Keep secrets and personal data out of chat.
 4. Review the reply. Use reply as coordinator draft is available for replies up to 2,000 characters when the coordinator is empty. Review or edit the imported text before preparing the plan. The model cannot execute instructions or change tables.
-5. Clear chat and key removes the active conversation and credential from the app's chat state. Opening a different project resets chat. This does not recall already submitted requests. Project files exclude the key and chat history. Draft text you explicitly import is part of the project when saved.
+5. Clear cloud chat and key removes the active conversation and credential from the app's chat state. Opening a different project resets chat. This does not recall already submitted requests. Project files exclude the key and chat history. Draft text you explicitly import is part of the project when saved.
 
 The client pins nvidia/nemotron-3.5-lightning:free, requires zero catalog prices, caps prompt, completion, request and image prices at zero and disables provider fallback. Missing pricing, rate limits and unavailable routes stop the request. There are no automatic chat retries. Endpoint availability can change. Model tests use simulated responses.
 
@@ -84,7 +102,7 @@ Editing a project clears prior approvals and its active handover. Use Save a cop
 
 ## Scope
 
-This is the primary desktop entry point. Earlier web and CLI experiments remain separate. This release covers the tracker builder, editor, local workflow coordinator and optional Nemotron chat. Hosted accounts and cloud saves remain separate. Tables have fixed fields after creation. Projects support up to 32 tables, 16 fields per table and 8 MB per saved file. Designed for small datasets.
+This is the primary desktop entry point. Earlier web and CLI experiments remain separate. This release covers the tracker builder, editor, local workflow coordinator, local Ollama chat and optional cloud Nemotron chat. Hosted accounts and cloud saves remain separate. Tables have fixed fields after creation. Projects support up to 32 tables, 16 fields per table and 8 MB per saved file. Designed for small datasets.
 
 ## Build on Windows
 

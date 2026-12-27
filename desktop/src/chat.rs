@@ -28,7 +28,7 @@ fn free(catalog: &Value) -> bool {
                 })
         })
 }
-fn payload(input: &str, history: &[(String, String)], analyze: bool) -> Value {
+fn messages(input: &str, history: &[(String, String)], analyze: bool) -> Value {
     let prompt = if analyze {
         "Analyze the user's requirements for a tracker. Draft a brief under 1800 characters with goal, tables, fields, links, validation, acceptance tests and unresolved questions. Distinguish assumptions. Use plain text."
     } else {
@@ -40,7 +40,10 @@ fn payload(input: &str, history: &[(String, String)], analyze: bool) -> Value {
         messages.push(json!({"role":"assistant","content":answer}));
     }
     messages.push(json!({"role":"user","content":input}));
-    json!({"model":MODEL,"messages":messages,"max_tokens":2048,"stream":false,
+    Value::Array(messages)
+}
+fn payload(input: &str, history: &[(String, String)], analyze: bool) -> Value {
+    json!({"model":MODEL,"messages":messages(input,history,analyze),"max_tokens":2048,"stream":false,
         "provider":{"allow_fallbacks":false,"max_price":{"prompt":0,"completion":0,"request":0,"image":0}}})
 }
 fn decode(
@@ -105,30 +108,19 @@ fn request(key: String, body: Value) -> Reply {
     })
 }
 #[derive(Default)]
-pub struct Chat {
-    key: String,
+struct Session {
     input: String,
     analyze: bool,
     history: Vec<(String, String)>,
     waiting: Option<mpsc::Receiver<Reply>>,
     error: Option<&'static str>,
 }
-impl Chat {
-    fn start(&mut self, ctx: Context) {
-        let key = self.key.trim().to_owned();
-        let body = payload(self.input.trim(), &self.history, self.analyze);
-        if key.len() < 12 || !key.bytes().all(|c| c.is_ascii_graphic()) {
-            self.error = Some("Enter a valid OpenRouter key.");
-            return;
-        }
-        if body.to_string().contains(&key) || body.to_string().contains("sk-or-") {
-            self.error = Some("Remove API keys from chat or clear this session.");
-            return;
-        }
+impl Session {
+    fn launch(&mut self, ctx: Context, work: impl FnOnce() -> Reply + Send + 'static) {
         let (tx, rx) = mpsc::channel();
         if std::thread::Builder::new()
             .spawn(move || {
-                let _ = tx.send(request(key, body));
+                let _ = tx.send(work());
                 ctx.request_repaint();
             })
             .is_err()
@@ -139,57 +131,310 @@ impl Chat {
         self.waiting = Some(rx);
         self.error = None;
     }
-    pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<String> {
-        if let Some(rx) = &self.waiting {
-            match rx.try_recv() {
-                Ok(Ok(answer)) => {
-                    self.history.push((std::mem::take(&mut self.input), answer));
-                    if self.history.len() > 3 {
-                        self.history.remove(0);
-                    }
-                    self.waiting = None;
+    fn poll(&mut self, ctx: &Context) {
+        let Some(rx) = &self.waiting else { return };
+        match rx.try_recv() {
+            Ok(Ok(answer)) => {
+                self.history.push((std::mem::take(&mut self.input), answer));
+                if self.history.len() > 3 {
+                    self.history.remove(0);
                 }
-                Ok(Err(e)) => {
-                    self.error = Some(e);
-                    self.waiting = None;
-                }
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    self.error = Some("Request interrupted.");
-                    self.waiting = None;
-                }
-                Err(mpsc::TryRecvError::Empty) => {
-                    ui.ctx().request_repaint_after(Duration::from_millis(250));
-                }
+            }
+            Ok(Err(e)) => self.error = Some(e),
+            Err(mpsc::TryRecvError::Disconnected) => self.error = Some("Request interrupted."),
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(250));
+                return;
             }
         }
+        self.waiting = None
+    }
+}
+type Discovery = Result<Vec<crate::ollama::Model>, &'static str>;
+#[derive(Default)]
+pub struct Chat {
+    online: bool,
+    cloud: Session,
+    local: Session,
+    key: String,
+    models: Vec<crate::ollama::Model>,
+    selected: usize,
+    standard: bool,
+    scanned: bool,
+    scan: Option<mpsc::Receiver<Discovery>>,
+    scan_error: Option<&'static str>,
+}
+fn sensitive(messages: &Value, key: &str) -> bool {
+    messages.as_array().is_none_or(|items| {
+        items.iter().any(|m| {
+            m["content"].as_str().is_none_or(|s| {
+                s.to_ascii_lowercase().contains("sk-or-") || (!key.is_empty() && s.contains(key))
+            })
+        })
+    })
+}
+impl Chat {
+    fn refresh(&mut self, ctx: Context) {
+        if self.scan.is_some() || self.local.waiting.is_some() {
+            return;
+        }
+        self.scanned = true;
+        let (tx, rx) = mpsc::channel();
+        if std::thread::Builder::new()
+            .spawn(move || {
+                let _ = tx.send(crate::ollama::discover());
+                ctx.request_repaint()
+            })
+            .is_err()
+        {
+            self.scan_error = Some("Cannot start model discovery.");
+            return;
+        }
+        self.scan_error = None;
+        self.scan = Some(rx);
+    }
+    fn poll_models(&mut self, ctx: &Context) {
+        let Some(rx) = &self.scan else { return };
+        let result = match rx.try_recv() {
+            Ok(r) => r,
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(250));
+                return;
+            }
+            Err(_) => Err("Discovery interrupted."),
+        };
+        let before = self.models.get(self.selected).cloned();
+        self.scan = None;
+        self.models = result.unwrap_or_else(|e| {
+            self.scan_error = Some(e);
+            vec![]
+        });
+        self.selected = self
+            .models
+            .iter()
+            .position(|m| Some(m) == before.as_ref())
+            .unwrap_or_default();
+        if before.as_ref() != self.models.get(self.selected) {
+            self.local.history.clear();
+            self.local.error = None;
+        }
+    }
+    fn local_messages(&self) -> Value {
+        let s = &self.local;
+        let prior = if self.standard {
+            &s.history[s.history.len().saturating_sub(1)..]
+        } else {
+            &[]
+        };
+        messages(s.input.trim(), prior, s.analyze)
+    }
+    fn start(&mut self, ctx: Context) {
+        if self.online {
+            let key = self.key.trim().to_owned();
+            let s = &mut self.cloud;
+            let body = payload(s.input.trim(), &s.history, s.analyze);
+            if key.len() < 12 || !key.bytes().all(|c| c.is_ascii_graphic()) {
+                s.error = Some("Enter a valid OpenRouter key.");
+                return;
+            }
+            if sensitive(&body["messages"], &key) {
+                s.error = Some("Remove API keys from chat or clear this session.");
+                return;
+            }
+            s.launch(ctx, move || request(key, body))
+        } else {
+            let Some(model) = self.models.get(self.selected).cloned() else {
+                return;
+            };
+            let body = self.local_messages();
+            let s = &mut self.local;
+            let low = !self.standard;
+            if sensitive(&body, self.key.trim()) {
+                s.error = Some("Remove API keys before sending.");
+                return;
+            }
+            if low && s.input.chars().count() > 1200 {
+                s.error = Some("Use up to 1,200 characters in low-memory mode.");
+                return;
+            }
+            s.launch(ctx, move || crate::ollama::send(&model, body, low))
+        }
+    }
+    fn controls(&mut self, ui: &mut Ui) {
+        if !self.scanned {
+            self.refresh(ui.ctx().clone())
+        }
+        self.poll_models(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Ollama  •  This computer").color(crate::ACCENT));
+            if ui
+                .add_enabled(
+                    self.scan.is_none() && self.local.waiting.is_none(),
+                    Button::new("Refresh models"),
+                )
+                .clicked()
+            {
+                self.refresh(ui.ctx().clone())
+            }
+            if self.scan.is_some() {
+                ui.spinner();
+            }
+        });
+        if let Some(e) = self.scan_error {
+            ui.colored_label(Color32::LIGHT_RED, e);
+        }
+        if self.models.is_empty() {
+            if self.scan.is_none() {
+                ui.label("Start Ollama with an installed local text model, then refresh. AKAI does not install models or switch to cloud chat.");
+            }
+            return;
+        }
+        let before = self.selected;
+        ui.add_enabled_ui(self.local.waiting.is_none() && self.scan.is_none(), |ui| {
+            ComboBox::from_id_salt("local-model")
+                .selected_text(self.models[self.selected].label())
+                .show_ui(ui, |ui| {
+                    for (i, m) in self.models.iter().enumerate() {
+                        ui.selectable_value(&mut self.selected, i, m.label());
+                    }
+                });
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut self.standard, false, "Low memory");
+                ui.selectable_value(&mut self.standard, true, "Standard");
+            });
+        });
+        if before != self.selected {
+            self.local.history.clear();
+            self.local.error = None;
+        }
+        if self.standard {
+            ui.label("Includes one prior exchange. Uses a larger context and keeps the model loaded for two minutes.");
+        } else {
+            ui.label("Current message only. Short replies, two CPU threads and unload after each request. File size is not RAM usage.");
+        }
+        if self.models[self.selected].bytes > 1_073_741_824 {
+            ui.colored_label(
+                Color32::YELLOW,
+                "Over 1 GiB on disk. This may be too large for a 4 GB computer.",
+            );
+        }
+    }
+    pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<String> {
+        self.cloud.poll(ui.ctx());
+        self.local.poll(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            ui.heading("Project chat");
+            ui.selectable_value(&mut self.online, false, "Local Ollama");
+            ui.selectable_value(&mut self.online, true, "Cloud Nemotron");
+        });
+        let online = self.online;
         let mut draft = None;
-        ui.heading("Nemotron  /  Project chat");
-        ScrollArea::vertical().id_salt("chat").show(ui,|ui|{
-            ui.label(RichText::new("OpenRouter   •   Nemotron 3.5 Lightning   •   Free route only").color(crate::ACCENT));
-            ui.label("Each send shares this message and the visible conversation with OpenRouter and its provider. Keep private data out. No tracker records are attached.");
-            for (question,answer) in &self.history{
-                ui.separator();ui.strong("You");ui.label(question);ui.colored_label(crate::ACCENT,"Nemotron");ui.label(answer);
+        let mut send = false;
+        let mut clear = false;
+        let scroll = ScrollArea::vertical().id_salt(("chat", online));
+        let content = |ui: &mut Ui| {
+            if online {
+                ui.label(
+                    RichText::new("OpenRouter  •  Nemotron 3.5 Lightning  •  Free route only")
+                        .color(crate::ACCENT),
+                );
+                ui.label("Each cloud send shares your message and up to three cloud exchanges with OpenRouter and its provider. No local chat or tracker records are attached.");
+            } else {
+                self.controls(ui)
+            }
+            let s = if online {
+                &mut self.cloud
+            } else {
+                &mut self.local
+            };
+            for (q, a) in &s.history {
+                ui.separator();
+                ui.strong("You");
+                ui.label(q);
+                ui.colored_label(crate::ACCENT, if online { "Nemotron" } else { "Ollama" });
+                ui.label(a);
             }
             ui.separator();
-            if self.waiting.is_some(){ui.spinner();ui.label("Checking the free route and waiting for a reply…");return}
-            if let Some((_,answer))=self.history.last(){
-                if can_import && answer.chars().count()<=2000{
-                    if ui.button("Use reply as coordinator draft").clicked(){draft=Some(answer.clone())}
-                }else{ui.label("To use part of this reply, copy it into the coordinator. Existing work is protected.");}
+            if s.waiting.is_some() {
+                ui.spinner();
+                ui.label(if online {
+                    "Checking the free route and waiting for a reply…"
+                } else {
+                    "Waiting for Ollama on this computer…"
+                });
+                return;
             }
-            ui.add(TextEdit::singleline(&mut self.key).password(true).hint_text("OpenRouter API key • session only").desired_width(330.));
-            ui.add(TextEdit::multiline(&mut self.input).char_limit(4000).desired_rows(3).desired_width(f32::INFINITY).hint_text("Describe your idea or ask a follow-up…"));
-            ui.checkbox(&mut self.analyze,"Analyze requirements and draft a brief");
-            ui.horizontal_wrapped(|ui|{
-                if ui.add_enabled(!self.input.trim().is_empty()&&!self.key.trim().is_empty(),Button::new("Send to OpenRouter")).clicked(){self.start(ui.ctx().clone())}
-                if ui.button("Clear chat and key").clicked(){crate::clear_edit_history(ui.ctx());*self=Self::default()}
+            if let Some((_, answer)) = s.history.last() {
+                if can_import && answer.chars().count() <= 2000 {
+                    if ui.button("Use reply as coordinator draft").clicked() {
+                        draft = Some(answer.clone())
+                    }
+                } else {
+                    ui.label("To use part of this reply, copy it into the coordinator. Existing work is protected.");
+                }
+            }
+            if online {
+                ui.add(
+                    TextEdit::singleline(&mut self.key)
+                        .id_salt("cloud-key")
+                        .password(true)
+                        .hint_text("OpenRouter API key • session only")
+                        .desired_width(330.),
+                );
+            }
+            ui.add(
+                TextEdit::multiline(&mut s.input)
+                    .id_salt(("chat-input", online))
+                    .char_limit(4000)
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Describe your idea or ask a question…"),
+            );
+            ui.checkbox(&mut s.analyze, "Analyze requirements and draft a brief");
+            let ready = if online {
+                !self.key.trim().is_empty()
+            } else {
+                self.scan.is_none() && !self.models.is_empty()
+            };
+            ui.horizontal_wrapped(|ui| {
+                send = ui
+                    .add_enabled(
+                        ready && !s.input.trim().is_empty(),
+                        Button::new(if online {
+                            "Send to OpenRouter"
+                        } else {
+                            "Send to local Ollama"
+                        }),
+                    )
+                    .clicked();
+                clear = ui
+                    .button(if online {
+                        "Clear cloud chat and key"
+                    } else {
+                        "Clear local chat"
+                    })
+                    .clicked();
             });
-            if let Some(e)=self.error{ui.colored_label(Color32::LIGHT_RED,e);}
-        });
+            if let Some(e) = s.error {
+                ui.colored_label(Color32::LIGHT_RED, e);
+            }
+        };
+        scroll.show(ui, content);
+        if send {
+            self.start(ui.ctx().clone())
+        }
+        if clear {
+            crate::clear_edit_history(ui.ctx());
+            if online {
+                self.cloud = Session::default();
+                self.key.clear()
+            } else {
+                self.local = Session::default()
+            }
+        }
         draft
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -247,13 +492,14 @@ mod tests {
     fn chat_to_draft_without_overwrite() {
         let mut app = crate::Studio::default();
         let ctx = Context::default();
-        crate::tests::click(&ctx, &mut app, "Nemotron chat");
+        app.chat.online = true;
+        crate::tests::click(&ctx, &mut app, "Project chat");
         assert!(app.show_chat);
         app.chat.key = "dummy-test-value".into();
-        app.chat.input = "fictional request".into();
+        app.chat.cloud.input = "fictional request".into();
         let (tx, rx) = mpsc::channel();
         tx.send(Ok("A study plan".into())).unwrap();
-        app.chat.waiting = Some(rx);
+        app.chat.cloud.waiting = Some(rx);
         crate::tests::click(&ctx, &mut app, "Use reply as coordinator draft");
         assert!(app.workspace == Some(crate::workflow::Workspace::Coordinator) && app.dirty);
         app.p.flow.import("replacement".into());
@@ -263,16 +509,81 @@ mod tests {
             assert!(!saved.contains(s))
         }
         app.replace(crate::Project::sample(3));
-        assert!(app.chat.history.is_empty() && app.chat.key.is_empty())
+        assert!(app.chat.cloud.history.is_empty() && app.chat.key.is_empty())
     }
     #[test]
     fn key_pasted_into_message_is_blocked() {
         let mut chat = Chat {
             key: "fake-test-key-123".into(),
-            input: "Please use fake-test-key-123".into(),
+            online: true,
+            cloud: Session {
+                input: "Please use fake-test-key-123".into(),
+                ..Default::default()
+            },
             ..Default::default()
         };
         chat.start(Context::default());
-        assert!(chat.error.is_some() && chat.waiting.is_none())
+        assert!(chat.cloud.error.is_some() && chat.cloud.waiting.is_none())
+    }
+
+    #[test]
+    fn default_is_local_and_switches_preserve_separate_sessions() {
+        let mut app = crate::Studio::default();
+        let ctx = Context::default();
+        app.chat.scanned = true;
+        assert!(!app.chat.online && !app.chat.standard);
+        app.chat.local.input = "private text".into();
+        app.chat
+            .local
+            .history
+            .push(("private question".into(), "private answer".into()));
+        app.chat.cloud.input = "cloud draft".into();
+        crate::tests::click(&ctx, &mut app, "Project chat");
+        crate::tests::click(&ctx, &mut app, "Cloud Nemotron");
+        assert!(app.chat.online);
+        let b = payload(&app.chat.cloud.input, &app.chat.cloud.history, false);
+        assert!(!b.to_string().contains("private"));
+        crate::tests::click(&ctx, &mut app, "Local Ollama");
+        assert!(!app.chat.online);
+        assert_eq!(app.chat.local.input, "private text");
+        assert!(!serde_json::to_string(&app.p)
+            .unwrap()
+            .contains("private text"));
+        app.replace(crate::Project::sample(1));
+        assert!(app.chat.local.input.is_empty() && app.chat.cloud.input.is_empty());
+    }
+    #[test]
+    fn local_failure_does_not_queue_cloud_request() {
+        let mut chat = Chat {
+            key: "fictional-cloud-key".into(),
+            ..Default::default()
+        };
+        chat.local.input = "sample".into();
+        let (tx, rx) = mpsc::channel();
+        tx.send(Err("offline")).unwrap();
+        chat.local.waiting = Some(rx);
+        chat.local.poll(&Context::default());
+        assert_eq!(chat.local.error, Some("offline"));
+        assert_eq!(chat.local.input, "sample");
+        assert!(chat.cloud.waiting.is_none() && chat.cloud.history.is_empty());
+    }
+
+    #[test]
+    fn local_context_is_limited_by_profile() {
+        let mut chat = Chat::default();
+        chat.cloud.history.push(("cloud".into(), "online".into()));
+        chat.local.history = vec![
+            ("older".into(), "one".into()),
+            ("recent".into(), "two".into()),
+        ];
+        chat.local.input = "now".into();
+        let first = chat.local_messages();
+        assert_eq!(first.as_array().unwrap().len(), 2);
+        assert_eq!(first[1]["content"], "now");
+        chat.standard = true;
+        let next = chat.local_messages();
+        assert_eq!(next.as_array().unwrap().len(), 4);
+        assert_eq!(next[1]["content"], "recent");
+        assert!(!next.to_string().contains("cloud"));
     }
 }

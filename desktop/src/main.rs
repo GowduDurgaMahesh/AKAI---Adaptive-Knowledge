@@ -4,6 +4,7 @@ mod diagnostics;
 mod generator;
 mod history;
 mod knowledge;
+mod ollama;
 mod project;
 mod workflow;
 use eframe::egui::*;
@@ -341,7 +342,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    78").small().weak());
+                ui.label(RichText::new("DESKTOP    /    79").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -362,7 +363,7 @@ impl Studio {
                 }
                 ui.separator();
                 if ui
-                    .selectable_label(self.show_chat, "Nemotron chat")
+                    .selectable_label(self.show_chat, "Project chat")
                     .clicked()
                 {
                     self.show_chat = true;

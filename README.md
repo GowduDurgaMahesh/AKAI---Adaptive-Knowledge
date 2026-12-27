@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 78 adds local project history, optional recovery checkpoints and version previews before restore. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 79 adds local chat through a separate Ollama installation, model discovery and a low-memory profile. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 
