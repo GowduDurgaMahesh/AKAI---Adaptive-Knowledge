@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 84
+# AKAI Desktop · Phase 85
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,26 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Calculated columns · Phase 85
+
+Open **Project chat → Calculations** to work offline. Try **Insert study example** in the default planner, then **Preview calculation**. You can also choose **Propose calculation** in chat and describe one calculation using exact names. Only the chat messages are sent to your selected provider. Choose **Review calculation** to inspect a reply locally.
+
+```text
+Assignments | Pending minutes | copy | Minutes | - | Submitted | false
+```
+
+Read each line as table, result name, operation, first number, second number, checkbox and expected checkbox state. Use one line at a time. Here, unchecked assignments contribute their minutes and checked assignments contribute zero. The initial sample totals 65 minutes. An empty optional number shows a dash and counts as missing when needed. Totals cover all records, even while searching.
+
+Use **Approve calculation** to add or replace a read-only column. Select the table and scroll right to see the result. Changes to stored values update the total automatically. In a table with quantity and unit price, for example, use:
+
+```text
+Orders | Amount | multiply | Quantity | Unit price | - | true
+```
+
+Use add or multiply with two whole-number fields. For copy, use a dash for the second field. Use a dash in place of a checkbox for an unconditional calculation. Each table supports eight calculated columns. Only stored fields in the same table are eligible, preventing dependency cycles. Names containing vertical bars cannot be used in this format. Replace a calculation by reusing its name, or remove it by previewing a line such as `Assignments | Pending minutes | remove`.
+
+Approval clears table undo, prior approvals and test results. Stored records remain unchanged. **Save a copy** retains the formulas. The generated Rust tracker computes results from its own rows and receives no original records. Older versions cannot open projects containing calculations.
 
 ## Review Rust validation rules · Phase 84
 

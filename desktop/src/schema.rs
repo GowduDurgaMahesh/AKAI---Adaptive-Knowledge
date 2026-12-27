@@ -24,6 +24,7 @@ fn line(input: &str, previous: &[Table]) -> Result<Table, String> {
     let mut table = Table {
         name: name.into(),
         fields: vec![],
+        columns: vec![],
         rows: vec![],
     };
     for spec in parts {
@@ -76,6 +77,7 @@ fn preview(p: &Project, text: &str) -> Result<Vec<Table>, String> {
         .map(|t| Table {
             name: t.name.clone(),
             fields: t.fields.clone(),
+            columns: vec![],
             rows: vec![],
         })
         .collect();

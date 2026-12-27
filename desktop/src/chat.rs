@@ -35,14 +35,18 @@ enum Mode {
     Plan,
     Schema,
     Rule,
+    Calc,
 }
 pub enum Draft {
     Brief(String),
     Schema(String),
     Rule(String),
+    Calc(String),
 }
 fn messages(input: &str, history: &[(String, String)], mode: Mode) -> Value {
-    let prompt = if mode == Mode::Rule {
+    let prompt = if mode == Mode::Calc {
+        crate::calc::PROMPT
+    } else if mode == Mode::Rule {
         crate::rules::PROMPT
     } else if mode == Mode::Schema {
         crate::schema::PROMPT
@@ -374,6 +378,9 @@ impl Chat {
             if ui.button("Open schema editor").clicked() {
                 draft = Some(Draft::Schema(String::new()))
             }
+            if ui.button("Calculations").clicked() {
+                draft = Some(Draft::Calc(String::new()))
+            }
             if ui.button("Open rule editor").clicked() {
                 draft = Some(Draft::Rule(String::new()))
             }
@@ -406,6 +413,10 @@ impl Chat {
                     }
                     if sensitive(&json!([{"content":answer}]), &self.key) {
                         ui.colored_label(Color32::YELLOW, "Possible key in reply. Import blocked.");
+                    } else if s.mode == Mode::Calc {
+                        if ui.button("Review calculation").clicked() {
+                            draft = Some(Draft::Calc(answer.clone()))
+                        }
                     } else if s.mode == Mode::Rule {
                         if ui.button("Review proposed rule").clicked() {
                             draft = Some(Draft::Rule(answer.clone()))
@@ -477,12 +488,18 @@ impl Chat {
                 ui.selectable_value(&mut s.mode, Mode::Plan, "Draft a six-workspace plan");
                 ui.selectable_value(&mut s.mode, Mode::Schema, "Propose tables");
                 ui.selectable_value(&mut s.mode, Mode::Rule, "Propose rule");
+                ui.selectable_value(&mut s.mode, Mode::Calc, "Propose calculation");
             });
             if s.mode == Mode::Schema {
                 ui.label("Describe the tables you need. Only chat text is sent. Review the proposal before applying it.");
             }
             if s.mode == Mode::Rule {
                 ui.label("Include the table, field and desired limits in your request. No project data is attached.");
+            }
+            if s.mode == Mode::Calc {
+                ui.label(
+                    "Name the table, numbers and optional checkbox. No project data is attached.",
+                );
             }
             let ready = if online {
                 !self.key.trim().is_empty()
@@ -610,6 +627,42 @@ mod tests {
         assert_eq!(b["messages"].as_array().unwrap().len(), 8);
         assert!(!b.to_string().contains("question1"));
         assert!(b.to_string().contains("acceptance tests"));
+    }
+    #[test]
+    fn preview_calculation_before_applying() {
+        let mut app = crate::Studio::default();
+        app.chat.scanned = true;
+        app.chat.local.mode = Mode::Calc;
+        app.chat.local.input = "fictional".into();
+        let msg = app.chat.local_messages();
+        assert_eq!(msg[0]["content"], crate::calc::PROMPT);
+        assert!(!msg.to_string().contains("Train a classifier"));
+        assert_eq!(payload("fictional", &[], Mode::Calc)["messages"], msg);
+        app.chat.local.history.push((
+            "fictional".into(),
+            "Assignments | Pending | copy | Minutes | - | Submitted | false".into(),
+        ));
+        let ctx = Context::default();
+        crate::tests::click(&ctx, &mut app, "Project chat");
+        for confirm in [false, true] {
+            crate::tests::click(&ctx, &mut app, "Review calculation");
+            crate::tests::click(&ctx, &mut app, "Preview calculation");
+            assert!(app.p.tables[1].columns.is_empty());
+            assert!(crate::tests::frame(&ctx, &mut app, vec![])
+                .iter()
+                .any(|(s, _)| s.contains("Total 65")));
+            crate::tests::click(
+                &ctx,
+                &mut app,
+                if confirm {
+                    "Approve calculation"
+                } else {
+                    "Cancel"
+                },
+            );
+            assert_eq!(app.dirty, confirm);
+        }
+        assert_eq!(app.p.tables[1].columns.len(), 1);
     }
     #[test]
     fn rule_review_cancel_and_approve() {

@@ -46,12 +46,15 @@ pub struct Table {
     pub name: String,
     pub fields: Vec<Field>,
     pub rows: Vec<Row>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<crate::calc::Column>,
 }
 impl Table {
     pub fn blank() -> Self {
         Self {
             name: String::new(),
             fields: vec![Field::new("Name", Text)],
+            columns: vec![],
             rows: vec![],
         }
     }
@@ -152,6 +155,13 @@ impl Project {
                 if matches!(f.kind,Link(j) if j>=i) {
                     return Err("Links must point to an earlier table.".into());
                 }
+            }
+            if t.columns.len() > 8 {
+                return Err("Limit eight calculated columns per table.".into());
+            }
+            for col in &t.columns {
+                unique(&mut labels, &col.name)?;
+                col.validate(t)?;
             }
             let mut ids = HashSet::new();
             let mut titles = HashSet::new();

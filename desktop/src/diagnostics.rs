@@ -16,6 +16,7 @@ pub fn probe(p: &Project) -> Result<usize, String> {
         sample.tables.push(crate::Table {
             name: table.name.clone(),
             fields: table.fields.clone(),
+            columns: table.columns.clone(),
             rows: Vec::new(),
         });
     }

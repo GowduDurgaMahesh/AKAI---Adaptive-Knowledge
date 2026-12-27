@@ -142,6 +142,7 @@ fn outline(p: &Project) -> String {
                             if f.required { ", required" } else { "" }
                         )
                     })
+                    .chain(t.columns.iter().map(|c| c.describe(t)))
                     .collect::<Vec<_>>()
                     .join(", ")
             )
@@ -1004,6 +1005,11 @@ mod tests {
         p.tables[1].fields[2].required = false;
         p.tables[1].fields[2].bounds = Some([5, 90]);
         p.tables[0].fields[0].bounds = Some([2, 40]);
+        crate::calc::apply(
+            &mut p,
+            "Assignments | Pending | copy | Minutes | - | Submitted | false",
+        )
+        .unwrap();
         for a in [Approve, AcceptPrivacy, Finish] {
             advance(&mut p, a).unwrap()
         }

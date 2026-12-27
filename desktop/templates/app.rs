@@ -113,6 +113,11 @@ impl App {
                         for name in t.labels {
                             ui.strong(*name);
                         }
+                        for (name, calc) in schema::CALCS[i] {
+                            let (total, missing) =
+                                calc.total(self.data.0[i].iter().map(|r| r.values.as_slice()));
+                            ui.strong(format!("{name}\nAll rows · {total} · {missing} missing"));
+                        }
                         ui.end_row();
                         for r in &self.data.0[i] {
                             let cells = r
@@ -132,6 +137,11 @@ impl App {
                             }
                             for s in cells {
                                 ui.label(s);
+                            }
+                            for (_, calc) in schema::CALCS[i] {
+                                ui.label(
+                                    calc.value(&r.values).map_or("—".into(), |n| n.to_string()),
+                                );
                             }
                             ui.end_row()
                         }
@@ -277,4 +287,26 @@ fn render_without_display() {
     let mut app = App::new(std::env::temp_dir().join(format!("tracker-ui-{}", std::process::id())));
     let out = ctx.run(RawInput::default(), |ctx| app.ui(ctx));
     assert!(!out.shapes.is_empty());
+}
+
+#[cfg(test)]
+#[test]
+fn calculated_dependencies_match_generated_schema() {
+    assert_eq!(schema::CALCS.len(), TABLES.len());
+    for (i, columns) in schema::CALCS.iter().enumerate() {
+        for (_, c) in *columns {
+            let mut row = vec!["2".to_owned(); TABLES[i].fields.len()];
+            assert!(TABLES[i].fields[c.left].0 == Kind::Count);
+            if let Some(j) = c.right {
+                assert!(TABLES[i].fields[j].0 == Kind::Count)
+            }
+            if let Some((j, flag)) = c.when {
+                assert!(TABLES[i].fields[j].0 == Kind::Done);
+                row[j] = (!flag).to_string();
+                assert_eq!(c.value(&row), Some(0));
+                row[j] = flag.to_string();
+            }
+            assert_eq!(c.value(&row), Some(if c.right.is_some() { 4 } else { 2 }));
+        }
+    }
 }

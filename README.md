@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 84 adds reviewable Rust validation rules for number ranges and text lengths, with local conflict checks and enforcement in exported trackers. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 85 adds calculated columns and conditional totals to AKAI and exported Rust trackers, with local previews before approval. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 
