@@ -23,6 +23,8 @@ The first build may need internet access to download dependencies. Copy the rele
 
 Create parent records before linked records. The first field must be unique. Apply and Confirm deletion save new plain JSON snapshots in the user home folder under AKAI/Records, in the folder shown in the window. The latest timestamped snapshot loads at startup. Older copies remain on disk even after a record is deleted. Keep snapshots private and manage old copies manually. Use one running instance per tracker and a stable system clock. Each snapshot is limited to 8 MB.
 
+Import / Export exchanges CSV and AKAI table JSON in AKAI/Transfers. Files contain all stored records in the selected table. Import parents first. Confirming an import appends rows and saves a new snapshot.
+
 src/schema.rs contains the generated labels, types and field rules. Table and field order determines storage. Changing those definitions requires a data migration.
 "#;
 pub fn schema(p: &Project, types: &str) -> String {
@@ -93,6 +95,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/schema.rs", source.as_str()),
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
+            ("src/transfer.rs", include_str!("../templates/transfer.rs")),
             ("README.md", GUIDE),
             ("Cargo.lock", LOCK),
             (".gitignore", "/target/\n"),

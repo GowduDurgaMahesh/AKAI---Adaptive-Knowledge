@@ -13,6 +13,8 @@ mod project;
 mod rules;
 mod schema;
 mod shell;
+#[path = "../templates/transfer.rs"]
+mod transfer;
 mod workflow;
 use eframe::egui::*;
 use project::*;
@@ -44,6 +46,7 @@ enum Dialog {
     Build(Table),
     Migrate(Box<migration::Editor>),
     Undo,
+    Transfer(usize, Box<transfer::Panel>),
     Schema(schema::Editor),
     Rule(rules::Editor),
     Calc(calc::Editor),
@@ -451,6 +454,7 @@ impl Studio {
                     if self.undo.as_ref().is_some_and(|c|c.index==i) && ui.button("Undo table change").clicked(){
                         self.dialog=Some(Dialog::Undo);
                     }
+                    if ui.button("Import / Export").clicked(){self.dialog=Some(Dialog::Transfer(i,Box::default()))}
                     let search=ui.add(TextEdit::singleline(&mut self.filter).id(Id::new(("table-search",i))).hint_text("Search records    Ctrl+F").desired_width(if compact{170.}else{255.}));
                     if self.dialog.is_none() && ctx.input_mut(|input|input.consume_key(Modifiers::CTRL,Key::F)){search.request_focus();}
                     if !self.filter.is_empty() && (ui.button("Clear").clicked() || (search.lost_focus() && ctx.input(|input|input.key_pressed(Key::Escape)))){self.filter.clear();search.request_focus();}
@@ -575,6 +579,21 @@ impl Studio {
 
                         }
                         Dialog::Files(browser)=>{close=self.history_panel(ui,ctx,browser);}
+                        Dialog::Transfer(index,panel)=>{
+                            ui.weak("Import resets approvals and table undo. Save a copy to keep new records.");
+                            match self.history_folder(){
+                                Ok(root)=>if let Some(next)=panel.show(ui,&root,&self.p,*index){
+                                    let count=next.tables[*index].rows.len()-self.p.tables[*index].rows.len();
+                                    self.p=next;
+                                    self.filter.clear();
+                                    self.undo=None;
+                                    self.mark_dirty();
+                                    self.notice=format!("Imported {count} records. Review the updated table.");
+                                    close=true;
+                                }
+                                Err(e)=>self.error=e,
+                            }
+                        }
                         Dialog::Calc(editor)=>{
                             if editor.panel(ui,&mut self.p){
                                 self.undo=None;

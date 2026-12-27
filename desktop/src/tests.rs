@@ -149,7 +149,7 @@ fn shell_controls_fit_at_laptop_and_compact_sizes() {
             }
         }
         for label in [
-            "PHASE 86",
+            "PHASE 87",
             "Project history",
             "Save a copy",
             "Hide sidebar",
@@ -203,4 +203,82 @@ fn search_finds_computed_values_and_keeps_full_totals() {
     assert!(labels
         .iter()
         .any(|(text, _)| text.contains("All rows · 190")));
+}
+
+#[test]
+fn portable_table_links_remap_ids_and_exclude_calculated_columns() {
+    let mut p = Project::sample(0);
+    crate::calc::apply(
+        &mut p,
+        "Assignments | Double | add | Minutes | Minutes | - | true",
+    )
+    .unwrap();
+    let mut dest = p.clone();
+    for t in &mut dest.tables {
+        t.rows.clear()
+    }
+    let mut source = p.clone();
+    source.tables[0].rows[0].id = 42;
+    for r in &mut source.tables[1].rows {
+        if r.values[1] == "1" {
+            r.values[1] = "42".into()
+        }
+    }
+    source.validate().unwrap();
+    let restored = transfer::round_trip(&source, dest, 2);
+    assert_eq!(restored.tables[1].rows[0].values[1], "1");
+    assert_eq!(restored.tables[1].rows[0].values.len(), 4);
+    assert_eq!(
+        restored.tables[1].columns[0]
+            .calc
+            .value(&restored.tables[1].rows[0].values),
+        Some(90)
+    );
+}
+
+#[test]
+fn transfer_ui_confirms_reviewed_bytes_only() {
+    let root = std::env::temp_dir().join(format!("akai-transfer-ui-{}", std::process::id()));
+    let dir = root.join("Transfers");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("fictional.csv");
+    fs::write(
+        &path,
+        "Name,Subject,Minutes,Submitted\nPractice,Machine learning,10,false",
+    )
+    .unwrap();
+    let mut app = Studio {
+        test_folder: Some(root.clone()),
+        ..Default::default()
+    };
+    let ctx = Context::default();
+    click(&ctx, &mut app, "Import / Export");
+    click(&ctx, &mut app, "fictional.csv");
+    assert_eq!(app.p.tables[1].rows.len(), 3);
+    fs::write(&path, "corrupt").unwrap();
+    click(&ctx, &mut app, "Confirm append");
+    assert_eq!(app.p.tables[1].rows[3].values[0], "Practice");
+    assert!(app.dirty && app.dialog.is_none());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn invalid_batch_leaves_prior_rows_and_approval_state_untouched() {
+    use crate::transfer::Tracker;
+    let mut p = Project::sample(0);
+    crate::rules::apply(&mut p, "Assignments | Minutes | 1..60").unwrap();
+    let original = serde_json::to_vec(&p).unwrap();
+    for bad in [
+        ["Too long", "1", "90", "false"],
+        ["Unknown", "99", "1", "false"],
+        ["practice", "1", "1", "false"],
+        ["Wrong", "1", "1", "yes"],
+    ] {
+        let rows = vec![
+            ["Practice", "1", "10", "false"].map(String::from).to_vec(),
+            bad.map(String::from).to_vec(),
+        ];
+        assert!(p.appended(1, rows).is_err());
+        assert_eq!(original, serde_json::to_vec(&p).unwrap());
+    }
 }

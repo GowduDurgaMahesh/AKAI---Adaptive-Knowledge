@@ -241,6 +241,7 @@ mod tests {
                 }
             }
         }
+        let _restored = crate::transfer::round_trip(&data, Data::empty(), TABLES.len());
         let dir = std::env::temp_dir().join(format!(
             "tracker-test-{}-{}",
             std::process::id(),
@@ -258,5 +259,51 @@ mod tests {
         );
         fs::remove_file(path).unwrap();
         fs::remove_dir(dir).unwrap();
+    }
+}
+
+impl crate::transfer::Tracker for Data {
+    fn layout(&self, i: usize) -> (&str, Vec<(&str, Option<usize>)>) {
+        let t = &TABLES[i];
+        (
+            t.title,
+            t.labels
+                .iter()
+                .zip(t.fields)
+                .map(|(name, (kind, _))| {
+                    (
+                        *name,
+                        if let Kind::Link(k) = kind {
+                            Some(*k)
+                        } else {
+                            None
+                        },
+                    )
+                })
+                .collect(),
+        )
+    }
+    fn records(&self, i: usize) -> impl Iterator<Item = (u64, &[String])> {
+        self.0[i].iter().map(|r| (r.id, r.values.as_slice()))
+    }
+    fn appended(&self, i: usize, rows: crate::transfer::Values) -> Result<Self, String> {
+        let mut next = self.clone();
+        let target = &mut next.0[i];
+        let mut last = target.iter().map(|r| r.id).max().unwrap_or_default();
+        for values in rows {
+            target.push(Row {
+                id: crate::transfer::next_id(&mut last)?,
+                values,
+            })
+        }
+        next.validate()?;
+        if serde_json::to_vec(&next)
+            .map_err(|_| "Cannot check snapshot size.")?
+            .len()
+            > 8_000_000
+        {
+            return Err("Import exceeds the 8 MB snapshot limit.".into());
+        }
+        Ok(next)
     }
 }

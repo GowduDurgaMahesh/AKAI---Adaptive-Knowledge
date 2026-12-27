@@ -299,3 +299,51 @@ impl Project {
         Ok(p)
     }
 }
+
+impl crate::transfer::Tracker for Project {
+    fn layout(&self, i: usize) -> (&str, Vec<(&str, Option<usize>)>) {
+        let t = &self.tables[i];
+        (
+            &t.name,
+            t.fields
+                .iter()
+                .map(|f| {
+                    (
+                        f.name.as_str(),
+                        if let Link(k) = f.kind { Some(k) } else { None },
+                    )
+                })
+                .collect(),
+        )
+    }
+    fn records(&self, i: usize) -> impl Iterator<Item = (u64, &[String])> {
+        self.tables[i]
+            .rows
+            .iter()
+            .map(|r| (r.id, r.values.as_slice()))
+    }
+    fn appended(&self, i: usize, rows: crate::transfer::Values) -> Result<Self, String> {
+        if self.flow.completed() {
+            return Err("Start a new review before importing into a completed handover.".into());
+        }
+        let mut next = self.clone();
+        let target = &mut next.tables[i].rows;
+        let mut last = target.iter().map(|r| r.id).max().unwrap_or_default();
+        for values in rows {
+            target.push(Row {
+                id: crate::transfer::next_id(&mut last)?,
+                values,
+            })
+        }
+        next.flow.invalidate();
+        next.validate()?;
+        if serde_json::to_vec_pretty(&next)
+            .map_err(|_| "Cannot check project size.")?
+            .len()
+            > 8_000_000
+        {
+            return Err("Import exceeds the 8 MB project limit.".into());
+        }
+        Ok(next)
+    }
+}

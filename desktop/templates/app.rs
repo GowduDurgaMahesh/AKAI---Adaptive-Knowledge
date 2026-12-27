@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod schema;
 mod store;
+mod transfer;
 use eframe::egui::*;
 use schema::{Kind, TABLES};
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ struct App {
     draft: Option<Draft>,
     status: String,
     blocked: bool,
+    transfer: Option<(usize, transfer::Panel)>,
 }
 impl App {
     fn new(dir: PathBuf) -> Self {
@@ -42,6 +44,7 @@ impl App {
             draft: None,
             status,
             blocked,
+            transfer: None,
         }
     }
     fn ui(&mut self, ctx: &Context) {
@@ -84,6 +87,9 @@ impl App {
             }
             ui.horizontal_wrapped(|ui| {
                 ui.add(TextEdit::singleline(&mut self.search).hint_text("Search records"));
+                if ui.button("Import / Export").clicked() {
+                    self.transfer = Some((i, transfer::Panel::default()))
+                }
                 if ui.button("+ Add record").clicked() {
                     self.draft = Some(Draft {
                         id: None,
@@ -151,6 +157,36 @@ impl App {
                 }
             });
         });
+        if let Some((index, mut panel)) = self.transfer.take() {
+            let mut close = false;
+            Modal::new(Id::new("transfer")).show(ctx, |ui| {
+                ui.set_width(550.);
+                ScrollArea::vertical()
+                    .max_height(ctx.screen_rect().height() - 110.)
+                    .show(ui, |ui| {
+                        ui.weak("Confirming an import saves a new local snapshot.");
+                        if let Some(root) = self.dir.parent().and_then(|d| d.parent()) {
+                            if let Some(next) = panel.show(ui, root, &self.data, index) {
+                                match next.save(&self.dir) {
+                                    Ok(_) => {
+                                        self.data = next;
+                                        self.search.clear();
+                                        self.status = "Imported records and saved snapshot.".into();
+                                        close = true;
+                                    }
+                                    Err(e) => panel.error = e,
+                                }
+                            }
+                        }
+                    });
+                if ui.button("Cancel").clicked() {
+                    close = true
+                }
+            });
+            if !close {
+                self.transfer = Some((index, panel))
+            }
+        }
         if let Some(mut d) = self.draft.take() {
             let mut close = false;
             Modal::new(Id::new("editor")).show(ctx, |ui| {

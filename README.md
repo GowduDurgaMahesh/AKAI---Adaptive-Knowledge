@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 86 adds a collapsible sidebar, workspace progress, responsive tables and search across calculated results. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 87 adds previewed CSV and JSON transfers in AKAI and newly generated Rust trackers. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

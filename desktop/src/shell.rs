@@ -143,7 +143,7 @@ impl Studio {
                         logo(ui);
                         ui.label(RichText::new("AKAI").size(24.).strong());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(RichText::new("PHASE 86").small().color(SUB));
+                            ui.label(RichText::new("PHASE 87").small().color(SUB));
                         });
                     });
                     ui.add_space(if compact { 3. } else { 10. });

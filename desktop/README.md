@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 86
+# AKAI Desktop · Phase 87
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,21 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Local CSV and JSON transfers · Phase 87
+
+In AKAI or a newly generated tracker, open a table and select **Import / Export**. The transfer folder is `%USERPROFILE%\AKAI\Transfers` on Windows. Files are unencrypted. All trackers under the same user account share this folder.
+
+1. **Export CSV** or **Export JSON** creates a new timestamped file. Exports include all stored rows, even if search hides some. Calculated columns, internal IDs, chat, project notes and keys are excluded. Linked values use parent labels. The JSON file contains the table name, ordered field names and rows of strings. It is separate from a full project backup.
+2. To import, first create matching tables and fields. Import parent tables first. Copy a UTF-8 file into Transfers, choose **Refresh files** and select its name. For CSV, use a comma and the exact stored field names in order. For JSON the table name must also match. Use true or false for checkboxes, nonnegative integers for counts and parent labels for links. Leave optional values empty. For example, the sample Assignments table accepts:
+
+```csv
+Name,Subject,Minutes,Submitted
+Practice,Machine learning,10,false
+```
+
+3. Review the destination, record count and first three records. **Confirm append** uses the validated preview, even if the file changes afterward. Existing records are preserved. Duplicate labels, missing parents, invalid fields and bound violations reject the batch. Cancel discards the preview. In AKAI, imports reset reviews and table undo. Use Save a copy to keep changes unless recovery is enabled. Generated trackers save a new snapshot on confirmation.
+4. Each transfer is limited to 2 MB and 10,000 records. The 8 MB project or snapshot limit also applies. Use JSON when CSV export flags a formula-like value. For a full AKAI project including rules, calculations and schema, use Save a copy.
 
 ## Navigating the desktop · Phase 86
 
