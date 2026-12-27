@@ -712,6 +712,25 @@ mod tests {
         assert!(reviewed.flow.document.contains("confirmed by the user"));
     }
     #[test]
+    fn schema_batch_resets_review_and_protects_completed_handover() {
+        let mut p = start(0, true);
+        advance(&mut p, Approve).unwrap();
+        assert_eq!(p.flow.current(), Privacy);
+        let before = p.flow.clone();
+        assert!(crate::schema::apply(&mut p, "Subjects | Title:text").is_err());
+        assert_eq!(before, p.flow);
+        crate::schema::apply(&mut p, "Notes | Title:text | Subject:link(Subjects)").unwrap();
+        assert_eq!(p.flow.current(), Design);
+        assert!(p.flow.generated.is_empty());
+        assert!(advance(&mut p, AcceptPrivacy).is_err());
+        advance(&mut p, Approve).unwrap();
+        advance(&mut p, AcceptPrivacy).unwrap();
+        advance(&mut p, Finish).unwrap();
+        let old = serde_json::to_vec(&p).unwrap();
+        assert!(crate::schema::apply(&mut p, "Extras | Name:text").is_err());
+        assert_eq!(old, serde_json::to_vec(&p).unwrap());
+    }
+    #[test]
     fn manual_gates_and_handover() {
         let mut p = start(0, false);
         assert!(advance(&mut p, Run).is_err());

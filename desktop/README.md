@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 81
+# AKAI Desktop · Phase 82
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,21 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Schema preview · Phase 82
+
+Open **Project chat**. Choose **Propose tables**, describe the tracker and send to your selected provider. Then choose **Review proposed tables**. Only chat content goes to the provider. Include existing parent table names in your message if needed. Review names for sensitive information before saving or sharing.
+
+To work without an AI request, choose **Open schema editor** and **Insert BookNest example** in a blank project. You can also type your own proposal.
+
+```text
+Shelves | Name:text
+Books | Title:text | Shelf:link(Shelves) | Pages:count? | Read:done
+```
+
+Each line adds one empty table. Start with a required unique text label. Use text, count for nonnegative whole numbers, done for checkboxes or link(Parent) for an existing or earlier table. A trailing ? makes a field optional except the label and checkboxes. Use letters, digits, spaces, underscores and hyphens in names up to 96 bytes. Limit proposals to 8,192 bytes, 16 fields per table and 32 tables total including existing tables. Remove any Markdown fences or explanatory lines.
+
+**Validate and preview** checks the entire batch. Review field rules and link targets, then choose **Apply new tables**, **Edit proposal** or **Cancel**. Applying adds all tables together, preserves existing data and resets approvals and test results. Save a copy to retain changes, or use optional recovery. Completed handovers must be reopened for a new review before adding tables. Schema text cannot run commands, modify existing tables or populate records.
 
 ## Workspace planning · Phase 81
 

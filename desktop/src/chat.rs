@@ -28,8 +28,21 @@ fn free(catalog: &Value) -> bool {
                 })
         })
 }
-fn messages(input: &str, history: &[(String, String)], analyze: bool) -> Value {
-    let prompt = if analyze {
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Mode {
+    #[default]
+    Chat,
+    Plan,
+    Schema,
+}
+pub enum Draft {
+    Brief(String),
+    Schema(String),
+}
+fn messages(input: &str, history: &[(String, String)], mode: Mode) -> Value {
+    let prompt = if mode == Mode::Schema {
+        crate::schema::PROMPT
+    } else if mode == Mode::Plan {
         crate::plan::PROMPT
     } else {
         "You are AKAI's planning assistant. Help clarify project requirements. Be concise. You cannot see local files, modify records, run actions or approve anything."
@@ -42,8 +55,8 @@ fn messages(input: &str, history: &[(String, String)], analyze: bool) -> Value {
     messages.push(json!({"role":"user","content":input}));
     Value::Array(messages)
 }
-fn payload(input: &str, history: &[(String, String)], analyze: bool) -> Value {
-    json!({"model":MODEL,"messages":messages(input,history,analyze),"max_tokens":2048,"stream":false,
+fn payload(input: &str, history: &[(String, String)], mode: Mode) -> Value {
+    json!({"model":MODEL,"messages":messages(input,history,mode),"max_tokens":2048,"stream":false,
         "provider":{"allow_fallbacks":false,"max_price":{"prompt":0,"completion":0,"request":0,"image":0}}})
 }
 fn decode(
@@ -110,7 +123,7 @@ fn request(key: String, body: Value) -> Reply {
 #[derive(Default)]
 struct Session {
     input: String,
-    analyze: bool,
+    mode: Mode,
     history: Vec<(String, String)>,
     waiting: Option<mpsc::Receiver<Reply>>,
     error: Option<&'static str>,
@@ -232,13 +245,13 @@ impl Chat {
         } else {
             &[]
         };
-        messages(s.input.trim(), prior, s.analyze)
+        messages(s.input.trim(), prior, s.mode)
     }
     fn start(&mut self, ctx: Context) {
         if self.online {
             let key = self.key.trim().to_owned();
             let s = &mut self.cloud;
-            let body = payload(s.input.trim(), &s.history, s.analyze);
+            let body = payload(s.input.trim(), &s.history, s.mode);
             if key.len() < 12 || !key.bytes().all(|c| c.is_ascii_graphic()) {
                 s.error = Some("Enter a valid OpenRouter key.");
                 return;
@@ -343,7 +356,7 @@ impl Chat {
             ui.colored_label(Color32::YELLOW, reason);
         }
     }
-    pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<String> {
+    pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<Draft> {
         self.cloud.poll(ui.ctx());
         self.local.poll(ui.ctx());
         ui.horizontal_wrapped(|ui| {
@@ -353,6 +366,9 @@ impl Chat {
         });
         let online = self.online;
         let mut draft = None;
+        if ui.button("Open schema editor").clicked() {
+            draft = Some(Draft::Schema(String::new()))
+        }
         let mut send = false;
         let mut clear = false;
         let scroll = ScrollArea::vertical().id_salt(("chat", online));
@@ -376,11 +392,20 @@ impl Chat {
                     let structured = crate::plan::Plan::parse(answer).is_some();
                     if structured {
                         ui.colored_label(crate::ACCENT,"Six workspace tasks detected. Review before using them. Import adds this text to the project.");
-                    } else if s.analyze {
+                    } else if s.mode == Mode::Plan {
                         ui.label("No complete plan detected. Edit the text in Coordinator or keep it as a plain brief.");
                     }
                     if sensitive(&json!([{"content":answer}]), &self.key) {
                         ui.colored_label(Color32::YELLOW, "Possible key in reply. Import blocked.");
+                    } else if s.mode == Mode::Schema
+                        || answer
+                            .lines()
+                            .any(|line| line.contains('|') && line.contains(":text"))
+                            && !structured
+                    {
+                        if ui.button("Review proposed tables").clicked() {
+                            draft = Some(Draft::Schema(answer.clone()))
+                        }
                     } else if can_import
                         && !answer.trim().is_empty()
                         && answer.chars().count() <= 2000
@@ -393,7 +418,7 @@ impl Chat {
                             })
                             .clicked()
                         {
-                            draft = Some(answer.clone())
+                            draft = Some(Draft::Brief(answer.clone()))
                         }
                     } else {
                         ui.label("To use part of this reply, copy it into the coordinator. Existing work is protected.");
@@ -434,7 +459,14 @@ impl Chat {
                     .desired_width(f32::INFINITY)
                     .hint_text("Describe your idea or ask a question…"),
             );
-            ui.checkbox(&mut s.analyze, "Draft a six-workspace plan");
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut s.mode, Mode::Chat, "Chat");
+                ui.selectable_value(&mut s.mode, Mode::Plan, "Draft a six-workspace plan");
+                ui.selectable_value(&mut s.mode, Mode::Schema, "Propose tables");
+            });
+            if s.mode == Mode::Schema {
+                ui.label("Describe the tables you need. Only chat text is sent. Review the proposal before applying it.");
+            }
             let ready = if online {
                 !self.key.trim().is_empty()
             } else {
@@ -550,7 +582,7 @@ mod tests {
         let history = (0..5)
             .map(|i| (format!("question{i}"), "answer".into()))
             .collect::<Vec<_>>();
-        let b = payload("test", &history, true);
+        let b = payload("test", &history, Mode::Plan);
         assert_eq!(b["model"], MODEL);
         assert!(MODEL.ends_with(":free"));
         assert_eq!(b["provider"]["allow_fallbacks"], false);
@@ -563,11 +595,52 @@ mod tests {
         assert!(b.to_string().contains("acceptance tests"));
     }
     #[test]
+    fn schema_preview_requires_explicit_apply() {
+        let mut app = crate::Studio::default();
+        app.chat.scanned = true;
+        app.chat.local.mode = Mode::Schema;
+        app.chat.local.input = "fictional".into();
+        let body = app.chat.local_messages();
+        assert_eq!(body[0]["content"], crate::schema::PROMPT);
+        assert!(!body.to_string().contains("Train a classifier"));
+        let cloud = payload("fictional", &[], Mode::Schema);
+        assert_eq!(cloud["messages"], body);
+        assert_eq!(cloud["provider"]["allow_fallbacks"], false);
+        app.chat.local.history.push((
+            "fictional".into(),
+            "Loans | Name:text | Topic:link(Subjects)".into(),
+        ));
+        let ctx = Context::default();
+        let before = serde_json::to_vec(&app.p).unwrap();
+        for label in [
+            "Project chat",
+            "Review proposed tables",
+            "Validate and preview",
+            "Cancel",
+        ] {
+            crate::tests::click(&ctx, &mut app, label);
+        }
+        assert_eq!(before, serde_json::to_vec(&app.p).unwrap());
+        assert!(!app.dirty);
+        for label in [
+            "Review proposed tables",
+            "Validate and preview",
+            "Edit proposal",
+            "Validate and preview",
+            "Apply new tables",
+        ] {
+            crate::tests::click(&ctx, &mut app, label);
+        }
+        assert_eq!(app.p.tables.len(), 3);
+        assert!(app.dirty && !app.show_chat && app.dialog.is_none());
+        assert_eq!(app.active, 2);
+    }
+    #[test]
     fn fictional_plan_reaches_design_only_after_review() {
         let mut app = crate::Studio::default();
         let ctx = Context::default();
         app.chat.scanned = true;
-        app.chat.local.analyze = true;
+        app.chat.local.mode = Mode::Plan;
         assert_eq!(app.chat.local_messages()[0]["content"], crate::plan::PROMPT);
         app.chat.local.history.push((
             "fictional private question".into(),
@@ -639,7 +712,7 @@ mod tests {
         crate::tests::click(&ctx, &mut app, "Project chat");
         crate::tests::click(&ctx, &mut app, "Cloud Nemotron");
         assert!(app.chat.online);
-        let b = payload(&app.chat.cloud.input, &app.chat.cloud.history, false);
+        let b = payload(&app.chat.cloud.input, &app.chat.cloud.history, Mode::Chat);
         assert!(!b.to_string().contains("private"));
         crate::tests::click(&ctx, &mut app, "Local Ollama");
         assert!(!app.chat.online);

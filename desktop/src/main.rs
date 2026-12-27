@@ -8,6 +8,7 @@ mod knowledge;
 mod ollama;
 mod plan;
 mod project;
+mod schema;
 mod workflow;
 use eframe::egui::*;
 use project::*;
@@ -37,6 +38,7 @@ enum Dialog {
     Start,
     Files(Box<history::Browser>),
     Build(Table),
+    Schema(schema::Editor),
     Record(usize, Option<u64>, Vec<String>, bool),
     Quit,
 }
@@ -311,7 +313,10 @@ impl Studio {
             && !self.exit
             && (self.dirty
                 || self.p.flow.has_notes()
-                || matches!(self.dialog, Some(Dialog::Build(_) | Dialog::Record(..))))
+                || matches!(
+                    self.dialog,
+                    Some(Dialog::Build(_) | Dialog::Record(..) | Dialog::Schema(_))
+                ))
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             if self.dialog.is_none() {
@@ -344,7 +349,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    81").small().weak());
+                ui.label(RichText::new("DESKTOP    /    82").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();
@@ -450,6 +455,13 @@ impl Studio {
                 ui.add_space(10.);
                 if self.show_chat {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
+                        let draft=match draft{
+                            chat::Draft::Schema(text)=>{
+                                self.dialog=Some(Dialog::Schema(schema::Editor::new(text)));
+                                return;
+                            }
+                            chat::Draft::Brief(text)=>text,
+                        };
                         self.p.flow.import(draft);
                         self.show_chat = false;
                         self.workspace = Some(self.p.flow.current());
@@ -634,6 +646,18 @@ impl Studio {
 
                         }
                         Dialog::Files(browser)=>{close=self.history_panel(ui,ctx,browser);}
+                        Dialog::Schema(editor)=>{
+                            let first=self.p.tables.len();
+                            if editor.panel(ui,&mut self.p){
+                                self.active=first;
+                                self.filter.clear();
+                                self.show_chat=false;
+                                self.workspace=None;
+                                self.mark_dirty();
+                                self.notice=format!("Added {} empty tables. Review the design before generating Rust.",self.p.tables.len()-first);
+                                close=true;
+                            }
+                        }
                         Dialog::Build(t) => {
                             ui.heading("Build a table");
                             ui.add(TextEdit::singleline(&mut t.name).hint_text("Table name"));
@@ -803,6 +827,11 @@ impl Studio {
                 }
             });
             if close {
+                if matches!(dialog, Dialog::Schema(_)) {
+                    ctx.data_mut(|d| {
+                        d.remove::<eframe::egui::text_edit::TextEditState>(Id::new("schema-source"))
+                    });
+                }
                 self.error.clear()
             } else {
                 self.dialog = Some(dialog)
