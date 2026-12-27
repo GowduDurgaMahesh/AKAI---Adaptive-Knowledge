@@ -1,16 +1,26 @@
-# AKAI Desktop · Phase 89
+# AKAI Desktop · Phase 90 beta
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
 ## Start
 
-Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windows may warn about an unknown publisher. You can also build from the source below.
+Extract the Windows archive and run AKAI.exe. This is an unsigned Windows x64 beta. Windows may warn about an unknown publisher. You can also build from the source below.
 
 1. Explore the fictional Study planner. Click a subject inside an assignment to see its parent record. Use Edit to make changes or confirm deletion.
 2. Choose New project for BookNest, Stockroom or a blank project. Rename it in the project box.
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Beta walkthrough · Phase 90
+
+1. Open **Project check** in the bottom bar. It validates the current data, measures the JSON size and shows the workflow stage, memory and recovery status. Opening the panel requires no network access or disk writes. The size check cannot predict available disk space.
+2. Try a fictional assignment. Select **Save verified copy**. AKAI syncs the staged project, reads it back and compares every byte before adding it to history. This also applies to regular saves and new automatic checkpoints. A failed verification leaves the session open. Keep a separate backup in case of later disk damage.
+3. Change a record. Open **Project history**, preview the earlier version and check the record count. Save the current project before restoring if you want both versions. Recovery starts off after restore.
+4. Review Design, Testing and Security & Privacy before Final Delivery. A reopened project needs fresh approval for source export. A generated tracker is a separate Rust source folder and requires Cargo to compile. The desktop executable itself runs without Cargo.
+5. Use fictional data for beta testing. Local JSON is readable by anyone with access to those files. Keep the History and Transfers folders private. For a 4 GB laptop, start with offline tracking and leave optional model loading off.
+
+Windows smoke checks still needed on physical hardware include graphics startup, scaling, saving, restoring after restart and closing with unsaved changes.
 
 ## Large tables · Phase 89
 

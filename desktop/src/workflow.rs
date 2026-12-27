@@ -998,6 +998,39 @@ mod tests {
         assert!(!app.dirty);
     }
 
+    #[test]
+    fn beta_transfer_through_delivery_and_reopening() {
+        let root = std::env::temp_dir().join(format!("akai-beta-flow-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let source = Project::sample(0);
+        let mut dest = source.clone();
+        for table in &mut dest.tables {
+            table.rows.clear();
+        }
+        let mut p = crate::transfer::round_trip(&source, dest, 2);
+        crate::calc::apply(
+            &mut p,
+            "Assignments | Pending | copy | Minutes | - | Submitted | false",
+        )
+        .unwrap();
+        p.flow.import("Track progress".into());
+        p.flow.automatic = true;
+        advance(&mut p, Plan).unwrap();
+        advance(&mut p, Approve).unwrap();
+        assert!(advance(&mut p, Finish).is_err());
+        advance(&mut p, AcceptPrivacy).unwrap();
+        advance(&mut p, Finish).unwrap();
+        let out = crate::generator::write_new(&p, &root, 1).unwrap();
+        assert!(out.join("src/paging.rs").is_file());
+        let mut session = crate::history::Session::default();
+        let file = session.write(&root, &p, false).unwrap();
+        let restored = Project::open(&file).unwrap();
+        assert!(restored.flow.completed());
+        assert_eq!(restored.tables[1].rows.len(), 3);
+        assert_eq!(restored.tables[1].columns.len(), 1);
+        assert!(crate::generator::write_new(&restored, &root, 2).is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     fn approved_tracker() -> Project {
         let mut p = start(0, true);
         p.flow.knowledge.example();

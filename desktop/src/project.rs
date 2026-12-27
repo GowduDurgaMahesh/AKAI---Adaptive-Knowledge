@@ -271,16 +271,30 @@ impl Project {
             _ => v,
         }
     }
-    pub fn save(&self, path: &Path) -> Check {
+    pub fn save_bytes(&self) -> Result<Vec<u8>, String> {
         self.validate()?;
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         if bytes.len() > 8_000_000 {
             return Err("Project exceeds the 8 MB file limit.".into());
         }
+        Ok(bytes)
+    }
+    pub fn save(&self, path: &Path) -> Check {
+        let bytes = self.save_bytes()?;
         let mut f = fs::File::create_new(path).map_err(|e| e.to_string())?;
         f.write_all(&bytes)
             .and_then(|_| f.sync_all())
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        drop(f);
+        Self::verify_write(path, &bytes)
+    }
+    fn verify_write(path: &Path, expected: &[u8]) -> Check {
+        let actual = crate::local_io::read(path, expected.len())
+            .map_err(|_| "Could not verify the project file. Check storage and retry.")?;
+        if actual != expected {
+            return Err("Saved bytes changed. Check storage and retry.".into());
+        }
+        Ok(())
     }
     pub fn open(path: &Path) -> Result<Self, String> {
         let bytes = crate::local_io::read(path, 8_000_000)?;
@@ -336,4 +350,21 @@ impl crate::transfer::Tracker for Project {
         }
         Ok(next)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn staged_copy_rejects_changed_truncated_or_missing_bytes() {
+    let dir = std::env::temp_dir().join(format!("akai-verify-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("writing.part");
+    let expected = b"sample";
+    assert!(Project::verify_write(&file, expected).is_err());
+    for altered in ["Sample", "sam", "samples"] {
+        fs::write(&file, altered).unwrap();
+        assert!(Project::verify_write(&file, expected).is_err());
+    }
+    fs::write(&file, expected).unwrap();
+    Project::verify_write(&file, expected).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }

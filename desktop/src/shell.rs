@@ -143,7 +143,7 @@ impl Studio {
                         logo(ui);
                         ui.label(RichText::new("AKAI").size(24.).strong());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(RichText::new("PHASE 89").small().color(SUB));
+                            ui.label(RichText::new("BETA 90").small().color(SUB));
                         });
                     });
                     ui.add_space(if compact { 3. } else { 10. });
@@ -280,6 +280,12 @@ impl Studio {
                                 Color32::from_rgb(134, 221, 191)
                             }),
                     );
+                    if ui.small_button("Project check").clicked() {
+                        self.dialog = Some(Dialog::Check(
+                            self.p.save_bytes().map(|bytes| bytes.len()),
+                            hardware::detect().summary(),
+                        ));
+                    }
                     ui.separator();
                     ui.add(Label::new(RichText::new(&self.notice).small().color(SUB)).truncate())
                         .on_hover_text(&self.notice);

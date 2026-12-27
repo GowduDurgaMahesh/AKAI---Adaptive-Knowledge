@@ -149,7 +149,7 @@ fn shell_controls_fit_at_laptop_and_compact_sizes() {
             }
         }
         for label in [
-            "PHASE 89",
+            "BETA 90",
             "Project history",
             "Save a copy",
             "Hide sidebar",
@@ -381,4 +381,56 @@ fn rejected_row_edits_and_inserts_leave_project_intact() {
         assert!(p.put(1, id, p.tables[1].rows[0].values.clone()).is_err());
         assert_eq!(serde_json::to_vec(&p).unwrap(), original);
     }
+}
+
+#[test]
+fn beta_panel_saves_and_restores_after_restart() {
+    let root = std::env::temp_dir().join(format!("akai-beta-ui-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let ctx = Context::default();
+    let mut app = Studio {
+        test_folder: Some(root.clone()),
+        ..Default::default()
+    };
+    app.p
+        .put(0, Some(1), vec!["Fictional subject".into()])
+        .unwrap();
+    app.changed();
+    click(&ctx, &mut app, "Project check");
+    assert!(matches!(app.dialog, Some(Dialog::Check(Ok(_), _))));
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+    click(&ctx, &mut app, "Save verified copy");
+    assert!(!app.dirty && app.dialog.is_none());
+    drop(app);
+    let mut reopened = Studio {
+        test_folder: Some(root.clone()),
+        ..Default::default()
+    };
+    let ctx = Context::default();
+    click(&ctx, &mut reopened, "Project history");
+    click(&ctx, &mut reopened, "Preview latest valid");
+    click(&ctx, &mut reopened, "Restore this version");
+    assert_eq!(reopened.p.display(Link(0), "1"), "Fictional subject");
+    assert!(!reopened.history.enabled && !reopened.dirty);
+    fs::remove_dir_all(root).unwrap();
+}
+#[test]
+fn beta_panel_blocks_invalid_data_and_keeps_failed_saves_open() {
+    let ctx = Context::default();
+    let mut app = Studio {
+        test_folder: Some(std::env::current_exe().unwrap()),
+        ..Default::default()
+    };
+    app.p.name.clear();
+    app.changed();
+    click(&ctx, &mut app, "Project check");
+    assert!(matches!(app.dialog, Some(Dialog::Check(Err(_), _))));
+    assert!(!frame(&ctx, &mut app, vec![])
+        .iter()
+        .any(|(s, _)| s == "Save verified copy"));
+    click(&ctx, &mut app, "Close");
+    app.p.name = "Study planner".into();
+    click(&ctx, &mut app, "Project check");
+    click(&ctx, &mut app, "Save verified copy");
+    assert!(app.dirty && !app.error.is_empty() && app.dialog.is_some());
 }

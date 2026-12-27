@@ -45,6 +45,7 @@ fn folder() -> Result<PathBuf, String> {
         .ok_or("Home folder unavailable".into())
 }
 enum Dialog {
+    Check(Result<usize, String>, String),
     Start,
     Files(Box<history::Browser>),
     Build(Table),
@@ -120,7 +121,7 @@ impl Studio {
                 file.display()
             )
         } else {
-            format!("Saved  •  {}", file.display())
+            format!("Verified copy saved  •  {}", file.display())
         };
         Ok(())
     }
@@ -552,6 +553,28 @@ impl Studio {
                 ScrollArea::vertical()
                     .max_height(ctx.screen_rect().height() - 155.)
                     .show(ui, |ui| match &mut dialog {
+                        Dialog::Check(result,hardware)=>{
+                            ui.heading("AKAI Desktop · Beta 90");
+                            ui.weak(hardware.as_str());
+                            ui.separator();
+                            ui.strong(format!("{} tables · {} records", self.p.tables.len(),self.p.tables.iter().map(|t|t.rows.len()).sum::<usize>()));
+                            ui.label(format!("Workflow stage · {}",self.p.flow.current().name()));
+                            match result {
+                                Ok(len)=>{ui.label(format!("Project data valid · {len} of 8,000,000 bytes"));},
+                                Err(reason)=>{ui.colored_label(Color32::LIGHT_RED,reason.as_str());}
+                            }
+                            ui.label(if self.dirty {"Unsaved changes"} else if self.history.group.is_some() {"Local version in history"} else {"In memory only"});
+                            ui.label(if self.history.enabled {"Automatic recovery on"}else{"Automatic recovery off"});
+                            ui.separator();
+                            ui.label("Save a copy keeps records and workflow progress in local JSON. Chat, keys and temporary notes stay out of project files.");
+                            ui.label("Use Project history to preview a version before restoring it.");
+                            if result.is_ok() && primary(ui,"Save verified copy"){
+                                match self.save(){
+                                    Ok(())=>close=true,
+                                    Err(e)=>self.error=e,
+                                }
+                            }
+                        }
                         Dialog::Quit => {
                             ui.heading("Leave this session?");
                             ui.label("Unsaved changes and temporary notes will be lost.");
@@ -822,7 +845,7 @@ impl Studio {
                 if !self.error.is_empty() {
                     ui.colored_label(Color32::LIGHT_RED, &self.error);
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(if matches!(dialog,Dialog::Check(..)) {"Close"} else {"Cancel"}).clicked() {
                     close = true
                 }
             });
@@ -862,7 +885,7 @@ impl eframe::App for Studio {
 }
 fn main() -> eframe::Result<()> {
     eframe::run_native(
-        "AKAI",
+        "AKAI Desktop · Beta 90",
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1100., 700.])
