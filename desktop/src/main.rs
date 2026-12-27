@@ -6,6 +6,7 @@ mod hardware;
 mod history;
 mod knowledge;
 mod ollama;
+mod plan;
 mod project;
 mod workflow;
 use eframe::egui::*;
@@ -343,7 +344,7 @@ impl Studio {
             )
             .show(ctx, |ui| {
                 ui.label(RichText::new("✦  AKAI").size(27.).strong().color(ACCENT));
-                ui.label(RichText::new("DESKTOP    /    80").small().weak());
+                ui.label(RichText::new("DESKTOP    /    81").small().weak());
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
                 ui.separator();

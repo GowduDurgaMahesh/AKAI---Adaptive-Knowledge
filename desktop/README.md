@@ -1,4 +1,4 @@
-# AKAI Desktop · Phase 80
+# AKAI Desktop · Phase 81
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
@@ -11,6 +11,23 @@ Extract the Windows archive and run AKAI.exe. This is an unsigned preview. Windo
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+
+## Workspace planning · Phase 81
+
+1. Open **Project chat**, select **Draft a six-workspace plan**, describe your tracker and send once using your chosen provider. Review the reply. A complete plan offers **Review plan in Coordinator** when the brief is empty. Importing copies the reply into the project, including any text you later save or checkpoint. Keep secrets out of the brief.
+2. Without a model, open an empty **Coordinator** and choose **Insert workspace template**. Fill in the right side of each line. For example:
+
+```text
+Goal | Organize BookNest loans
+Design | Link each book to a shelf
+Coding | Require a book title
+Testing | Try saving a blank title and expect rejection
+Security | Keep reader names out of exports
+Delivery | Provide an empty tracker and list open questions
+```
+
+3. Edit the brief and select **Prepare plan**. Use each label once with one vertical bar per line, up to 2,000 characters total. Incomplete or ambiguous replies can still be edited as plain text. Each workspace displays its proposed task. Review your actual tables in Design. The generator uses those tables. Model text cannot run code, edit tables or grant approval.
+4. After local checks, select **Review manual test** in Security & Privacy to return to Testing. Only confirm if you performed the proposed test and observed the expected result. Return with **Go to Security & Privacy**. The handover distinguishes user confirmation from an unverified suggestion. Reopening a draft, revising it or rerunning the offline build clears confirmation. Previously saved final documents retain their historical text.
 
 ## Project chat · Phase 80
 
@@ -86,7 +103,7 @@ Notes belong to the active project session. Revising the same brief keeps them a
 ## Nemotron chat · Phase 73
 
 1. Select Project chat, choose Cloud Nemotron and enter an OpenRouter key in the masked field. Never paste a key into the message box.
-2. Ask a question or select Analyze requirements and draft a brief. For example, ask for a student reading tracker with a shelf, books and a reading status.
+2. Ask a question or select Draft a six-workspace plan. For example, ask for a student reading tracker with a shelf, books and a reading status.
 3. Send to OpenRouter authorizes a single chat request with your current text and up to three previous visible exchanges. The app checks the public model catalog before sending. OpenRouter and its provider process shared text under their own policies. Keep secrets and personal data out of chat.
 4. Review the reply. Use reply as coordinator draft is available for replies up to 2,000 characters when the coordinator is empty. Review or edit the imported text before preparing the plan. The model cannot execute instructions or change tables.
 5. Clear cloud chat and key removes the active conversation and credential from the app's chat state. Opening a different project resets chat. This does not recall already submitted requests. Project files exclude the key and chat history. Draft text you explicitly import is part of the project when saved.

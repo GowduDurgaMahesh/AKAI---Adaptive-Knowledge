@@ -30,7 +30,7 @@ fn free(catalog: &Value) -> bool {
 }
 fn messages(input: &str, history: &[(String, String)], analyze: bool) -> Value {
     let prompt = if analyze {
-        "Analyze the user's requirements for a tracker. Draft a brief under 1800 characters with goal, tables, fields, links, validation, acceptance tests and unresolved questions. Distinguish assumptions. Use plain text."
+        crate::plan::PROMPT
     } else {
         "You are AKAI's planning assistant. Help clarify project requirements. Be concise. You cannot see local files, modify records, run actions or approve anything."
     };
@@ -371,6 +371,35 @@ impl Chat {
             } else {
                 &mut self.local
             };
+            if s.waiting.is_none() {
+                if let Some((_, answer)) = s.history.last() {
+                    let structured = crate::plan::Plan::parse(answer).is_some();
+                    if structured {
+                        ui.colored_label(crate::ACCENT,"Six workspace tasks detected. Review before using them. Import adds this text to the project.");
+                    } else if s.analyze {
+                        ui.label("No complete plan detected. Edit the text in Coordinator or keep it as a plain brief.");
+                    }
+                    if sensitive(&json!([{"content":answer}]), &self.key) {
+                        ui.colored_label(Color32::YELLOW, "Possible key in reply. Import blocked.");
+                    } else if can_import
+                        && !answer.trim().is_empty()
+                        && answer.chars().count() <= 2000
+                    {
+                        if ui
+                            .button(if structured {
+                                "Review plan in Coordinator"
+                            } else {
+                                "Use reply as coordinator draft"
+                            })
+                            .clicked()
+                        {
+                            draft = Some(answer.clone())
+                        }
+                    } else {
+                        ui.label("To use part of this reply, copy it into the coordinator. Existing work is protected.");
+                    }
+                }
+            }
             for (q, a) in &s.history {
                 ui.separator();
                 ui.strong("You");
@@ -387,15 +416,6 @@ impl Chat {
                     "Waiting for Ollama on this computer…"
                 });
                 return;
-            }
-            if let Some((_, answer)) = s.history.last() {
-                if can_import && answer.chars().count() <= 2000 {
-                    if ui.button("Use reply as coordinator draft").clicked() {
-                        draft = Some(answer.clone())
-                    }
-                } else {
-                    ui.label("To use part of this reply, copy it into the coordinator. Existing work is protected.");
-                }
             }
             if online {
                 ui.add(
@@ -414,7 +434,7 @@ impl Chat {
                     .desired_width(f32::INFINITY)
                     .hint_text("Describe your idea or ask a question…"),
             );
-            ui.checkbox(&mut s.analyze, "Analyze requirements and draft a brief");
+            ui.checkbox(&mut s.analyze, "Draft a six-workspace plan");
             let ready = if online {
                 !self.key.trim().is_empty()
             } else {
@@ -541,6 +561,30 @@ mod tests {
         assert_eq!(b["messages"].as_array().unwrap().len(), 8);
         assert!(!b.to_string().contains("question1"));
         assert!(b.to_string().contains("acceptance tests"));
+    }
+    #[test]
+    fn fictional_plan_reaches_design_only_after_review() {
+        let mut app = crate::Studio::default();
+        let ctx = Context::default();
+        app.chat.scanned = true;
+        app.chat.local.analyze = true;
+        assert_eq!(app.chat.local_messages()[0]["content"], crate::plan::PROMPT);
+        app.chat.local.history.push((
+            "fictional private question".into(),
+            crate::plan::SAMPLE.into(),
+        ));
+        crate::tests::click(&ctx, &mut app, "Project chat");
+        assert!(app.p.flow.is_empty());
+        crate::tests::click(&ctx, &mut app, "Review plan in Coordinator");
+        assert_eq!(app.workspace, Some(crate::workflow::Workspace::Coordinator));
+        assert!(!serde_json::to_string(&app.p)
+            .unwrap()
+            .contains("fictional private question"));
+        crate::tests::click(&ctx, &mut app, "Prepare plan");
+        assert_eq!(app.workspace, Some(crate::workflow::Workspace::Design));
+        assert!(crate::tests::frame(&ctx, &mut app, vec![])
+            .iter()
+            .any(|(t, _)| t == "Link books to shelves"));
     }
     #[test]
     fn chat_to_draft_without_overwrite() {

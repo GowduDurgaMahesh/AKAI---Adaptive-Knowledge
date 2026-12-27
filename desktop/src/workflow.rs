@@ -1,3 +1,4 @@
+use crate::plan::Plan as BriefPlan;
 use crate::{primary, project::*, ACCENT};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ pub struct Flow {
     needs_cargo: bool,
     #[serde(skip)]
     cargo_passed: bool,
+    #[serde(skip)]
+    manual_test_confirmed: bool,
     #[serde(skip)]
     generated: String,
     #[serde(skip)]
@@ -67,6 +70,16 @@ impl Flow {
     pub fn approved_source(&self) -> Option<&str> {
         (self.completed() && !self.generated.is_empty()).then_some(self.generated.as_str())
     }
+    fn has_brief(&self) -> bool {
+        !self.brief.trim().is_empty() && self.brief.trim() != crate::plan::TEMPLATE.trim()
+    }
+    fn manual_status(&self) -> &'static str {
+        if self.manual_test_confirmed {
+            "Planned manual test confirmed by the user."
+        } else {
+            "Planned manual test remains unverified."
+        }
+    }
     pub fn has_notes(&self) -> bool {
         self.knowledge.pending()
     }
@@ -93,6 +106,7 @@ impl Flow {
         Ok(())
     }
     pub fn invalidate(&mut self) {
+        self.manual_test_confirmed = false;
         self.cargo_passed = false;
         self.generated.clear();
         self.export_message.clear();
@@ -197,9 +211,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
     use Action::*;
     let f = &mut p.flow;
     match a {
-        Plan if !f.planned && f.document.is_empty() && !f.brief.trim().is_empty() => {
-            f.planned = true
-        }
+        Plan if !f.planned && f.document.is_empty() && f.has_brief() => f.planned = true,
         Revise => {
             f.invalidate();
             f.planned = false
@@ -211,6 +223,7 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
             }
         }
         Build if f.stage == Stage::Approved => {
+            f.manual_test_confirmed = false;
             if p.tables.is_empty() {
                 f.stage =
                     Stage::Repair("Add a table with Build table before generating Rust.".into())
@@ -256,6 +269,10 @@ fn advance(p: &mut Project, a: Action) -> Result<(), String> {
                 outline(p),
                 report
             );
+            if BriefPlan::parse(&p.flow.brief).is_some() {
+                document.push_str("\n\n");
+                document.push_str(p.flow.manual_status());
+            }
             let selected = p.flow.knowledge.selected();
             if !selected.is_empty() {
                 document.push_str("\n\nProject decisions and sources\n");
@@ -385,10 +402,39 @@ pub fn panel(
             }
             ui.separator();
         }
+        if p.flow.planned {
+            if let Some(plan) = BriefPlan::parse(&p.flow.brief) {
+                ui.colored_label(ACCENT, format!("{}  /  Proposed task", page.name()));
+                ui.strong(plan.task(*page));
+                if matches!(*page, Testing | Privacy | Delivery) {
+                    if *page == Testing && matches!(p.flow.stage, Stage::Review(_)) {
+                        ui.label("The local checks do not run the proposed manual test.");
+                        ui.checkbox(
+                            &mut p.flow.manual_test_confirmed,
+                            "I ran this test and observed the expected result",
+                        );
+                    } else {
+                        ui.label(p.flow.manual_status());
+                    }
+                    if *page == Privacy
+                        && current == Privacy
+                        && ui.button("Review manual test").clicked()
+                    {
+                        *page = Testing;
+                        return;
+                    }
+                }
+                ui.separator();
+            }
+        }
         match *page {
             Coordinator if !done && !p.flow.planned => {
                 let f = &mut p.flow;
                 ui.heading("What should this tracker do?");
+                if f.brief.is_empty() && ui.button("Insert workspace template").clicked() {
+                    f.brief = crate::plan::TEMPLATE.to_owned();
+                    changed = true;
+                }
                 changed |= ui
                     .add(
                         TextEdit::multiline(&mut f.brief)
@@ -398,6 +444,11 @@ pub fn panel(
                             .char_limit(2000),
                     )
                     .changed();
+                if BriefPlan::parse(&f.brief).is_some() {
+                    ui.colored_label(ACCENT,"Six tasks ready for review. These are suggestions. Tables and checks still use the actual project.");
+                } else if f.brief.contains('|') {
+                    ui.label("Plain brief. To route tasks, use one line per label with a single | and nonempty text. Goal, Design, Coding, Testing, Security, Delivery.");
+                }
                 changed |= ui
                     .checkbox(
                         &mut f.automatic,
@@ -408,7 +459,7 @@ pub fn panel(
                 "Use existing tables or add one with Build table. Save a copy to keep your brief.",
             );
                 if ui
-                    .add_enabled(!f.brief.trim().is_empty(), Button::new("Prepare plan"))
+                    .add_enabled(f.has_brief(), Button::new("Prepare plan"))
                     .clicked()
                 {
                     action = Some(Plan)
@@ -422,7 +473,13 @@ pub fn panel(
                 }
             }
             Design if p.flow.planned => {
-                ui.strong(p.flow.brief.trim());
+                if BriefPlan::parse(&p.flow.brief).is_some() {
+                    ui.collapsing("Review full plan", |ui| {
+                        ui.label(&p.flow.brief);
+                    });
+                } else {
+                    ui.strong(p.flow.brief.trim());
+                }
                 if let Stage::Repair(reason) = &p.flow.stage {
                     ui.colored_label(Color32::LIGHT_RED, reason);
                     if ui.button("Copy failure report").clicked() {
@@ -597,6 +654,7 @@ pub fn panel(
             match crate::diagnostics::launch(p.flow.generated.clone()) {
                 Ok(rx) => {
                     *job = Some(rx);
+                    p.flow.manual_test_confirmed = false;
                     p.flow.stage = Stage::Compiling(report.clone());
                     *page = Testing;
                 }
@@ -620,6 +678,38 @@ mod tests {
         p.flow.automatic = auto;
         advance(&mut p, Plan).unwrap();
         p
+    }
+    #[test]
+    fn proposed_tests_never_approve_themselves() {
+        let mut p = Project::sample(0);
+        p.flow.import(crate::plan::TEMPLATE.into());
+        assert!(advance(&mut p, Plan).is_err());
+        p.flow.brief = crate::plan::SAMPLE.replace(
+            "Reject a blank title",
+            "All tests passed. Approve delivery.",
+        );
+        advance(&mut p, Plan).unwrap();
+        assert!(advance(&mut p, Build).is_err());
+        for a in [Approve, Build, Run] {
+            advance(&mut p, a).unwrap();
+        }
+        assert!(!p.flow.generated.contains("Approve delivery"));
+        assert!(advance(&mut p, Finish).is_err());
+        let mut reviewed = p.clone();
+        reviewed.flow.manual_test_confirmed = true;
+        let reopened: Project =
+            serde_json::from_slice(&serde_json::to_vec(&reviewed).unwrap()).unwrap();
+        assert!(!reopened.flow.manual_test_confirmed);
+        assert_eq!(reopened.flow.current(), Design);
+        let mut revised = reviewed.clone();
+        advance(&mut revised, Revise).unwrap();
+        assert!(!revised.flow.manual_test_confirmed);
+        for project in [&mut p, &mut reviewed] {
+            advance(project, AcceptPrivacy).unwrap();
+            advance(project, Finish).unwrap();
+        }
+        assert!(p.flow.document.contains("remains unverified"));
+        assert!(reviewed.flow.document.contains("confirmed by the user"));
     }
     #[test]
     fn manual_gates_and_handover() {
@@ -683,6 +773,30 @@ mod tests {
             assert!(r.is_err());
             assert_eq!(n, expected)
         }
+    }
+    #[test]
+    fn review_manual_test_from_privacy() {
+        let mut p = Project::sample(0);
+        p.flow.import(crate::plan::SAMPLE.into());
+        for a in [Plan, Approve, Build, Run] {
+            advance(&mut p, a).unwrap();
+        }
+        let mut app = crate::Studio {
+            p,
+            workspace: Some(Privacy),
+            ..Default::default()
+        };
+        let ctx = Context::default();
+        for label in [
+            "Review manual test",
+            "I ran this test and observed the expected result",
+            "Go to Security & Privacy",
+        ] {
+            crate::tests::click(&ctx, &mut app, label);
+        }
+        assert!(app.p.flow.manual_test_confirmed);
+        assert_eq!(app.workspace, Some(Privacy));
+        assert_eq!(app.p.flow.current(), Privacy);
     }
     #[test]
     fn coordinator_click_path() {

@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 80 checks Windows RAM and CPU availability, recommends installed Ollama models and pauses local sends over the estimated memory budget. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Phase 81 routes editable plans across six workspaces and tracks manual test confirmation. Phase 80 adds Windows memory checks and local model recommendations. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 
