@@ -1,8 +1,5 @@
 //! Session-only task context. Optional reference lookup uses fixed public chapters.
-use crate::{
-    project::{Kind, Table},
-    ACCENT,
-};
+use crate::project::{Kind, Table};
 use eframe::egui::*;
 
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -155,7 +152,10 @@ impl Knowledge {
     pub fn preview(&self, ui: &mut Ui) {
         let text = self.selected();
         if !text.is_empty() {
-            ui.colored_label(ACCENT, "Decisions and sources for delivery");
+            ui.colored_label(
+                ui.visuals().hyperlink_color,
+                "Decisions and sources for delivery",
+            );
             ui.label(text);
         }
     }
@@ -173,7 +173,10 @@ impl Knowledge {
         }
         let editor = |ui: &mut Ui| {
             if let Some((source, line)) = self.best_line(brief) {
-                ui.colored_label(ACCENT, format!("Brief keyword match  •  {source}"));
+                ui.colored_label(
+                    ui.visuals().hyperlink_color,
+                    format!("Brief keyword match  •  {source}"),
+                );
                 ui.label(line);
             }
             ui.collapsing("Relevant passages from the bundled guide", |ui| {
@@ -245,7 +248,7 @@ impl Knowledge {
                 }
             });
             if let Some(err) = self.error {
-                ui.colored_label(crate::theme::ERROR, err);
+                ui.colored_label(ui.visuals().error_fg_color, err);
             }
             let mut remove = None;
             for (i, n) in self.notes.iter_mut().enumerate() {

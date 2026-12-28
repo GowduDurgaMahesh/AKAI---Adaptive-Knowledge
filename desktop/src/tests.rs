@@ -434,3 +434,41 @@ fn beta_panel_blocks_invalid_data_and_keeps_failed_saves_open() {
     click(&ctx, &mut app, "Save verified copy");
     assert!(app.dirty && !app.error.is_empty() && app.dialog.is_some());
 }
+
+#[test]
+fn clock_switches_open_studio_without_changing_project() {
+    let ctx = Context::default();
+    let mut app = Studio::default();
+    let before = app.p.save_bytes().unwrap();
+    for hour in [17u32, 18, 23, 0, 5, 6] {
+        ctx.data_mut(|data| data.insert_temp(Id::new("test-local-hour"), hour));
+        let night = !(6..18).contains(&hour);
+        for page in std::iter::once(None).chain(workflow::WORKSPACES.into_iter().map(Some)) {
+            app.workspace = page;
+            let out = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(820., 560.))),
+                    ..Default::default()
+                },
+                |c| app.ui(c),
+            );
+            assert_eq!(ctx.style().visuals.dark_mode, night);
+            let mut lime = false;
+            for cp in ctx.tessellate(out.shapes, out.pixels_per_point) {
+                if let epaint::Primitive::Mesh(m) = cp.primitive {
+                    for vertex in m.vertices {
+                        let c = vertex.color;
+                        lime |= c == theme::LIME;
+                        if night {
+                            assert!(c.r() == c.g() && c.g() == c.b(), "{page:?} {c:?}");
+                        }
+                    }
+                }
+            }
+            if !night && page.is_none() {
+                assert!(lime);
+            }
+        }
+    }
+    assert_eq!(app.p.save_bytes().unwrap(), before);
+}

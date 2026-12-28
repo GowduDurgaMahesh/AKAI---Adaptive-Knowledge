@@ -1,6 +1,12 @@
 use super::*;
-use theme::{EDGE as LINE, INK, LIME, PAPER as CANVAS};
-const SUB: Color32 = Color32::from_rgb(73, 79, 62);
+
+fn secondary(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_gray(194)
+    } else {
+        Color32::from_rgb(73, 79, 62)
+    }
+}
 pub fn style(ctx: &Context, compact: bool) {
     let mut style = (*ctx.style()).clone();
     style.spacing.item_spacing = if compact {
@@ -9,7 +15,7 @@ pub fn style(ctx: &Context, compact: bool) {
         vec2(10., 10.)
     };
     style.spacing.button_padding = if compact { vec2(9., 6.) } else { vec2(13., 8.) };
-    style.visuals = theme::visuals();
+    style.visuals = theme::scheduled(ctx);
     for (kind, size) in [
         (TextStyle::Body, if compact { 14. } else { 16. }),
         (TextStyle::Button, if compact { 14. } else { 15. }),
@@ -28,22 +34,30 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
             rect,
             8,
             if selected {
-                INK
+                ui.visuals().text_color()
             } else {
-                Color32::from_white_alpha(132)
+                Color32::from_white_alpha(if ui.visuals().dark_mode { 30 } else { 132 })
             },
         );
     }
-    let detail = if selected { LIME } else { INK };
+    let detail = if selected {
+        if ui.visuals().dark_mode {
+            Color32::BLACK
+        } else {
+            theme::LIME
+        }
+    } else {
+        ui.visuals().text_color()
+    };
     if current {
         painter.circle_filled(pos2(rect.right() - 10., rect.center().y), 3., detail);
     }
     let color = if selected {
-        Color32::WHITE
+        ui.visuals().window_fill
     } else if current {
-        ACCENT
+        ui.visuals().hyperlink_color
     } else {
-        INK
+        ui.visuals().text_color()
     };
     let mut x = rect.left() + 9.;
     if prefix == "✦" {
@@ -111,10 +125,14 @@ impl Studio {
                 .show_separator_line(false)
                 .exact_width(if compact { 205. } else { 242. })
                 .resizable(false)
-                .frame(Frame::NONE.fill(CANVAS).inner_margin(Margin {
-                    right: 32,
-                    ..Margin::same(if compact { 12 } else { 16 })
-                }))
+                .frame(
+                    Frame::NONE
+                        .fill(ctx.style().visuals.panel_fill)
+                        .inner_margin(Margin {
+                            right: 32,
+                            ..Margin::same(if compact { 12 } else { 16 })
+                        }),
+                )
                 .show(ctx, |ui| {
                     theme::liquid(
                         ui,
@@ -125,22 +143,28 @@ impl Studio {
                         )),
                     );
                     ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
-                        Color32::from_black_alpha(45);
+                        if ui.visuals().dark_mode {
+                            Color32::from_white_alpha(48)
+                        } else {
+                            Color32::from_black_alpha(45)
+                        };
                     ui.spacing_mut().item_spacing.y = if compact { 3. } else { 5. };
                     let h = if compact { 27. } else { 34. };
                     ui.horizontal(|ui| {
                         logo(ui);
                         ui.label(RichText::new("AKAI").size(24.).strong());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(RichText::new("BETA").small().color(SUB));
+                            ui.label(RichText::new("BETA").small().color(secondary(ui)));
                         });
                     });
                     ui.add_space(if compact { 3. } else { 10. });
                     if ui
                         .add_sized(
                             [ui.available_width(), h + 4.],
-                            Button::new(RichText::new("+   New project").color(Color32::WHITE))
-                                .fill(INK),
+                            Button::new(
+                                RichText::new("+   New project").color(ui.visuals().window_fill),
+                            )
+                            .fill(ui.visuals().text_color()),
                         )
                         .clicked()
                     {
@@ -151,7 +175,7 @@ impl Studio {
                         self.workspace = None;
                     }
                     ui.separator();
-                    ui.label(RichText::new("WORKSPACES").small().color(SUB));
+                    ui.label(RichText::new("WORKSPACES").small().color(secondary(ui)));
                     for (i, page) in workflow::WORKSPACES.iter().copied().enumerate() {
                         if item(
                             ui,
@@ -166,7 +190,7 @@ impl Studio {
                         }
                     }
                     ui.separator();
-                    ui.label(RichText::new("TABLES").small().color(SUB));
+                    ui.label(RichText::new("TABLES").small().color(secondary(ui)));
                     if ui
                         .add_sized([ui.available_width(), h], Button::new("+   Build table"))
                         .clicked()
@@ -198,7 +222,7 @@ impl Studio {
         TopBottomPanel::top("project-bar")
             .frame(
                 Frame::NONE
-                    .fill(CANVAS)
+                    .fill(ctx.style().visuals.panel_fill)
                     .inner_margin(if compact { 10 } else { 16 }),
             )
             .show(ctx, |ui| {
@@ -215,7 +239,7 @@ impl Studio {
                         self.hide_nav = !self.hide_nav;
                     }
                     if !compact {
-                        ui.label(RichText::new("PROJECT").small().color(SUB));
+                        ui.label(RichText::new("PROJECT").small().color(secondary(ui)));
                     }
                     let mut name = self.p.name.clone();
                     let width = (ui.available_width() - 260.).clamp(108., 320.);
@@ -257,13 +281,21 @@ impl Studio {
                 });
             });
         TopBottomPanel::bottom("status")
-            .frame(Frame::NONE.fill(theme::MIST).inner_margin(8))
+            .frame(
+                Frame::NONE
+                    .fill(ctx.style().visuals.faint_bg_color)
+                    .inner_margin(8),
+            )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(if self.dirty { "Unsaved" } else { "Local" })
                             .small()
-                            .color(if self.dirty { theme::WARN } else { ACCENT }),
+                            .color(if self.dirty {
+                                ui.visuals().warn_fg_color
+                            } else {
+                                ui.visuals().hyperlink_color
+                            }),
                     );
                     if ui.small_button("Project check").clicked() {
                         self.dialog = Some(Dialog::Check(
@@ -272,8 +304,11 @@ impl Studio {
                         ));
                     }
                     ui.separator();
-                    ui.add(Label::new(RichText::new(&self.notice).small().color(SUB)).truncate())
-                        .on_hover_text(&self.notice);
+                    ui.add(
+                        Label::new(RichText::new(&self.notice).small().color(secondary(ui)))
+                            .truncate(),
+                    )
+                    .on_hover_text(&self.notice);
                 });
             });
     }
@@ -281,14 +316,14 @@ impl Studio {
 fn logo(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(30., 30.), Sense::hover());
     let p = ui.painter();
-    p.rect_filled(r, 9, INK);
+    p.rect_filled(r, 9, ui.visuals().text_color());
     let c = r.center();
     for j in 0..4 {
         let a = Vec2::angled(j as f32 * std::f32::consts::FRAC_PI_2);
         let b = vec2(-a.y, a.x);
         p.add(Shape::convex_polygon(
             vec![c, c + a * 3. + b * 3., c + a * 11., c + a * 3. - b * 3.],
-            Color32::WHITE,
+            ui.visuals().window_fill,
             Stroke::NONE,
         ));
     }
@@ -298,11 +333,15 @@ pub fn step_bar(ui: &mut Ui, step: usize, done: bool) {
     let dx = (r.width() + 5.) / 6.;
     for j in 0..6 {
         let color = if done || j + 1 < step {
-            INK
+            ui.visuals().text_color()
         } else if j + 1 == step {
-            LIME
+            if ui.visuals().dark_mode {
+                Color32::from_gray(166)
+            } else {
+                theme::LIME
+            }
         } else {
-            LINE
+            ui.visuals().window_stroke.color
         };
         ui.painter().rect_filled(
             Rect::from_min_size(r.min + vec2(j as f32 * dx, 0.), vec2(dx - 5., 4.)),
@@ -320,7 +359,7 @@ pub fn ribbon(ui: &Ui) -> f32 {
     }
     let center = pos2(start + width * 0.55, r.top() + 30.);
     for (offset, radius) in [(-58., 12.), (-18., 29.), (29., 17.)] {
-        theme::orb(ui.painter(), center + vec2(offset, 29. - radius), radius);
+        theme::orb(ui, center + vec2(offset, 29. - radius), radius);
     }
     start - r.left() - 12.
 }

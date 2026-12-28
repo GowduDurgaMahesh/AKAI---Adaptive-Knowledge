@@ -33,11 +33,11 @@ use std::{path::PathBuf, time::Instant};
 use Kind::*;
 #[path = "../templates/theme.rs"]
 mod theme;
-use theme::GREEN as ACCENT;
+
 fn primary(ui: &mut Ui, s: &str) -> bool {
     ui.add(
-        Button::new(RichText::new(s).color(Color32::WHITE).strong())
-            .fill(theme::INK)
+        Button::new(RichText::new(s).color(ui.visuals().window_fill).strong())
+            .fill(ui.visuals().text_color())
             .min_size(vec2(110., 34.)),
     )
     .clicked()
@@ -202,7 +202,7 @@ impl Studio {
             ui.weak(preview.version.file.display().to_string());
             if preview.skipped > 0 {
                 ui.colored_label(
-                    crate::theme::WARN,
+                    ui.visuals().warn_fg_color,
                     format!(
                         "Skipped {} unreadable newer versions. Review this older copy.",
                         preview.skipped
@@ -372,7 +372,7 @@ impl Studio {
         shell::style(ctx, compact);
         self.shell(ctx, compact);
         CentralPanel::default()
-            .frame(Frame::NONE.fill(theme::PAPER).inner_margin(if compact{12}else{22}))
+            .frame(Frame::NONE.fill(ctx.style().visuals.panel_fill).inner_margin(if compact{12}else{22}))
             .show(ctx, |ui| {
                 if self.show_chat {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty(),self.p.tables.is_empty() && !self.p.flow.has_notes()) {
@@ -446,7 +446,7 @@ impl Studio {
                     return;
                 };
                 Frame::NONE
-                    .fill(theme::MIST)
+                    .fill(ui.visuals().faint_bg_color)
                     .corner_radius(14)
                     .inner_margin(19)
                     .show(ui, |ui| {
@@ -520,7 +520,7 @@ impl Studio {
                             for f in &t.fields {
                                 ui.allocate_ui_with_layout(vec2(width,24.),Layout::left_to_right(Align::Center),|ui|{
                                     ui.set_min_width(width);
-                                    ui.add(Label::new(RichText::new(&f.name).strong().color(ACCENT)).truncate()).on_hover_text(&f.name);
+                                    ui.add(Label::new(RichText::new(&f.name).strong().color(ui.visuals().hyperlink_color)).truncate()).on_hover_text(&f.name);
                                 });
                             }
                             for (col,(total,missing)) in t.columns.iter().zip(&self.pages.totals){
@@ -540,8 +540,8 @@ impl Studio {
                                         ui.weak("—");
                                     } else if f.kind==Done{
                                         let yes=v=="true";
-                                        Frame::NONE.fill(if yes{theme::LIME}else{theme::MIST}).corner_radius(12).inner_margin(Margin::symmetric(10,3)).show(ui,|ui|{
-                                            ui.label(RichText::new(s).size(14.).color(if yes{theme::INK}else{theme::GREEN}));
+                                        Frame::NONE.fill(if yes{if ui.visuals().dark_mode{Color32::from_gray(230)}else{theme::LIME}}else{ui.visuals().faint_bg_color}).corner_radius(12).inner_margin(Margin::symmetric(10,3)).show(ui,|ui|{
+                                            ui.label(RichText::new(s).size(14.).color(if yes{Color32::BLACK}else{ui.visuals().hyperlink_color}));
                                         });
                                     } else if let Link(j) = f.kind {
                                         if ui.link(s).clicked() {
@@ -584,7 +584,7 @@ impl Studio {
                             ui.label(format!("Workflow stage · {}",self.p.flow.current().name()));
                             match result {
                                 Ok(len)=>{ui.label(format!("Project data valid · {len} of 8,000,000 bytes"));},
-                                Err(reason)=>{ui.colored_label(crate::theme::ERROR,reason.as_str());}
+                                Err(reason)=>{ui.colored_label(ui.visuals().error_fg_color,reason.as_str());}
                             }
                             ui.label(if self.dirty {"Unsaved changes"} else if self.history.group.is_some() {"Local version in history"} else {"In memory only"});
                             ui.label(if self.history.enabled {"Automatic recovery on"}else{"Automatic recovery off"});
@@ -619,7 +619,7 @@ impl Studio {
                         }
                         Dialog::Start=>{
                             if self.dirty || self.p.flow.has_notes(){
-                                ui.colored_label(crate::theme::WARN,"Choosing a new project clears temporary notes and unsaved changes.");
+                                ui.colored_label(ui.visuals().warn_fg_color,"Choosing a new project clears temporary notes and unsaved changes.");
                                 if self.dirty && ui.button("Save current project first").clicked(){
                                     if let Err(e)=self.save(){self.error=e}
                                 }
@@ -866,7 +866,7 @@ impl Studio {
                         }
                     });
                 if !self.error.is_empty() {
-                    ui.colored_label(crate::theme::ERROR, &self.error);
+                    ui.colored_label(ui.visuals().error_fg_color, &self.error);
                 }
                 if ui.button(if matches!(dialog,Dialog::Check(..)) {"Close"} else {"Cancel"}).clicked() {
                     close = true

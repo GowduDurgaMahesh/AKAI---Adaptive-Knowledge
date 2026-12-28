@@ -268,7 +268,7 @@ impl Editor {
                 ui.label(format!("Proposed  ·  {}", col.describe(t)));
                 let (sum, missing) = col.calc.total(t.rows.iter().map(|r| r.values.as_slice()));
                 ui.colored_label(
-                    crate::ACCENT,
+                    ui.visuals().hyperlink_color,
                     format!(
                         "All {} rows  ·  Total {sum}  ·  {missing} missing",
                         t.rows.len()
@@ -301,7 +301,7 @@ impl Editor {
             self.review = false;
         }
         if !self.error.is_empty() {
-            ui.colored_label(crate::theme::ERROR, &self.error);
+            ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
         false
     }

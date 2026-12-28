@@ -8,8 +8,76 @@ pub const EDGE: Color32 = Color32::from_rgb(210, 214, 204);
 pub const GREEN: Color32 = Color32::from_rgb(61, 82, 4);
 pub const ERROR: Color32 = Color32::from_rgb(161, 36, 25);
 pub const WARN: Color32 = Color32::from_rgb(127, 71, 0);
-pub fn visuals() -> Visuals {
+
+// The Windows desktop follows the system's local civil time, including time-zone changes.
+#[cfg(windows)]
+fn clock() -> (u32, u32) {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLocalTime(time: *mut [u16; 8]);
+    }
+    let mut time = [0u16; 8];
+    // SAFETY: SYSTEMTIME is eight consecutive WORDs, written synchronously.
+    unsafe { GetLocalTime(&mut time) };
+    (time[4].into(), time[6].into())
+}
+#[cfg(unix)]
+fn clock() -> (u32, u32) {
+    let mut tm = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: localtime_r writes to our private buffer. Only read it on success.
+    unsafe {
+        let now = libc::time(std::ptr::null_mut());
+        if libc::localtime_r(&now, tm.as_mut_ptr()).is_null() {
+            return (12, 0);
+        }
+        let t = tm.assume_init();
+        (t.tm_hour as u32, t.tm_sec as u32)
+    }
+}
+pub fn scheduled(ctx: &Context) -> Visuals {
+    let (hour, second) = clock();
+    #[cfg(test)]
+    let hour = ctx
+        .data(|data| data.get_temp::<u32>(Id::new("test-local-hour")))
+        .unwrap_or(hour);
+    // Idle windows also pick up clock changes, without a continuous animation loop.
+    ctx.request_repaint_after(std::time::Duration::from_secs((60 - second.min(59)).into()));
+    visuals(hour)
+}
+pub fn visuals(hour: u32) -> Visuals {
     let mut v = Visuals::light();
+    if !(6..18).contains(&hour) {
+        let gray = Color32::from_gray;
+        v = Visuals::dark();
+        v.panel_fill = gray(19);
+        v.window_fill = gray(29);
+        v.extreme_bg_color = gray(11);
+        v.faint_bg_color = gray(34);
+        v.code_bg_color = gray(39);
+        v.hyperlink_color = gray(221);
+        v.warn_fg_color = gray(234);
+        v.error_fg_color = Color32::WHITE;
+        v.selection.bg_fill = gray(82);
+        v.selection.stroke = Stroke::new(1_f32, gray(248));
+        v.window_corner_radius = 14.into();
+        v.window_stroke = Stroke::new(1_f32, gray(86));
+        for (w, bg, line) in [
+            (&mut v.widgets.noninteractive, 19, 66),
+            (&mut v.widgets.inactive, 44, 78),
+            (&mut v.widgets.hovered, 63, 174),
+            (&mut v.widgets.active, 78, 243),
+            (&mut v.widgets.open, 64, 181),
+        ] {
+            w.bg_fill = gray(bg);
+            w.weak_bg_fill = gray(bg);
+            w.corner_radius = 8.into();
+            w.bg_stroke = Stroke::new(1_f32, gray(line));
+            w.fg_stroke.color = gray(243);
+        }
+        v.text_cursor.stroke.color = gray(245);
+        return v;
+    }
+    v.text_cursor.stroke.color = INK;
     v.panel_fill = PAPER;
     v.window_fill = Color32::WHITE;
     v.extreme_bg_color = MIST;
@@ -41,7 +109,9 @@ pub fn visuals() -> Visuals {
     }
     v
 }
-pub fn orb(p: &Painter, c: Pos2, r: f32) {
+pub fn orb(ui: &Ui, c: Pos2, r: f32) {
+    let p = ui.painter();
+    let night = ui.visuals().dark_mode;
     // Offset the highlight towards the upper right. Each ring shares its vertices.
     let mut m = Mesh::default();
     const N: u32 = 32;
@@ -59,7 +129,11 @@ pub fn orb(p: &Painter, c: Pos2, r: f32) {
         for j in 0..N {
             m.colored_vertex(
                 center + Vec2::angled(std::f32::consts::TAU * j as f32 / N as f32) * r * scale,
-                Color32::from_rgb(color[0], color[1], color[2]),
+                if night {
+                    Color32::from_gray([255, 207, 123, 74, 87][i])
+                } else {
+                    Color32::from_rgb(color[0], color[1], color[2])
+                },
             );
             if i > 0 {
                 let a = (i as u32 - 1) * N + j;
@@ -99,11 +173,15 @@ pub fn liquid(ui: &Ui, view: Id) {
     for j in 0..=56 {
         let t = j as f32 / 56.;
         let y = r.top() + t * r.height();
-        let color = Color32::from_rgb(
-            222 - (24. * t) as u8,
-            244 - (18. * t) as u8,
-            (57. * (1. - t).powi(5)) as u8,
-        );
+        let color = if ui.visuals().dark_mode {
+            Color32::from_gray(48 - (20. * t) as u8)
+        } else {
+            Color32::from_rgb(
+                222 - (24. * t) as u8,
+                244 - (18. * t) as u8,
+                (57. * (1. - t).powi(5)) as u8,
+            )
+        };
         m.colored_vertex(pos2(r.left(), y), color);
         m.colored_vertex(pos2(right + edge(t, age), y), color);
         let a = j * 2;
@@ -121,12 +199,36 @@ pub fn liquid(ui: &Ui, view: Id) {
         (0.17, 0.013, 0.113),
         (0.83, 0.01, 0.127),
     ] {
-        orb(p, pos2(x + w * dx, y - w * dy), w * radius);
+        orb(ui, pos2(x + w * dx, y - w * dy), w * radius);
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn automatic_local_schedule() {
+        for hour in 0..24 {
+            let v = visuals(hour);
+            assert_eq!(v.dark_mode, hour <= 5 || hour >= 18);
+            if v.dark_mode {
+                for c in [
+                    v.panel_fill,
+                    v.window_fill,
+                    v.selection.bg_fill,
+                    v.warn_fg_color,
+                    v.error_fg_color,
+                    v.hyperlink_color,
+                    v.text_color(),
+                    v.text_cursor.stroke.color,
+                ] {
+                    assert_eq!(c.r(), c.g());
+                    assert_eq!(c.r(), c.b());
+                }
+            } else {
+                assert_eq!(v.selection.bg_fill, LIME);
+            }
+        }
+    }
     #[test]
     fn wave_pulls_inward_and_settles_inside_panel() {
         assert!(edge(0.5, 0.22) < -30.);
@@ -140,7 +242,7 @@ mod tests {
     }
     #[test]
     fn light_surfaces_keep_ink_and_status_text_legible() {
-        let v = visuals();
+        let v = visuals(12);
         assert!(!v.dark_mode);
         let lum = |c: Color32| {
             let [r, g, b, _] = Rgba::from(c).to_array();

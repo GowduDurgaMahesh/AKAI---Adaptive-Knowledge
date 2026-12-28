@@ -79,7 +79,7 @@ Practice,Machine learning,10,false
 
 ## Navigating the desktop · Phase 86
 
-The black highlight on the lime sidebar marks the page you are viewing. Its curved edge ripples briefly when you switch views. New tracker exports share the light palette and motion. A dot marks the current workflow step. You can inspect other workspaces without advancing the project. The six segments above the workspace show your position in the workflow.
+AKAI and newly exported trackers use the local computer clock. From 06:00 to 17:59 the sidebar is lime with a black selection. From 18:00 to 05:59 the interface uses vintage black and white with a silver selection. The change happens automatically, including while the app is open, without changing your project. Its curved edge ripples briefly when you switch views. A dot marks the current workflow step. You can inspect other workspaces without advancing the project. The six segments above the workspace show your position in the workflow.
 
 - Select **Hide sidebar** or press **Ctrl+B** for more space. **Show sidebar** brings back the workspace and table list. History and saving stay in the top bar.
 - Press **Ctrl+F** in a table to search stored values, linked labels and calculated results. Select **Clear** to show all rows again. Calculated totals always include all rows.

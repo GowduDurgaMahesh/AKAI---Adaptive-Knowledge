@@ -329,7 +329,7 @@ impl Editor {
             c.summary(ui, p, false);
             if undo.is_some() {
                 ui.colored_label(
-                    crate::theme::WARN,
+                    ui.visuals().warn_fg_color,
                     "Applying replaces your previous undo option.",
                 );
             }
@@ -350,7 +350,7 @@ impl Editor {
             self.edit(ui, p)
         }
         if !self.error.is_empty() {
-            ui.colored_label(crate::theme::ERROR, &self.error);
+            ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
         false
     }

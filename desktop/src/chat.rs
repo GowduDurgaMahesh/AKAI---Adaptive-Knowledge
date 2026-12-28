@@ -378,7 +378,7 @@ impl Chat {
         ui.ctx().request_repaint_after(Duration::from_secs(3));
         ui.label(hardware.summary());
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Ollama  •  This computer").color(crate::ACCENT));
+            ui.label(RichText::new("Ollama  •  This computer").color(ui.visuals().hyperlink_color));
             if ui
                 .add_enabled(
                     self.scan.is_none() && self.local.waiting.is_none(),
@@ -393,7 +393,7 @@ impl Chat {
             }
         });
         if let Some(e) = self.scan_error {
-            ui.colored_label(crate::theme::ERROR, e);
+            ui.colored_label(ui.visuals().error_fg_color, e);
         }
         if self.models.is_empty() {
             if self.scan.is_none() {
@@ -443,7 +443,7 @@ impl Chat {
             crate::hardware::Hardware::estimate(bytes, !self.standard)
         ));
         if let Err(reason) = hardware.check(bytes, !self.standard) {
-            ui.colored_label(crate::theme::WARN, reason);
+            ui.colored_label(ui.visuals().warn_fg_color, reason);
         }
     }
     pub fn panel(&mut self, ui: &mut Ui, can_import: bool, blank: bool) -> Option<Draft> {
@@ -474,7 +474,7 @@ impl Chat {
             if online {
                 ui.label(
                     RichText::new("OpenRouter  •  Nemotron 3.5 Lightning  •  Free route only")
-                        .color(crate::ACCENT),
+                        .color(ui.visuals().hyperlink_color),
                 );
                 ui.label("Standard cloud chat shares your message and up to three cloud exchanges with OpenRouter and its provider. No local chat or tracker records are attached.");
             } else {
@@ -498,7 +498,7 @@ impl Chat {
                                         match crate::assistant::preview(input, answer) {
                                             Ok(p) => draft = Some(Draft::Workflow(Box::new(p))),
                                             Err(e) => {
-                                                ui.colored_label(crate::theme::ERROR, e);
+                                                ui.colored_label(ui.visuals().error_fg_color, e);
                                             }
                                         }
                                     }
@@ -516,13 +516,13 @@ impl Chat {
                 } else if let Some((_, answer)) = s.history.last() {
                     let structured = crate::plan::Plan::parse(answer).is_some();
                     if structured {
-                        ui.colored_label(crate::ACCENT,"Six workspace tasks detected. Review before using them. Import adds this text to the project.");
+                        ui.colored_label(ui.visuals().hyperlink_color,"Six workspace tasks detected. Review before using them. Import adds this text to the project.");
                     } else if s.mode == Mode::Plan {
                         ui.label("No complete plan detected. Edit the text in Coordinator or keep it as a plain brief.");
                     }
                     if sensitive(&json!([{"content":answer}]), &self.key) {
                         ui.colored_label(
-                            crate::theme::WARN,
+                            ui.visuals().warn_fg_color,
                             "Possible key in reply. Import blocked.",
                         );
                     } else if s.mode == Mode::Calc {
@@ -564,11 +564,19 @@ impl Chat {
             for (q, a) in &s.history {
                 ui.separator();
                 for (author, body, fill) in [
-                    ("You", q, Color32::from_rgb(241, 249, 189)),
+                    (
+                        "You",
+                        q,
+                        if ui.visuals().dark_mode {
+                            Color32::from_gray(51)
+                        } else {
+                            Color32::from_rgb(241, 249, 189)
+                        },
+                    ),
                     (
                         if online { "Nemotron" } else { "Ollama" },
                         a,
-                        crate::theme::MIST,
+                        ui.visuals().faint_bg_color,
                     ),
                 ] {
                     Frame::NONE
@@ -577,7 +585,7 @@ impl Chat {
                         .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.colored_label(crate::ACCENT, author);
+                            ui.colored_label(ui.visuals().hyperlink_color, author);
                             ui.add(Label::new(body.as_str()).wrap().selectable(true));
                         });
                 }
@@ -674,7 +682,7 @@ impl Chat {
                     .clicked();
             });
             if let Some(e) = s.error {
-                ui.colored_label(crate::theme::ERROR, e);
+                ui.colored_label(ui.visuals().error_fg_color, e);
             }
         };
         scroll.show(ui, content);

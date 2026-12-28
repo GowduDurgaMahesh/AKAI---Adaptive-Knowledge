@@ -166,7 +166,7 @@ impl Editor {
                 Ok(batch) => {
                     ui.label(format!("{} new empty tables in {}. Existing tables and records stay unchanged. Applying resets prior approvals and test results.",batch.len(),p.name));
                     for t in &batch {
-                        ui.colored_label(crate::ACCENT, &t.name);
+                        ui.colored_label(ui.visuals().hyperlink_color, &t.name);
                         for (i, f) in t.fields.iter().enumerate() {
                             let kind = match f.kind {
                                 Text => "Text".into(),
@@ -201,7 +201,7 @@ impl Editor {
             }
         }
         if !self.error.is_empty() {
-            ui.colored_label(crate::theme::ERROR, &self.error);
+            ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
         false
     }

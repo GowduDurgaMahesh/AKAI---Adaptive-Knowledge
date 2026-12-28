@@ -232,7 +232,7 @@ impl Editor {
             }
             if c.conflicts > 0 {
                 ui.colored_label(
-                    crate::theme::WARN,
+                    ui.visuals().warn_fg_color,
                     "Blocked. Adjust limits or correct the affected records.",
                 );
             } else if crate::primary(ui, "Approve Rust rule") {
@@ -246,7 +246,7 @@ impl Editor {
             self.error = "Project changed. Review again.".into()
         }
         if !self.error.is_empty() {
-            ui.colored_label(crate::theme::ERROR, &self.error);
+            ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
         false
     }

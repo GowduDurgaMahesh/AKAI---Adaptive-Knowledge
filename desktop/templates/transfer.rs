@@ -380,7 +380,7 @@ impl Panel {
             }
         }
         if !self.error.is_empty() {
-            ui.colored_label(crate::theme::ERROR, &self.error);
+            ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
         None
     }

@@ -61,7 +61,7 @@ impl App {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.status = "Apply or cancel this edit before closing.".into();
         }
-        ctx.set_visuals(theme::visuals());
+        ctx.set_visuals(theme::scheduled(ctx));
         TopBottomPanel::bottom("status").show(ctx, |ui| {
             ui.label(&self.status);
             ui.weak(self.dir.display().to_string());
@@ -69,13 +69,19 @@ impl App {
         SidePanel::left("nav")
             .show_separator_line(false)
             .exact_width(190.)
-            .frame(Frame::NONE.fill(theme::PAPER).inner_margin(Margin {
-                right: 32,
-                ..Margin::same(10)
-            }))
+            .frame(
+                Frame::NONE
+                    .fill(ctx.style().visuals.panel_fill)
+                    .inner_margin(Margin {
+                        right: 32,
+                        ..Margin::same(10)
+                    }),
+            )
             .show(ctx, |ui| {
                 theme::liquid(ui, Id::new(self.active));
-                ui.visuals_mut().selection.bg_fill = Color32::WHITE;
+                if !ui.visuals().dark_mode {
+                    ui.visuals_mut().selection.bg_fill = Color32::WHITE;
+                }
                 ui.add_space(14.);
                 ui.heading(schema::TITLE);
                 ui.separator();
@@ -98,7 +104,7 @@ impl App {
         let t = &TABLES[i];
         CentralPanel::default().show(ctx, |ui| {
             ui.add_space(12.);
-            ui.heading(RichText::new(t.title).color(theme::INK));
+            ui.heading(RichText::new(t.title).color(ui.visuals().text_color()));
             if self.blocked {
                 ui.heading("Recovery");
                 ui.label("Editing is paused. Earlier snapshots stay on this computer.");

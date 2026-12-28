@@ -1,5 +1,5 @@
 use crate::plan::Plan as BriefPlan;
-use crate::{primary, project::*, ACCENT};
+use crate::{primary, project::*};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 
@@ -426,7 +426,7 @@ pub fn panel(
         } else {
             format!("Step {step} of 6    /    {}", current.name())
         })
-        .color(ACCENT),
+        .color(ui.visuals().hyperlink_color),
     );
     crate::shell::step_bar(ui, step, done);
     let scroll = ScrollArea::vertical().id_salt(("page", *page));
@@ -441,7 +441,10 @@ pub fn panel(
         }
         if p.flow.planned {
             if let Some(plan) = BriefPlan::parse(&p.flow.brief) {
-                ui.colored_label(ACCENT, format!("{}  /  Proposed task", page.name()));
+                ui.colored_label(
+                    ui.visuals().hyperlink_color,
+                    format!("{}  /  Proposed task", page.name()),
+                );
                 ui.strong(plan.task(*page));
                 if matches!(*page, Testing | Privacy | Delivery) {
                     if *page == Testing
@@ -485,7 +488,7 @@ pub fn panel(
                     )
                     .changed();
                 if BriefPlan::parse(&f.brief).is_some() {
-                    ui.colored_label(ACCENT,"Six tasks ready for review. These are suggestions. Tables and checks still use the actual project.");
+                    ui.colored_label(ui.visuals().hyperlink_color,"Six tasks ready for review. These are suggestions. Tables and checks still use the actual project.");
                 } else if f.brief.contains('|') {
                     ui.label("Plain brief. To route tasks, use one line per label with a single | and nonempty text. Goal, Design, Coding, Testing, Security, Delivery.");
                 }
@@ -536,10 +539,10 @@ pub fn panel(
                 if let Err(problem) =
                     crate::review::check(p, &p.flow.brief, &p.flow.knowledge.selected())
                 {
-                    ui.colored_label(crate::theme::ERROR, problem);
+                    ui.colored_label(ui.visuals().error_fg_color, problem);
                 }
                 if let Stage::Repair(reason) = &p.flow.stage {
-                    ui.colored_label(crate::theme::ERROR, reason);
+                    ui.colored_label(ui.visuals().error_fg_color, reason);
                     if ui.button("Copy failure report").clicked() {
                         ui.ctx().copy_text(reason.clone());
                     }
