@@ -1,3 +1,26 @@
+// Delegate to cover dynamically created controls and retain native keyboard activation.
+function buttonFeedback(){
+  if(!document.body)return
+  function wave(event){
+    const button=event.target.closest('button:enabled:not(#send)')
+    if(!button||button.closest('#surface')||button.hasAttribute('data-save-state')||
+       matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const box=button.getBoundingClientRect()
+    const pointer=event.type==='pointerdown'
+    button.style.setProperty('--wave-x',(pointer?event.clientX-box.left:box.width/2)+'px')
+    button.style.setProperty('--wave-y',(pointer?event.clientY-box.top:box.height/2)+'px')
+    button.style.setProperty('--diameter',2*Math.hypot(box.width,box.height)+'px')
+    button.removeAttribute('data-wave')
+    void button.offsetWidth
+    button.setAttribute('data-wave','')
+  }
+  document.addEventListener('pointerdown',e=>{if(e.button===0&&e.isPrimary)wave(e)})
+  document.addEventListener('click',e=>{if(e.detail===0)wave(e)})
+  document.addEventListener('animationend',e=>{
+    if(e.animationName==='akai-wave')e.target.removeAttribute('data-wave')
+  })
+}
+if(typeof window!=="undefined")buttonFeedback()
 // The brief selects defaults. Only reviewed field definitions enter the output.
 function trackerDraft(text){
   const patterns=[
@@ -450,7 +473,7 @@ function trackerClock(){
 }
 function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+buttonFeedback.toString()+')();('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
 }
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
