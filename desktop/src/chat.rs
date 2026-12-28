@@ -32,19 +32,24 @@ fn free(catalog: &Value) -> bool {
 enum Mode {
     #[default]
     Chat,
+    Workflow,
+    Rust,
     Plan,
     Schema,
     Rule,
     Calc,
 }
 pub enum Draft {
+    Workflow(Box<crate::Project>),
     Brief(String),
     Schema(String),
     Rule(String),
     Calc(String),
 }
 fn messages(input: &str, history: &[(String, String)], mode: Mode) -> Value {
-    let prompt = if mode == Mode::Calc {
+    let prompt = if mode == Mode::Rust {
+        crate::assistant::RUST
+    } else if mode == Mode::Calc {
         crate::calc::PROMPT
     } else if mode == Mode::Rule {
         crate::rules::PROMPT
@@ -130,6 +135,8 @@ fn request(key: String, body: Value) -> Reply {
 }
 #[derive(Default)]
 struct Session {
+    proposal: Option<(Mode, String, String)>,
+    lifetime: std::sync::Arc<()>,
     input: String,
     mode: Mode,
     history: Vec<(String, String)>,
@@ -156,6 +163,11 @@ impl Session {
         let Some(rx) = &self.waiting else { return };
         match rx.try_recv() {
             Ok(Ok(answer)) => {
+                if matches!(self.mode, Mode::Workflow | Mode::Rust) {
+                    self.proposal = Some((self.mode, std::mem::take(&mut self.input), answer));
+                    self.waiting = None;
+                    return;
+                }
                 self.history.push((std::mem::take(&mut self.input), answer));
                 if self.history.len() > 3 {
                     self.history.remove(0);
@@ -256,6 +268,76 @@ impl Chat {
         messages(s.input.trim(), prior, s.mode)
     }
     fn start(&mut self, ctx: Context) {
+        let s = if self.online {
+            &mut self.cloud
+        } else {
+            &mut self.local
+        };
+        if matches!(s.mode, Mode::Workflow | Mode::Rust) {
+            let online = self.online;
+            let key = self.key.trim().to_owned();
+            let input = s.input.trim().to_owned();
+            if online && (key.len() < 12 || !key.bytes().all(|c| c.is_ascii_graphic())) {
+                s.error = Some("Enter a valid OpenRouter key.");
+                return;
+            }
+            if input.is_empty()
+                || input.chars().count() > 1000
+                || crate::review::credential(&input)
+                || (!key.is_empty() && input.contains(&key))
+            {
+                s.error = Some("Use 1–1,000 characters without credentials.");
+                return;
+            }
+            let model = self.models.get(self.selected).cloned();
+            if !online && model.is_none() {
+                s.error = Some("Choose an installed local model.");
+                return;
+            }
+            let low = !self.standard;
+            let workflow = s.mode == Mode::Workflow;
+            let alive = std::sync::Arc::downgrade(&s.lifetime);
+            s.proposal = None;
+            s.launch(ctx, move || {
+                let ask = |prompt: &str, user: &str| -> Reply {
+                    if alive.upgrade().is_none() {
+                        return Err("Session cleared.");
+                    }
+                    let messages =
+                        json!([{"role":"system","content":prompt},{"role":"user","content":user}]);
+                    if sensitive(&messages, &key) {
+                        return Err("Sensitive input blocked.");
+                    }
+                    let reply = if online {
+                        let mut body = payload("", &[], Mode::Chat);
+                        body["messages"] = messages;
+                        request(key.clone(), body)?
+                    } else {
+                        crate::ollama::send(
+                            model.as_ref().ok_or("No local model.")?,
+                            messages,
+                            low,
+                        )?
+                    };
+                    if crate::review::credential(&reply)
+                        || (!key.is_empty() && reply.contains(&key))
+                    {
+                        return Err("Sensitive response blocked.");
+                    }
+                    Ok(reply)
+                };
+                if workflow {
+                    crate::assistant::run(&input, ask)
+                } else {
+                    let text = ask(crate::assistant::RUST, &input)?;
+                    if !text.contains("fn main") || !text.contains("#[test]") {
+                        return Err("Incomplete Rust draft. Request a smaller task with tests.");
+                    }
+                    Ok(text)
+                }
+            });
+            return;
+        }
         if self.online {
             let key = self.key.trim().to_owned();
             let s = &mut self.cloud;
@@ -364,7 +446,7 @@ impl Chat {
             ui.colored_label(Color32::YELLOW, reason);
         }
     }
-    pub fn panel(&mut self, ui: &mut Ui, can_import: bool) -> Option<Draft> {
+    pub fn panel(&mut self, ui: &mut Ui, can_import: bool, blank: bool) -> Option<Draft> {
         self.cloud.poll(ui.ctx());
         self.local.poll(ui.ctx());
         ui.horizontal_wrapped(|ui| {
@@ -394,7 +476,7 @@ impl Chat {
                     RichText::new("OpenRouter  •  Nemotron 3.5 Lightning  •  Free route only")
                         .color(crate::ACCENT),
                 );
-                ui.label("Each cloud send shares your message and up to three cloud exchanges with OpenRouter and its provider. No local chat or tracker records are attached.");
+                ui.label("Standard cloud chat shares your message and up to three cloud exchanges with OpenRouter and its provider. No local chat or tracker records are attached.");
             } else {
                 self.controls(ui)
             }
@@ -404,7 +486,34 @@ impl Chat {
                 &mut self.local
             };
             if s.waiting.is_none() {
-                if let Some((_, answer)) = s.history.last() {
+                if matches!(s.mode, Mode::Workflow | Mode::Rust) {
+                    if let Some((mode, input, answer)) = &s.proposal {
+                        if *mode == s.mode {
+                            ui.strong("Review draft");
+                            ui.label(input);
+                            ui.label(answer);
+                            if *mode == Mode::Workflow {
+                                if can_import && blank {
+                                    if ui.button("Apply proposal to empty project").clicked() {
+                                        match crate::assistant::preview(input, answer) {
+                                            Ok(p) => draft = Some(Draft::Workflow(Box::new(p))),
+                                            Err(e) => {
+                                                ui.colored_label(Color32::LIGHT_RED, e);
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    ui.label("Start with an empty project before sending. Changing projects clears this chat.");
+                                }
+                            } else {
+                                ui.label("Untrusted source. Review it before use. AKAI has not compiled or run it.");
+                                if ui.button("Copy Rust draft").clicked() {
+                                    ui.ctx().copy_text(answer.clone());
+                                }
+                            }
+                        }
+                    }
+                } else if let Some((_, answer)) = s.history.last() {
                     let structured = crate::plan::Plan::parse(answer).is_some();
                     if structured {
                         ui.colored_label(crate::ACCENT,"Six workspace tasks detected. Review before using them. Import adds this text to the project.");
@@ -499,11 +608,22 @@ impl Chat {
             );
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut s.mode, Mode::Chat, "Chat");
+                ui.selectable_value(&mut s.mode, Mode::Workflow, "Build from brief");
+                ui.selectable_value(&mut s.mode, Mode::Rust, "Draft Rust program");
                 ui.selectable_value(&mut s.mode, Mode::Plan, "Draft a six-workspace plan");
                 ui.selectable_value(&mut s.mode, Mode::Schema, "Propose tables");
                 ui.selectable_value(&mut s.mode, Mode::Rule, "Propose rule");
                 ui.selectable_value(&mut s.mode, Mode::Calc, "Propose calculation");
             });
+            if s.mode == Mode::Workflow {
+                ui.label("Up to three requests to the selected provider for a plan, design and one repair. Sends only this brief, bundled guide excerpts, model drafts and validation feedback. No previous chat. Review before applying.");
+                if !can_import || !blank {
+                    ui.label("Choose New project → Blank project before starting.");
+                }
+            }
+            if s.mode == Mode::Rust {
+                ui.label("One request for a standalone Rust source draft with tests. Only your current message is sent. Review only.");
+            }
             if s.mode == Mode::Schema {
                 ui.label("Describe the tables you need. Only chat text is sent. Review the proposal before applying it.");
             }
@@ -528,8 +648,14 @@ impl Chat {
             ui.horizontal_wrapped(|ui| {
                 send = ui
                     .add_enabled(
-                        ready && !s.input.trim().is_empty(),
-                        Button::new(if online {
+                        ready
+                            && !s.input.trim().is_empty()
+                            && (s.mode != Mode::Workflow || (can_import && blank)),
+                        Button::new(if s.mode == Mode::Workflow && online {
+                            "Plan with OpenRouter (up to 3 calls)"
+                        } else if s.mode == Mode::Workflow {
+                            "Plan with Ollama (up to 3 calls)"
+                        } else if online {
                             "Send to OpenRouter"
                         } else {
                             "Send to local Ollama"
@@ -567,6 +693,37 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn workflow_reply_stays_out_of_chat_and_requires_apply() {
+        let mut app = crate::Studio::default();
+        app.replace(crate::Project::sample(3));
+        app.show_chat = true;
+        app.chat.scanned = true;
+        let s = &mut app.chat.local;
+        s.mode = Mode::Workflow;
+        s.input = "Manage items".into();
+        let (tx, rx) = mpsc::channel();
+        s.waiting = Some(rx);
+        let response = crate::assistant::run("Manage items", |_, text| {
+            Ok(if text.contains("Reference excerpts:") {
+                crate::plan::SAMPLE
+                    .replace("Manage BookNest loans", "Manage items")
+                    .replace("Link books to shelves", "Use items")
+            } else {
+                "TABLE Items | Name:text | Stock:count".into()
+            })
+        })
+        .unwrap();
+        tx.send(Ok(response)).unwrap();
+        let ctx = Context::default();
+        s.poll(&ctx);
+        assert!(s.history.is_empty());
+        assert!(app.p.tables.is_empty());
+        crate::tests::click(&ctx, &mut app, "Apply proposal to empty project");
+        assert_eq!(app.p.tables.len(), 1);
+        assert!(app.dirty && !app.show_chat && app.p.flow.approved_source().is_none());
+        assert!(app.p.tables[0].rows.is_empty());
+    }
     #[test]
     fn initial_pick_and_refresh_preserve_manual_selection() {
         let mut chat = Chat::default();

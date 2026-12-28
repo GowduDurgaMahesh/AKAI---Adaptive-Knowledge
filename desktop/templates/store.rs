@@ -156,7 +156,7 @@ impl Data {
         Ok(versions)
     }
     fn read_snapshot(path: &Path) -> Result<Self, String> {
-        let bytes = crate::local_io::read(path, 8_000_000)?;
+        let bytes = crate::protection::open(crate::local_io::read(path,crate::protection::FILE_LIMIT)?)?;
         let data: Self = serde_json::from_slice(&bytes).map_err(|_| "Unreadable snapshot.")?;
         data.validate()?;
         Ok(data)
@@ -200,7 +200,7 @@ impl Data {
             stamp = stamp.max(last.checked_add(1).ok_or("Snapshot ID limit reached.")?);
         }
         let path = dir.join(format!("records-{stamp:039}.json"));
-        crate::local_io::publish(&path, &bytes)?;
+        let bytes=crate::protection::seal(bytes)?; crate::local_io::publish(&path, &bytes)?;
         Ok(path)
     }
 }

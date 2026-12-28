@@ -1,4 +1,4 @@
-//! Local task context. No serialization, filesystem, URL fetching or model access.
+//! Session-only task context. Optional reference lookup uses fixed public chapters.
 use crate::{
     project::{Kind, Table},
     ACCENT,
@@ -14,6 +14,7 @@ struct Note {
 }
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Knowledge {
+    lookup: crate::research::Lookup,
     notes: Vec<Note>,
     draft: Note,
     open: bool,
@@ -45,12 +46,12 @@ fn guides(brief: &str, tables: &[Table]) -> Vec<(&'static str, &'static str)> {
         .iter()
         .any(|w| words.contains(w) || fields().any(|f| f.name.to_lowercase().contains(w)))
     {
-        result.push(("AKAI • Privacy","Minimize personal data. Saved copies are plain text. Never put credentials in a handover or source label."));
+        result.push(("AKAI • Privacy","Minimize personal data. Transfer files are plain text. Never put credentials in a handover or source label."));
     }
     result
 }
 // Rank pasted lines by distinct brief terms. No embeddings or external calls.
-fn terms(s: &str) -> std::collections::BTreeSet<String> {
+pub(crate) fn terms(s: &str) -> std::collections::BTreeSet<String> {
     s.split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)
         .filter(|w| {
@@ -175,6 +176,32 @@ impl Knowledge {
                 ui.colored_label(ACCENT, format!("Brief keyword match  •  {source}"));
                 ui.label(line);
             }
+            ui.collapsing("Relevant passages from the bundled guide", |ui| {
+                let found = crate::assistant::context(brief);
+                ui.label(if found.is_empty() {
+                    "No matching guide section."
+                } else {
+                    &found
+                });
+            });
+            if let Some((source, raw)) = self.lookup.panel(ui, brief) {
+                let previous = std::mem::replace(
+                    &mut self.draft,
+                    Note {
+                        source,
+                        raw,
+                        ..Default::default()
+                    },
+                );
+                match self.add() {
+                    Ok(()) => {
+                        changed = true;
+                        self.error = None;
+                    }
+                    Err(e) => self.error = Some(e),
+                }
+                self.draft = previous;
+            }
             ui.collapsing("Local guidance from your brief and tables", |ui| {
                 for (source, tip) in guides(brief, tables) {
                     ui.strong(source);
@@ -183,7 +210,7 @@ impl Knowledge {
             });
             ui.separator();
             ui.label("Notes are shared across these six workspaces. Saving a project skips notes. Only checked decisions and source labels enter the final document.");
-            ui.label("Source labels are for reference. Links are never opened.");
+            ui.label("Pasted links are labels only. Public lookup uses fixed Rust chapters.");
             ui.add(
                 TextEdit::singleline(&mut self.draft.source)
                     .hint_text("Source name or reference")

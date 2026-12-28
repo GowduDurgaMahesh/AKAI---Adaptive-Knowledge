@@ -21,7 +21,7 @@ This standalone Rust desktop application starts with empty tables. Run these com
 
 The first build may need internet access to download dependencies. Copy the release executable from target/release to run without Cargo. The app runs offline.
 
-Create parent records before linked records. The first field must be unique. Apply and Confirm deletion save new plain JSON snapshots in the user home folder under AKAI/Records, in the folder shown in the window. The latest timestamped snapshot loads at startup. Older copies remain on disk even after a record is deleted. Keep snapshots private and manage old copies manually. Use one running instance per tracker and a stable system clock. Each snapshot is limited to 8 MB.
+Create parent records before linked records. The first field must be unique. Apply and Confirm deletion save new snapshots (Windows uses account-bound encryption, other builds use plain JSON) in the user home folder under AKAI/Records, in the folder shown in the window. The latest timestamped snapshot loads at startup. Older copies remain on disk even after a record is deleted. Keep snapshots private and manage old copies manually. Use one running instance per tracker and a stable system clock. Each snapshot is limited to 8 MB.
 
 If the newest snapshot is unreadable, editing pauses. Choose Preview earlier snapshot to check the previous readable copy. Restore as new snapshot creates a new file while preserving the originals. If no readable snapshot exists, use a separate backup. Files ending in .part are incomplete writes and are ignored.
 
@@ -103,6 +103,10 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
             ("src/paging.rs", include_str!("../templates/paging.rs")),
+            (
+                "src/protection.rs",
+                include_str!("../templates/protection.rs"),
+            ),
             ("src/lending.rs", include_str!("../templates/lending.rs")),
             ("src/local_io.rs", include_str!("../templates/local_io.rs")),
             ("src/transfer.rs", include_str!("../templates/transfer.rs")),

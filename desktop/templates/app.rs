@@ -3,6 +3,7 @@ mod lending;
 mod local_io;
 mod paging;
 mod schema;
+mod protection;
 mod store;
 mod transfer;
 use eframe::egui::*;

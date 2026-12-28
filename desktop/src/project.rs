@@ -335,7 +335,7 @@ impl Project {
         Ok(bytes)
     }
     pub fn save(&self, path: &Path) -> Check {
-        let bytes = self.save_bytes()?;
+        let bytes = crate::protection::seal(self.save_bytes()?)?;
         let mut f = fs::File::create_new(path).map_err(|e| e.to_string())?;
         f.write_all(&bytes)
             .and_then(|_| f.sync_all())
@@ -352,7 +352,8 @@ impl Project {
         Ok(())
     }
     pub fn open(path: &Path) -> Result<Self, String> {
-        let bytes = crate::local_io::read(path, 8_000_000)?;
+        let bytes =
+            crate::protection::open(crate::local_io::read(path, crate::protection::FILE_LIMIT)?)?;
         let p: Self = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         p.validate()?;
         Ok(p)

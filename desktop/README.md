@@ -2,6 +2,18 @@
 
 One native Rust application for Windows x64. Build a small relational tracker and use it in the same window. The interface uses egui and OpenGL. Tracker editing and the workflow coordinator run offline. Local chat uses a separate Ollama installation and a downloaded model. Optional cloud chat requires internet access and an OpenRouter key.
 
+## Build from a brief
+
+Start a **New project → Blank project**. Choose **Project chat → Build from brief**. Select an installed local model or the free cloud route. Sending requests a plan and a design. AKAI may request one corrected design after failed validation. Each cloud request checks pricing. The process stops on an unavailable route. It sends the brief, selected public guide excerpts bundled with AKAI, the model's plan and any correction feedback. Earlier chats, saved records and research notes stay out. Keep prompts free of credentials.
+
+AKAI parses tables, links, bounds and calculations, probes fictional records and shows a proposal. **Apply proposal to empty project** leaves approval with you. Review the Coordinator goal, compare the design with the requested behavior and run the delivery checks. A valid proposal can miss requirements. No model can authorize handover. **Draft Rust program** is separate. It requests one source draft with tests. Review the text yourself. AKAI never automatically executes arbitrary model code.
+
+In **Task knowledge**, the bundled guide works offline. **Public Rust reference** chooses one of four fixed Rust Book chapters. Fetching contacts GitHub for the displayed chapter. AKAI ranks passages locally. Only add relevant excerpts. They stay temporary unless you select a decision for handover. The lookup cannot explore arbitrary websites.
+
+## Windows saves
+
+New Windows project saves, automatic recovery copies and new generated tracker snapshots use Windows user-level DPAPI. Keep access to your original Windows account and device. The existing .json names are retained for compatibility. The new Windows file contents are encrypted binary. Older versions of AKAI cannot open them. Older plaintext files are read as before and remain unchanged. The folder name can reveal the project title. A process running as your Windows user can still access your data. Non-Windows builds, source exports, CSV and JSON transfers remain unencrypted. Make private backups and keep transfer files secure.
+
 ## Start
 
 Extract the Windows archive and run AKAI.exe. This is an unsigned Windows x64 beta. Windows may warn about an unknown publisher. You can also build from the source below.
@@ -25,7 +37,7 @@ Use one requirement per line or separate them with semicolons. In Testing, confi
 3. Add a shelf, a uniquely named book per copy and a student with a unique ID. Enter a loan with a unique ID, the book, the student and a due date such as 2028-02-29. Leave Returned unchecked. An active second loan for the same copy must fail. Mark the first returned, then reissue the book. Outstanding days use the UTC date. Returned books display Returned.
 4. After editing, approve the design again. Run Cargo in Testing. Check the requirements, complete privacy review and approve delivery. A generated project starts empty.
 
-The privacy check counts possible sensitive values without copying them into its report. It checks some common credential patterns in chat and handover inputs. Expect missed cases and false alarms. Saved data is plain text. Never paste real credentials into a brief, note or record.
+The privacy check counts possible sensitive values without copying them into its report. It checks some common credential patterns in chat and handover inputs. Expect missed cases and false alarms. Transfer and source exports are plain text. Never paste real credentials into a brief, note or record.
 
 ## Beta walkthrough
 
@@ -33,7 +45,7 @@ The privacy check counts possible sensitive values without copying them into its
 2. Try a fictional assignment. Select **Save verified copy**. AKAI syncs the staged project, reads it back and compares every byte before adding it to history. This also applies to regular saves and new automatic checkpoints. A failed verification leaves the session open. Keep a separate backup in case of later disk damage.
 3. Change a record. Open **Project history**, preview the earlier version and check the record count. Save the current project before restoring if you want both versions. Recovery starts off after restore.
 4. Review Design, Testing and Security & Privacy before Final Delivery. A reopened project needs fresh approval for source export. A generated tracker is a separate Rust source folder and requires Cargo to compile. The desktop executable itself runs without Cargo.
-5. Use fictional data for beta testing. Local JSON is readable by anyone with access to those files. Keep the History and Transfers folders private. For a 4 GB laptop, start with offline tracking and leave optional model loading off.
+5. Use fictional data for beta testing. Exported JSON is readable by anyone with file access. Keep the History and Transfers folders private. For a 4 GB laptop, start with offline tracking and leave optional model loading off.
 
 Windows smoke checks still needed on physical hardware include graphics startup, scaling, saving, restoring after restart and closing with unsaved changes.
 
@@ -48,7 +60,7 @@ To repeat the fictional 10,000-row measurement from the source directory, run `c
 - In **Project history**, preview a version and review its record counts. AKAI rereads the selected file before restoring. If it disappears, changes project contents or becomes unreadable, the current project stays open. Preview again to inspect the new contents.
 - In newly generated trackers, an unreadable latest snapshot pauses editing. **Preview earlier snapshot** searches for a readable version and shows the number skipped, the source file, table counts and up to three labels per table. **Cancel preview** leaves all files untouched. **Restore as new snapshot** rechecks the selection and saves a separate version. **Reload latest** retries the current data. If no version is readable, keep the files and recover from an independent backup.
 - Transfers and generated tracker snapshots write a temporary file and sync it before publishing the final name. Incomplete .part files are ignored. The app checks for redirected AKAI folders and linked files, including Windows reparse points. Keep the storage folders private. These checks do not protect against another process racing file operations or changes made before the first preview.
-- Local files are plain text. Keep an independent backup. Use one instance per tracker. Existing generated applications need a new export to receive these changes. A new export starts in a separate record folder.
+- Exported files are plain text. Keep an independent backup. Use one instance per tracker. Existing generated applications need a new export to receive these changes. A new export starts in a separate record folder.
 
 ## Local CSV and JSON transfers · Phase 87
 
@@ -177,11 +189,11 @@ When over budget, close unused apps or select a smaller candidate. The panel rec
 
 **Automatic recovery is off by default.** Open Project history and select **Enable recovery for this session**. AKAI checks the current project immediately and again after five seconds without edits. If recovery is enabled, final delivery also triggers an immediate checkpoint. Applying a record edit makes it eligible for recovery. Unapplied forms, keystrokes within the delay and unsaved temporary notes can be lost after a crash.
 
-- Versions live in %USERPROFILE%\AKAI\History as plain-text project.json files. AKAI syncs each staged file before renaming it in a new version folder. A partial write stays out of the history list. Identical automatic copies are skipped. If writing fails, the app disables recovery and displays an error. Fix the issue and re-enable it.
+- Versions live in %USERPROFILE%\AKAI\History as project.json files protected on Windows. AKAI syncs each staged file before renaming it in a new version folder. A partial write stays out of the history list. Identical automatic copies are skipped. If writing fails, the app disables recovery and displays an error. Fix the issue and re-enable it.
 - Use **Preview latest valid** to find the most recent readable version. A warning identifies how many newer files were skipped. **All versions** lets you choose a specific older snapshot. The preview shows the file, project name, record count and restart step. The history group keeps its initial label after renames.
 - Preview leaves your open project alone. Restore replaces the working session. Save current and restore preserves unsaved project edits first. Restoring does not overwrite newer versions. A subsequent save creates another version. Previous AKAI-*.json files directly under the AKAI folder also appear here.
 - A restored brief resumes in Coordinator. Plans return to Design for fresh approval and testing. A completed version retains one handover for reference. Pending jobs, approvals and export permission never resume. Recovery turns off when switching projects or restoring.
-- Files contain the brief, records and any completed handover. Session notes, chat history and keys are excluded. Text explicitly copied into project fields or approved for the handover remains part of that project. Existing versions can retain records you later delete. There is no automatic pruning, encryption or cloud sync. Keep the folder private, monitor disk space and maintain a separate backup for disk failure.
+- Files contain the brief, records and any completed handover. Session notes, chat history and keys are excluded. Text explicitly copied into project fields or approved for the handover remains part of that project. Existing versions can retain records you later delete. There is no automatic pruning or cloud sync. Keep the folder private, monitor disk space and maintain a separate backup for disk failure.
 
 ## Diagnostics and repair · Phase 77
 
@@ -203,13 +215,13 @@ To try it, open the sample planner and choose Coordinator. Enter the goal, prepa
 - The generator uses the approved tracker schema. It includes project, table and field names. Review labels before sharing. It excludes record values, the brief, decisions, notes, chat and keys. Free-form requests do not become arbitrary executable code.
 - Export permission lasts only for the approved session. A saved handover is a historical document. After reopening, keep a copy and start a fresh review before exporting.
 - The new folder contains a Cargo manifest and lockfile, native interface, schema, storage logic, tests and build guide. From that folder run `cargo test --locked` then `cargo run --release --locked` with stable Rust and a platform linker. The first build may need a dependency download.
-- The generated program runs offline. Its empty tables support add, edit, search, confirmed deletion and linked records. Applied edits write versioned plain-text JSON snapshots under the user's AKAI/Records directory. Older snapshots retain deleted values. Use one instance at a time.
+- The generated program runs offline. Its empty tables support add, edit, search, confirmed deletion and linked records. Applied edits write versioned snapshots protected on Windows under the user's AKAI/Records directory. Older snapshots retain deleted values. Use one instance at a time.
 
 To test the generator during development, run `cargo test --locked -- --include-ignored` with dependencies cached. The optional nested build uses only the local Cargo cache. Setting AKAI_TEST_WINDOWS_EXPORT=1 also cross-builds the fictional example when the Windows GNU target and linker are installed.
 
 ## Task knowledge · Phase 75
 
-Select **Task knowledge** inside any of the six workspaces before finishing. Local rules suggest checks based on the current brief and field types. For example, linked tables prompt a parent rename and deletion check. This feature uses no network, external search or AI calls.
+Select **Task knowledge** inside any of the six workspaces before finishing. Local rules suggest checks based on the current brief and field types. For example, linked tables prompt a parent rename and deletion check. Local guidance needs no network. Fetching a public chapter is optional.
 
 1. Enter a source name or reference and paste a short research note. Optional decisions should be short enough for a handover. Select **Add note**. There is room for 24 notes, with up to 2,000 characters each.
 2. The panel shows the source line matching the most distinct keywords in the current brief. This is a text match. Verify the advice yourself. URLs are only labels.
@@ -237,7 +249,7 @@ Start with the sample planner and select Coordinator. The highlighted step shows
 3. **Coding** — Select Generate Rust project to prepare the approved schema. Copy Rust schema copies the generated data definitions. The complete project is exported in Final Delivery. Select Go to Testing.
 4. **Testing** — Run local checks validates records, links and schema, simulates saving and reopening JSON, and compares regenerated types. A failed check returns to Design. Run the offline Cargo test and verify the brief before continuing.
 5. **Security & Privacy** — Review the field-name hints and brief. Inspect actual values yourself. The scan checks labels and counts some possible sensitive values. Accept privacy review or return for changes.
-6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records as plain text. Nothing is deployed.
+6. **Final Delivery** — Approve handover creates a document with the goal, schema and findings. Copy document copies only the handover. Save a copy writes the entire project including records with Windows account protection on Windows. Nothing is deployed.
 
 Automatic mode generates the types and runs checks after design approval. Both modes require explicit privacy and delivery decisions. The Coding workspace remains available to copy types after generation.
 

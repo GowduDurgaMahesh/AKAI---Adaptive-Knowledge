@@ -224,7 +224,7 @@ fn checks(p: &Project) -> Result<String, String> {
         } else {
             ""
         };
-        Ok(format!("Local checks only • {probes} record checks, JSON and Rust schema • Cargo skipped\nSensitive field name hints: {}.\nPossible sensitive values: {warnings}. Review records before sharing. Copies are plain text.\n{lending}",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
+        Ok(format!("Local checks only • {probes} record checks, JSON and Rust schema • Cargo skipped\nSensitive field name hints: {}.\nPossible sensitive values: {warnings}. Review records before sharing. Transfer files are plain text.\n{lending}",if flags.is_empty(){"none".to_owned()}else{flags.join(", ")}))
     })
 }
 fn advance(p: &mut Project, a: Action) -> Result<(), String> {
@@ -1422,7 +1422,9 @@ mod tests {
         let saved = Project::open(&complete).unwrap();
         assert_eq!(saved.flow.current(), Delivery);
         assert!(saved.flow.approved_source().is_none());
-        let text = std::fs::read_to_string(&complete).unwrap();
+        let text =
+            String::from_utf8(crate::protection::open(std::fs::read(&complete).unwrap()).unwrap())
+                .unwrap();
         assert_eq!(text.matches("Use stable IDs").count(), 1);
         assert!(!text.contains("private example"));
         assert!(!text.contains("pub struct"));

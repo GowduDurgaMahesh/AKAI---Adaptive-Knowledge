@@ -1,6 +1,6 @@
 # AKAI — Adaptive Knowledge AI
 
-**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — The desktop beta requires offline build tests and requirement review before handover. BookNest supports student loans, returns and overdue days. Optional Nemotron chat requires your own OpenRouter key.
+**Start here · [AKAI Desktop for Windows x64](desktop/README.md)** — Build from brief prepares a tracker proposal for review and checks it with fictional records. New Windows saves use account-bound protection. Offline build tests and requirement review are required before handover. BookNest supports student loans, returns and overdue days. Optional Nemotron chat requires your own OpenRouter key.
 
 ## Earlier hosted assistant
 

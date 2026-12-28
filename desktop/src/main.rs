@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod assistant;
 mod calc;
 mod chat;
 mod diagnostics;
@@ -16,6 +17,9 @@ mod ollama;
 mod paging;
 mod plan;
 mod project;
+#[path = "../templates/protection.rs"]
+mod protection;
+mod research;
 mod review;
 mod rules;
 mod schema;
@@ -233,7 +237,7 @@ impl Studio {
                 self.error.clear()
             }
         } else {
-            ui.label("Recovery is optional for this open project. Enabling it saves now and after 5 seconds without changes. Versions keep the brief and records in plain text until you remove them. Notes and chat stay out.");
+            ui.label("Recovery is optional for this open project. Enabling it saves now and after 5 seconds without changes. New Windows versions require your Windows account and device. Older files remain unchanged. Notes and chat stay out.");
             if self.history.enabled {
                 if ui.button("Turn off recovery").clicked() {
                     self.history.disable();
@@ -370,8 +374,21 @@ impl Studio {
             .frame(Frame::NONE.fill(shell::CANVAS).inner_margin(if compact{12}else{22}))
             .show(ctx, |ui| {
                 if self.show_chat {
-                    if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty()) {
+                    if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty(),self.p.tables.is_empty() && !self.p.flow.has_notes()) {
                         let draft=match draft{
+                            chat::Draft::Workflow(candidate)=>{
+                                if self.p.tables.is_empty() && self.p.flow.is_empty() && !self.p.flow.has_notes(){
+                                    self.p.tables=candidate.tables;
+                                    self.p.loans=candidate.loans;
+                                    self.p.flow=candidate.flow;
+                                    self.active=self.p.tables.len().saturating_sub(1);
+                                    self.show_chat=false;
+                                    self.workspace=Some(workflow::Workspace::Coordinator);
+                                    self.mark_dirty();
+                                    self.notice="Proposal applied. Review the original goal and prepare the plan.".into();
+                                }
+                                return;
+                            }
                             chat::Draft::Calc(text)=>{
                                 self.dialog=Some(Dialog::Calc(calc::Editor::new(text)));
                                 return;
@@ -571,7 +588,7 @@ impl Studio {
                             ui.label(if self.dirty {"Unsaved changes"} else if self.history.group.is_some() {"Local version in history"} else {"In memory only"});
                             ui.label(if self.history.enabled {"Automatic recovery on"}else{"Automatic recovery off"});
                             ui.separator();
-                            ui.label("Save a copy keeps records and workflow progress in local JSON. Chat, keys and temporary notes stay out of project files.");
+                            ui.label("New Windows saves are tied to this Windows account and device. Transfers are plain text. Chat, keys and temporary notes stay out of project files.");
                             ui.label("Use Project history to preview a version before restoring it.");
                             if result.is_ok() && primary(ui,"Save verified copy"){
                                 match self.save(){
