@@ -1,8 +1,6 @@
 use super::*;
-pub const CANVAS: Color32 = Color32::from_rgb(24, 19, 31);
-const RAIL: Color32 = Color32::from_rgb(16, 13, 22);
-const SUB: Color32 = Color32::from_rgb(183, 168, 198);
-const LINE: Color32 = Color32::from_rgb(65, 52, 78);
+use theme::{EDGE as LINE, INK, LIME, PAPER as CANVAS};
+const SUB: Color32 = Color32::from_rgb(73, 79, 62);
 pub fn style(ctx: &Context, compact: bool) {
     let mut style = (*ctx.style()).clone();
     style.spacing.item_spacing = if compact {
@@ -11,27 +9,7 @@ pub fn style(ctx: &Context, compact: bool) {
         vec2(10., 10.)
     };
     style.spacing.button_padding = if compact { vec2(9., 6.) } else { vec2(13., 8.) };
-    let mut v = Visuals::dark();
-    v.panel_fill = CANVAS;
-    v.window_fill = Color32::from_rgb(36, 28, 46);
-    v.extreme_bg_color = RAIL;
-    v.hyperlink_color = Color32::from_rgb(205, 171, 255);
-    v.selection.bg_fill = PLUM;
-    v.selection.stroke = Stroke::new(1_f32, ACCENT);
-    v.window_corner_radius = 14.into();
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, LINE);
-    for (w, bg) in [
-        (&mut v.widgets.inactive, [53, 42, 66]),
-        (&mut v.widgets.hovered, [80, 55, 100]),
-        (&mut v.widgets.active, [98, 63, 124]),
-    ] {
-        w.bg_fill = Color32::from_rgb(bg[0], bg[1], bg[2]);
-        w.weak_bg_fill = w.bg_fill;
-        w.corner_radius = 8.into();
-        w.fg_stroke.color = Color32::from_rgb(248, 242, 255);
-    }
-    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(236, 228, 245);
-    style.visuals = v;
+    style.visuals = theme::visuals();
     for (kind, size) in [
         (TextStyle::Body, if compact { 14. } else { 16. }),
         (TextStyle::Button, if compact { 14. } else { 15. }),
@@ -50,21 +28,22 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
             rect,
             8,
             if selected {
-                Color32::from_rgb(66, 41, 86)
+                INK
             } else {
-                Color32::from_rgb(42, 33, 54)
+                Color32::from_white_alpha(132)
             },
         );
     }
+    let detail = if selected { LIME } else { INK };
     if current {
-        painter.circle_filled(pos2(rect.right() - 10., rect.center().y), 3., ACCENT);
+        painter.circle_filled(pos2(rect.right() - 10., rect.center().y), 3., detail);
     }
     let color = if selected {
         Color32::WHITE
     } else if current {
         ACCENT
     } else {
-        Color32::from_rgb(222, 212, 231)
+        INK
     };
     let mut x = rect.left() + 9.;
     if prefix == "✦" {
@@ -72,11 +51,11 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
         painter.rect_stroke(
             Rect::from_center_size(origin, vec2(15., 12.)),
             4,
-            Stroke::new(1.4_f32, ACCENT),
+            Stroke::new(1.4_f32, detail),
             StrokeKind::Inside,
         );
         for k in [-3., 0., 3.] {
-            painter.circle_filled(origin + vec2(k, 0.), 0.9, ACCENT);
+            painter.circle_filled(origin + vec2(k, 0.), 0.9, detail);
         }
         x += 25.;
     } else if !prefix.is_empty() {
@@ -85,7 +64,7 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
             Align2::LEFT_CENTER,
             prefix,
             FontId::proportional(12.),
-            if current { ACCENT } else { SUB },
+            detail,
         );
         x += 25.;
     }
@@ -100,7 +79,7 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
                 Align2::RIGHT_CENTER,
                 count,
                 FontId::proportional(13.),
-                SUB,
+                detail,
             );
             clip.max.x -= 36.;
         }
@@ -129,14 +108,24 @@ impl Studio {
         }
         if !self.hide_nav {
             SidePanel::left("nav")
+                .show_separator_line(false)
                 .exact_width(if compact { 205. } else { 242. })
                 .resizable(false)
-                .frame(
-                    Frame::NONE
-                        .fill(RAIL)
-                        .inner_margin(if compact { 12 } else { 16 }),
-                )
+                .frame(Frame::NONE.fill(CANVAS).inner_margin(Margin {
+                    right: 32,
+                    ..Margin::same(if compact { 12 } else { 16 })
+                }))
                 .show(ctx, |ui| {
+                    theme::liquid(
+                        ui,
+                        Id::new((
+                            self.show_chat,
+                            self.workspace.map(|page| page.name()),
+                            self.active,
+                        )),
+                    );
+                    ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
+                        Color32::from_black_alpha(45);
                     ui.spacing_mut().item_spacing.y = if compact { 3. } else { 5. };
                     let h = if compact { 27. } else { 34. };
                     ui.horizontal(|ui| {
@@ -151,7 +140,7 @@ impl Studio {
                         .add_sized(
                             [ui.available_width(), h + 4.],
                             Button::new(RichText::new("+   New project").color(Color32::WHITE))
-                                .fill(PLUM),
+                                .fill(INK),
                         )
                         .clicked()
                     {
@@ -268,17 +257,13 @@ impl Studio {
                 });
             });
         TopBottomPanel::bottom("status")
-            .frame(Frame::NONE.fill(RAIL).inner_margin(8))
+            .frame(Frame::NONE.fill(theme::MIST).inner_margin(8))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(if self.dirty { "Unsaved" } else { "Local" })
                             .small()
-                            .color(if self.dirty {
-                                Color32::from_rgb(255, 195, 116)
-                            } else {
-                                Color32::from_rgb(134, 221, 191)
-                            }),
+                            .color(if self.dirty { theme::WARN } else { ACCENT }),
                     );
                     if ui.small_button("Project check").clicked() {
                         self.dialog = Some(Dialog::Check(
@@ -296,7 +281,7 @@ impl Studio {
 fn logo(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(30., 30.), Sense::hover());
     let p = ui.painter();
-    p.rect_filled(r, 9, PLUM);
+    p.rect_filled(r, 9, INK);
     let c = r.center();
     for j in 0..4 {
         let a = Vec2::angled(j as f32 * std::f32::consts::FRAC_PI_2);
@@ -313,9 +298,9 @@ pub fn step_bar(ui: &mut Ui, step: usize, done: bool) {
     let dx = (r.width() + 5.) / 6.;
     for j in 0..6 {
         let color = if done || j + 1 < step {
-            Color32::from_rgb(156, 89, 198)
+            INK
         } else if j + 1 == step {
-            ACCENT
+            LIME
         } else {
             LINE
         };
@@ -333,23 +318,9 @@ pub fn ribbon(ui: &Ui) -> f32 {
     if start < r.left() + 180. {
         return r.width() - 140.;
     }
-    for j in 0..13 {
-        let points = (0..=64)
-            .map(|i| {
-                let t = i as f32 / 64.;
-                pos2(
-                    start + t * width,
-                    r.top()
-                        + 28.
-                        + (t * 6.5 + j as f32 * 0.14).sin() * 16.
-                        + (j as f32 - 6.) * 1.65,
-                )
-            })
-            .collect();
-        ui.painter().add(Shape::line(
-            points,
-            Stroke::new(1_f32, Color32::from_rgba_unmultiplied(204, 134, 255, 38)),
-        ));
+    let center = pos2(start + width * 0.55, r.top() + 30.);
+    for (offset, radius) in [(-58., 12.), (-18., 29.), (29., 17.)] {
+        theme::orb(ui.painter(), center + vec2(offset, 29. - radius), radius);
     }
     start - r.left() - 12.
 }

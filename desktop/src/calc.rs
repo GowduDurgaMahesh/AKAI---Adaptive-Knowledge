@@ -301,7 +301,7 @@ impl Editor {
             self.review = false;
         }
         if !self.error.is_empty() {
-            ui.colored_label(Color32::LIGHT_RED, &self.error);
+            ui.colored_label(crate::theme::ERROR, &self.error);
         }
         false
     }

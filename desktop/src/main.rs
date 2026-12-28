@@ -31,12 +31,13 @@ use eframe::egui::*;
 use project::*;
 use std::{path::PathBuf, time::Instant};
 use Kind::*;
-const PLUM: Color32 = Color32::from_rgb(128, 57, 166);
-const ACCENT: Color32 = Color32::from_rgb(219, 170, 255);
+#[path = "../templates/theme.rs"]
+mod theme;
+use theme::GREEN as ACCENT;
 fn primary(ui: &mut Ui, s: &str) -> bool {
     ui.add(
         Button::new(RichText::new(s).color(Color32::WHITE).strong())
-            .fill(PLUM)
+            .fill(theme::INK)
             .min_size(vec2(110., 34.)),
     )
     .clicked()
@@ -201,7 +202,7 @@ impl Studio {
             ui.weak(preview.version.file.display().to_string());
             if preview.skipped > 0 {
                 ui.colored_label(
-                    Color32::YELLOW,
+                    crate::theme::WARN,
                     format!(
                         "Skipped {} unreadable newer versions. Review this older copy.",
                         preview.skipped
@@ -371,7 +372,7 @@ impl Studio {
         shell::style(ctx, compact);
         self.shell(ctx, compact);
         CentralPanel::default()
-            .frame(Frame::NONE.fill(shell::CANVAS).inner_margin(if compact{12}else{22}))
+            .frame(Frame::NONE.fill(theme::PAPER).inner_margin(if compact{12}else{22}))
             .show(ctx, |ui| {
                 if self.show_chat {
                     if let Some(draft) = self.chat.panel(ui, self.p.flow.is_empty(),self.p.tables.is_empty() && !self.p.flow.has_notes()) {
@@ -445,7 +446,7 @@ impl Studio {
                     return;
                 };
                 Frame::NONE
-                    .fill(Color32::from_rgb(54, 33, 69))
+                    .fill(theme::MIST)
                     .corner_radius(14)
                     .inner_margin(19)
                     .show(ui, |ui| {
@@ -539,8 +540,8 @@ impl Studio {
                                         ui.weak("—");
                                     } else if f.kind==Done{
                                         let yes=v=="true";
-                                        Frame::NONE.fill(if yes{Color32::from_rgb(31,67,60)}else{Color32::from_rgb(58,47,71)}).corner_radius(12).inner_margin(Margin::symmetric(10,3)).show(ui,|ui|{
-                                            ui.label(RichText::new(s).size(14.).color(if yes{Color32::from_rgb(160,239,208)}else{Color32::from_rgb(222,203,238)}));
+                                        Frame::NONE.fill(if yes{theme::LIME}else{theme::MIST}).corner_radius(12).inner_margin(Margin::symmetric(10,3)).show(ui,|ui|{
+                                            ui.label(RichText::new(s).size(14.).color(if yes{theme::INK}else{theme::GREEN}));
                                         });
                                     } else if let Link(j) = f.kind {
                                         if ui.link(s).clicked() {
@@ -583,7 +584,7 @@ impl Studio {
                             ui.label(format!("Workflow stage · {}",self.p.flow.current().name()));
                             match result {
                                 Ok(len)=>{ui.label(format!("Project data valid · {len} of 8,000,000 bytes"));},
-                                Err(reason)=>{ui.colored_label(Color32::LIGHT_RED,reason.as_str());}
+                                Err(reason)=>{ui.colored_label(crate::theme::ERROR,reason.as_str());}
                             }
                             ui.label(if self.dirty {"Unsaved changes"} else if self.history.group.is_some() {"Local version in history"} else {"In memory only"});
                             ui.label(if self.history.enabled {"Automatic recovery on"}else{"Automatic recovery off"});
@@ -618,7 +619,7 @@ impl Studio {
                         }
                         Dialog::Start=>{
                             if self.dirty || self.p.flow.has_notes(){
-                                ui.colored_label(Color32::YELLOW,"Choosing a new project clears temporary notes and unsaved changes.");
+                                ui.colored_label(crate::theme::WARN,"Choosing a new project clears temporary notes and unsaved changes.");
                                 if self.dirty && ui.button("Save current project first").clicked(){
                                     if let Err(e)=self.save(){self.error=e}
                                 }
@@ -865,7 +866,7 @@ impl Studio {
                         }
                     });
                 if !self.error.is_empty() {
-                    ui.colored_label(Color32::LIGHT_RED, &self.error);
+                    ui.colored_label(crate::theme::ERROR, &self.error);
                 }
                 if ui.button(if matches!(dialog,Dialog::Check(..)) {"Close"} else {"Cancel"}).clicked() {
                     close = true

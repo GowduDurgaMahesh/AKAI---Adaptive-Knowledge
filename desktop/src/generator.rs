@@ -102,6 +102,7 @@ pub(crate) fn write_template(approved: &str, root: &Path, stamp: u128) -> Result
             ("src/schema.rs", source.as_str()),
             ("src/main.rs", APP),
             ("src/store.rs", STORE),
+            ("src/theme.rs", include_str!("../templates/theme.rs")),
             ("src/paging.rs", include_str!("../templates/paging.rs")),
             (
                 "src/protection.rs",

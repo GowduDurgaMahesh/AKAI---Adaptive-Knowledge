@@ -2,9 +2,10 @@
 mod lending;
 mod local_io;
 mod paging;
-mod schema;
 mod protection;
+mod schema;
 mod store;
+mod theme;
 mod transfer;
 use eframe::egui::*;
 use schema::{Kind, TABLES};
@@ -60,35 +61,44 @@ impl App {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.status = "Apply or cancel this edit before closing.".into();
         }
-        ctx.set_visuals(Visuals::dark());
+        ctx.set_visuals(theme::visuals());
         TopBottomPanel::bottom("status").show(ctx, |ui| {
             ui.label(&self.status);
             ui.weak(self.dir.display().to_string());
         });
-        SidePanel::left("nav").exact_width(190.).show(ctx, |ui| {
-            ui.add_space(14.);
-            ui.heading(schema::TITLE);
-            ui.separator();
-            ScrollArea::vertical().show(ui, |ui| {
-                for (i, t) in TABLES.iter().enumerate() {
-                    if ui
-                        .selectable_label(
-                            i == self.active,
-                            format!("{}    {}", t.title, self.data.0[i].len()),
-                        )
-                        .clicked()
-                    {
-                        self.active = i;
-                        self.search.clear()
+        SidePanel::left("nav")
+            .show_separator_line(false)
+            .exact_width(190.)
+            .frame(Frame::NONE.fill(theme::PAPER).inner_margin(Margin {
+                right: 32,
+                ..Margin::same(10)
+            }))
+            .show(ctx, |ui| {
+                theme::liquid(ui, Id::new(self.active));
+                ui.visuals_mut().selection.bg_fill = Color32::WHITE;
+                ui.add_space(14.);
+                ui.heading(schema::TITLE);
+                ui.separator();
+                ScrollArea::vertical().show(ui, |ui| {
+                    for (i, t) in TABLES.iter().enumerate() {
+                        if ui
+                            .selectable_label(
+                                i == self.active,
+                                format!("{}    {}", t.title, self.data.0[i].len()),
+                            )
+                            .clicked()
+                        {
+                            self.active = i;
+                            self.search.clear()
+                        }
                     }
-                }
+                });
             });
-        });
         let i = self.active;
         let t = &TABLES[i];
         CentralPanel::default().show(ctx, |ui| {
             ui.add_space(12.);
-            ui.heading(RichText::new(t.title).color(Color32::from_rgb(220, 170, 255)));
+            ui.heading(RichText::new(t.title).color(theme::INK));
             if self.blocked {
                 ui.heading("Recovery");
                 ui.label("Editing is paused. Earlier snapshots stay on this computer.");

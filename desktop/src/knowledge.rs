@@ -245,7 +245,7 @@ impl Knowledge {
                 }
             });
             if let Some(err) = self.error {
-                ui.colored_label(Color32::LIGHT_RED, err);
+                ui.colored_label(crate::theme::ERROR, err);
             }
             let mut remove = None;
             for (i, n) in self.notes.iter_mut().enumerate() {

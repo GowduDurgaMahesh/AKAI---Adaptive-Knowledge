@@ -536,10 +536,10 @@ pub fn panel(
                 if let Err(problem) =
                     crate::review::check(p, &p.flow.brief, &p.flow.knowledge.selected())
                 {
-                    ui.colored_label(Color32::LIGHT_RED, problem);
+                    ui.colored_label(crate::theme::ERROR, problem);
                 }
                 if let Stage::Repair(reason) = &p.flow.stage {
-                    ui.colored_label(Color32::LIGHT_RED, reason);
+                    ui.colored_label(crate::theme::ERROR, reason);
                     if ui.button("Copy failure report").clicked() {
                         ui.ctx().copy_text(reason.clone());
                     }
@@ -1314,6 +1314,7 @@ mod tests {
             "src/main.rs",
             "src/lending.rs",
             "src/store.rs",
+            "src/theme.rs",
             "src/transfer.rs",
             "Cargo.toml",
             "Cargo.lock",

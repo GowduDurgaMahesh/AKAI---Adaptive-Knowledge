@@ -393,7 +393,7 @@ impl Chat {
             }
         });
         if let Some(e) = self.scan_error {
-            ui.colored_label(Color32::LIGHT_RED, e);
+            ui.colored_label(crate::theme::ERROR, e);
         }
         if self.models.is_empty() {
             if self.scan.is_none() {
@@ -443,7 +443,7 @@ impl Chat {
             crate::hardware::Hardware::estimate(bytes, !self.standard)
         ));
         if let Err(reason) = hardware.check(bytes, !self.standard) {
-            ui.colored_label(Color32::YELLOW, reason);
+            ui.colored_label(crate::theme::WARN, reason);
         }
     }
     pub fn panel(&mut self, ui: &mut Ui, can_import: bool, blank: bool) -> Option<Draft> {
@@ -498,7 +498,7 @@ impl Chat {
                                         match crate::assistant::preview(input, answer) {
                                             Ok(p) => draft = Some(Draft::Workflow(Box::new(p))),
                                             Err(e) => {
-                                                ui.colored_label(Color32::LIGHT_RED, e);
+                                                ui.colored_label(crate::theme::ERROR, e);
                                             }
                                         }
                                     }
@@ -521,7 +521,10 @@ impl Chat {
                         ui.label("No complete plan detected. Edit the text in Coordinator or keep it as a plain brief.");
                     }
                     if sensitive(&json!([{"content":answer}]), &self.key) {
-                        ui.colored_label(Color32::YELLOW, "Possible key in reply. Import blocked.");
+                        ui.colored_label(
+                            crate::theme::WARN,
+                            "Possible key in reply. Import blocked.",
+                        );
                     } else if s.mode == Mode::Calc {
                         if ui.button("Review calculation").clicked() {
                             draft = Some(Draft::Calc(answer.clone()))
@@ -561,11 +564,11 @@ impl Chat {
             for (q, a) in &s.history {
                 ui.separator();
                 for (author, body, fill) in [
-                    ("You", q, Color32::from_rgb(47, 36, 60)),
+                    ("You", q, Color32::from_rgb(241, 249, 189)),
                     (
                         if online { "Nemotron" } else { "Ollama" },
                         a,
-                        Color32::from_rgb(34, 28, 44),
+                        crate::theme::MIST,
                     ),
                 ] {
                     Frame::NONE
@@ -671,7 +674,7 @@ impl Chat {
                     .clicked();
             });
             if let Some(e) = s.error {
-                ui.colored_label(Color32::LIGHT_RED, e);
+                ui.colored_label(crate::theme::ERROR, e);
             }
         };
         scroll.show(ui, content);

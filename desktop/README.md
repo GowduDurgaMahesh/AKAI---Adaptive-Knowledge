@@ -79,7 +79,7 @@ Practice,Machine learning,10,false
 
 ## Navigating the desktop · Phase 86
 
-The plum highlight marks the page you are viewing. A dot marks the current workflow step. You can inspect other workspaces without advancing the project. The six segments above the workspace show your position in the workflow.
+The black highlight on the lime sidebar marks the page you are viewing. Its curved edge ripples briefly when you switch views. New tracker exports share the light palette and motion. A dot marks the current workflow step. You can inspect other workspaces without advancing the project. The six segments above the workspace show your position in the workflow.
 
 - Select **Hide sidebar** or press **Ctrl+B** for more space. **Show sidebar** brings back the workspace and table list. History and saving stay in the top bar.
 - Press **Ctrl+F** in a table to search stored values, linked labels and calculated results. Select **Clear** to show all rows again. Calculated totals always include all rows.
