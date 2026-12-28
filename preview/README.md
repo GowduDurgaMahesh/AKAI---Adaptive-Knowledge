@@ -508,3 +508,11 @@ node preview/handoff-test.mjs
 ~~~
 
 Commit the generated preview/akai-core.js with the Rust sources. Update its cache version in index.html whenever its bytes change. Publish the page, generated module and dependent browser scripts together. Roll back the same set together. Users need a WebAssembly-enabled browser and no Rust installation.
+
+## Checking generated behavior
+
+For a local game, enter “Build a two-player Ludo game with four pieces per player” in the chat composer. Choose **Build local Ludo**, review all three screen states and approve. In Code choose Automatic and generate missing files. Run static checks and the isolated flow test in Testing. Check the release and review it before downloading the site ZIP. Extract the files together and open index.html.
+
+The local generator selects bounded behavior from the design. Ludo supports a fixed two to four people sharing a device, one to four pieces each, exact finishes, safe stars, captures, extra rolls and a three-sixes limit. It excludes bots, online play and blockades. The screen editor illustrates states only. The exported game applies the actual rules. Only the validated counts cross into the game test, alongside synthetic screen labels. Edited game files require separate testing. The unchecked source ZIP is not evidence of a working app.
+
+Run CHROMIUM=/path/to/chromium node preview/game-test.mjs from the repository root with Playwright installed. This tests the generator directly, includes negative cases and plays deterministic matches through the isolated browser runner. No live backend or model is needed. A passing flow only covers the interactions tested. Natural language matching is limited and cannot verify arbitrary product requirements.

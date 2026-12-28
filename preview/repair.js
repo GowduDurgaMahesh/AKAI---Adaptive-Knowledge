@@ -6,6 +6,17 @@ function requirementIssues(files,design,requirements,privacy){
   const offline=/\b(?:no (?:network (?:calls|access|requests)|external (?:services|requests|apis?))|offline[ -]only|without (?:network access|external services))\b/i
   const privacyRules=privacy.rows
   const add=(file,title,hint,line=1,block=false)=>rows.push({file,title,hint,line,block,requirement:true})
+  const selected=behaviorPlan(design)
+  if(selected.kind==="navigation")
+    add("app.js","Screen prototype only","Only navigation and basic form interactions can be verified. Check other requested features independently.")
+  if(/\b(ludo|chess|checkers|sudoku|tic[ -]tac[ -]toe|platformer|playable game|roll (?:a |the )?(die|dice))\b/i.test(brief)){
+    const requested=behaviorPlan({...design,direction:brief})
+    // Defaults in the brief must not override explicit design choices.
+    const mismatch=/\b[\w]+[ -]players?\b/i.test(brief)&&requested.players!==selected.players||
+      /\b[\w]+[ -](?:pieces?|tokens?|pawns?)\b/i.test(brief)&&requested.pieces!==selected.pieces
+    if(requested.kind!=="race"||selected.kind!=="race"||mismatch)
+      add("app.js","Missing game behavior",requested.reason||"The approved design does not implement the requested game or player and piece counts.",1,true)
+  }
   const memoryRequired=memory.test(brief)||(docs.some(d=>memory.test(d)))
   const offlineRequired=offline.test(brief)||(docs.some(d=>offline.test(d)))
   for(const hit of privacyRules){

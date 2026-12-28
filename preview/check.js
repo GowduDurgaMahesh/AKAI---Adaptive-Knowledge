@@ -273,6 +273,8 @@
     for(const {box} of facts)box.disabled=busy
     for(const item of steps)item.disabled=busy
     for(const field of [file,el("research"),el("suggest"),el("drop")])field.disabled=busy
+    el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
+    el("localGame").disabled=busy||closed||workflow.active
     el("newChat").disabled=busy||closed||workflow.active||runtime.running
     el("pending").hidden=view==="chat"||!turn.value.trim()
     el("review").textContent=text
@@ -397,6 +399,21 @@
     ]})
     switchView("documents")
     userMessage.textContent="BookNest loaded locally. Start the local workflow and review the six sample drafts."
+  }
+  // Only fixed UI copy and validated counts enter the design. Keep brief text out of exports.
+  el("localGame").onclick=()=>{
+    if(busy||closed||designer.value||workflow.active||! /\bludo\b/i.test(goal.value))return
+    const design={brand:"Ludo",accent:"indigo",direction:goal.value,screens:[
+      {title:"Ludo",layout:"detail",description:"Take turns on one device.",items:["Local play","No account needed"],action:"Start game",next:1},
+      {title:"Game board",layout:"detail",description:"Roll the die and choose a legal piece.",items:["Enter on a six","Stars protect pieces"],action:"Roll die",next:2},
+      {title:"Winner",layout:"success",description:"Shown only when all pieces reach home.",items:["Exact finish","Return to start"],action:"Restart",next:0}]}
+    const plan=behaviorPlan(design)
+    if(plan.kind!=="race"){userMessage.textContent=plan.reason||"Unsupported game.";return}
+    design.direction="Local Ludo. "+plan.players+" players, "+plan.pieces+" pieces each. No blockades. A six or capture grants another roll. Three sixes end a turn. Exact finish."
+    design.screens[0].items=[plan.players+" players",plan.pieces+" pieces per player"]
+    designer.mount(design)
+    changed();switchView("design")
+    userMessage.textContent="Review all three screen states and the game rules before approving. No AI request was made."
   }
   el("newChat").onclick=()=>{
     if(busy||closed||workflow.active||runtime.running)return

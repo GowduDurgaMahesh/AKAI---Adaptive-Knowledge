@@ -11,6 +11,63 @@ if(window.parent!==window && self.origin==="null"){
     }
     try{
       document.getElementById("design-data").textContent=JSON.stringify(project)
+      if(project.race){
+        const config=project.race
+        if(!Number.isInteger(config.players)||config.players<2||config.players>4||
+           !Number.isInteger(config.pieces)||config.pieces<1||config.pieces>4)throw Error()
+        const engine=raceRules(config),root=document.getElementById("app")
+        function verify(name,condition){
+          pending=name
+          if(!condition)throw Error()
+          steps.push(name)
+        }
+        const s=engine.start(),fire=(action,n)=>engine.dispatch(s,action,n)
+        verify("startup",s.winner===null&&s.positions.every(row=>row.every(n=>n===-1)))
+        verify("entry",fire("roll",6)&&!fire("roll",6)&&!fire("move",-1)&&fire("move",0)&&s.positions[0][0]===0&&s.seat===0)
+        verify("three sixes",fire("roll",6)&&fire("move",0)&&fire("roll",6)&&s.seat===1&&!s.roll)
+        const offset=52-13*engine.seats[1]
+        s.seat=0;s.positions[0][0]=4;s.positions[1][0]=offset+5
+        verify("capture",fire("roll",1)&&fire("move",0)&&s.positions[1][0]===-1&&s.seat===0)
+        s.positions[1][0]=offset+8
+        verify("safe square",fire("roll",3)&&fire("move",0)&&s.positions[1][0]===offset+8&&s.seat===1)
+        s.positions[1].fill(57);s.positions[1][0]=56
+        verify("exact finish",fire("roll",2)&&s.positions[1][0]===56&&!s.roll&&s.winner===null)
+        let pip=1
+        const screen=i=>root.querySelector("h1")?.textContent===project.screens[i].title
+        function click(selector){
+          const button=root.querySelector(selector)
+          if(!button||button.disabled)throw Error()
+          button.click()
+        }
+        playRace(project,engine,()=>pip)
+        verify("screen 1",screen(0))
+        click(".primary")
+        verify("screen 2",screen(1)&&root.querySelectorAll(".piece").length===config.pieces*config.players)
+        // Red enters on six, advances 11 x 5 and finishes with 2. Rivals cannot enter.
+        pending="complete match"
+        for(let i=0;i<config.pieces;i++){
+          for(const n of [6,...Array(11).fill(5),2]){
+            pip=n
+            click(".primary")
+            if(!screen(1)||!root.querySelector(".move"))throw Error()
+            click(".move")
+            if(n===6||screen(2))continue
+            for(let j=1;j<config.players;j++){
+              pip=1;click(".primary")
+              if(!screen(1)||root.querySelector(".move"))throw Error()
+            }
+          }
+          verify("finish piece "+(i+1),i===config.pieces-1?screen(2):screen(1)&&root.querySelectorAll(".piece").length===config.players*config.pieces-i-1)
+        }
+        verify("screen 3",screen(2)&&root.textContent.includes("Red wins!"))
+        verify("coverage",!root.querySelector(".move"))
+        click(".primary")
+        verify("restart",screen(0))
+        click(".primary")
+        verify("fresh session",screen(1)&&root.querySelectorAll(".yard .piece").length===config.players*config.pieces)
+        finish("")
+        return
+      }
       decide=({action,active})=>{
         const index=["checkout","return","continue"].indexOf(action)*2+Number(active)
         if(decisions[index]===false)denied=index
