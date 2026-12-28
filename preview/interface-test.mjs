@@ -11,6 +11,7 @@ class Element {
   remove(){}
   setSelectionRange(start,end){this.selection=[start,end]}
   setAttribute(k,v){this[k]=v}
+  removeAttribute(k){delete this[k]}
   add(o){this.children.push(o)}
   append(...o){this.children.push(...o)}
   replaceChildren(){this.children=[]}
@@ -641,11 +642,15 @@ for(const scenario of ["visitor","denied","active"]){
  e.design.click();e.sample.click();input(e.dNote,"only on device")
  input(e.notes,"transient facts");input(e.goal,"unsaved public prompt")
  e.memoryName.value="BookNest"
- approve=false;await e.memoryNew.click();assert(!stored)
- approve=true;await e.memoryNew.click();assert.equal(stored.revision,1)
+ approve=false;await e.memoryNew.click();assert(!stored);assert(!e.memoryNew["data-save-state"])
+ approve=true;const saving=e.memoryNew.click()
+ assert.equal(e.memoryNew["aria-busy"],"true")
+ await saving;assert.equal(stored.revision,1)
+ assert.equal(e.memoryNew["data-save-state"],"saved")
+ assert.equal(e.memoryNew["aria-busy"],"false")
  assert(!/only on device|transient facts|unsaved public prompt/.test(stored.document))
  await e.memoryUpdate.click();assert.equal(stored.revision,2)
- stored.revision=3;await e.memoryUpdate.click()
+ stored.revision=3;await e.memoryUpdate.click();assert(!e.memoryUpdate["data-save-state"])
  assert(e.memoryStatus.textContent.includes("Another tab")&&stored.revision===3)
  e.clear.click();assert(e.memoryActive.hidden&&!e.mockBrand.textContent)
  await e.memoryRefresh.click();await e.memoryList.children[0].click()

@@ -173,7 +173,7 @@ impl App {
                 if ui.button("Import / Export").clicked() {
                     self.transfer = Some((i, transfer::Panel::default()))
                 }
-                if ui.button("+ Add record").clicked() {
+                if theme::action(ui, "+ Add record", vec2(110., 34.)).clicked() {
                     self.draft = Some(Draft {
                         id: None,
                         values: t

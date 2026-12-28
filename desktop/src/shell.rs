@@ -158,14 +158,7 @@ impl Studio {
                         });
                     });
                     ui.add_space(if compact { 3. } else { 10. });
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), h + 4.],
-                            Button::new(
-                                RichText::new("+   New project").color(ui.visuals().window_fill),
-                            )
-                            .fill(ui.visuals().text_color()),
-                        )
+                    if theme::action(ui, "+   New project", vec2(ui.available_width(), h + 4.))
                         .clicked()
                     {
                         self.dialog = Some(Dialog::Start)
@@ -257,10 +250,23 @@ impl Studio {
                         self.changed()
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Save a copy").clicked() {
+                        let remaining = self.saved_at.and_then(|at| {
+                            std::time::Duration::from_millis(1400).checked_sub(at.elapsed())
+                        });
+                        let label = if let Some(delay) = remaining.filter(|_| !self.dirty) {
+                            ctx.request_repaint_after(delay);
+                            "✓ Saved"
+                        } else {
+                            "Save a copy"
+                        };
+                        if theme::action(ui, label, vec2(if compact { 102. } else { 120. }, 32.))
+                            .on_hover_text("Save a copy")
+                            .clicked()
+                        {
                             if let Err(e) = self.save() {
-                                self.notice = e
+                                self.notice = e;
                             }
+                            ctx.request_repaint();
                         }
                         if ui
                             .button(if self.history.enabled {

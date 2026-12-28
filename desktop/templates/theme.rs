@@ -202,6 +202,48 @@ pub fn liquid(ui: &Ui, view: Id) {
         orb(ui, pos2(x + w * dx, y - w * dy), w * radius);
     }
 }
+/// Paint behind the ordinary button so keyboard focus, labels and hit areas stay native.
+pub fn action(ui: &mut Ui, label: &str, minimum: Vec2) -> Response {
+    let layer = ui.painter().add(Shape::Noop);
+    let response = ui.add(
+        Button::new(
+            RichText::new(label)
+                .strong()
+                .color(ui.visuals().window_fill),
+        )
+        .min_size(minimum)
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::NONE),
+    );
+    let engaged = response.enabled() && (response.hovered() || response.has_focus());
+    let amount = ui
+        .ctx()
+        .animate_bool_with_time(response.id.with(("wave", label)), engaged, 0.23);
+    let down = response.is_pointer_button_down_on() && response.enabled();
+    let rect = response.rect.shrink(if down { 1.5 } else { 0. });
+    let mut shapes = vec![Shape::rect_filled(rect, 8, ui.visuals().text_color())];
+    if amount > 0. {
+        let fill = if ui.visuals().dark_mode {
+            Color32::from_gray(201)
+        } else {
+            GREEN
+        };
+        let mut wave = rect;
+        wave.min.y = rect.bottom() - rect.height() * amount;
+        shapes.push(Shape::rect_filled(wave, 8, fill));
+    }
+    if response.has_focus() {
+        shapes.push(Shape::rect_stroke(
+            rect.expand(2.),
+            10,
+            Stroke::new(1.5_f32, ui.visuals().text_color()),
+            StrokeKind::Outside,
+        ));
+    }
+    ui.painter().set(layer, Shape::Vec(shapes));
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

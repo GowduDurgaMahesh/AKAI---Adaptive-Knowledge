@@ -472,3 +472,23 @@ fn clock_switches_open_studio_without_changing_project() {
     }
     assert_eq!(app.p.save_bytes().unwrap(), before);
 }
+
+#[test]
+fn saved_button_requires_verified_copy_and_resets_on_edit() {
+    let root = std::env::temp_dir().join(format!("akai-save-button-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let ctx = Context::default();
+    let mut app = Studio {
+        test_folder: Some(root.clone()),
+        ..Default::default()
+    };
+    let saved = |app: &mut Studio| frame(&ctx, app, vec![]).iter().any(|(s, _)| s == "✓ Saved");
+    click(&ctx, &mut app, "Save a copy");
+    assert!(saved(&mut app));
+    app.changed();
+    assert!(!saved(&mut app));
+    app.test_folder = Some(std::env::current_exe().unwrap());
+    click(&ctx, &mut app, "Save a copy");
+    assert!(!saved(&mut app));
+    fs::remove_dir_all(root).unwrap();
+}

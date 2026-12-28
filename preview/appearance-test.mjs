@@ -6,11 +6,11 @@ import {readFile} from 'node:fs/promises'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--disable-gpu']})
 try{
 for(const mobile of [false,true]){
- const page=await browser.newPage({viewport:mobile?{width:360,height:800}:{width:1280,height:800},timezoneId:'Asia/Kolkata'})
+ const page=await browser.newPage({viewport:mobile?{width:360,height:800}:{width:1280,height:800},hasTouch:mobile,timezoneId:'Asia/Kolkata'})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
- const base='http://localhost/AKAI---Adaptive-Knowledge/'
+ const base='https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/'
  await page.route('**/*',async route=>{
    const url=new URL(route.request().url())
    if(!url.href.startsWith(base))return route.abort()
@@ -43,6 +43,28 @@ for(const mobile of [false,true]){
  assert.equal(await night(),false)
  await page.selectOption('#theme','night')
  assert(await night())
+ // Replace the sign-in handler with a counter. Never start an OAuth request.
+ const start=page.locator('#start')
+ await start.evaluate(b=>{b.onclick=()=>b.dataset.count=String(Number(b.dataset.count||0)+1)})
+ if(mobile)await start.tap()
+ else{
+   await start.hover()
+   await page.mouse.down()
+   assert.equal(await start.evaluate(b=>getComputedStyle(b,'::after').animationName),'akai-wave')
+   await page.mouse.up()
+ }
+ assert.equal(await start.getAttribute('data-count'),'1')
+ await start.focus()
+ await page.keyboard.press('Enter')
+ assert.equal(await start.getAttribute('data-count'),'2')
+ assert.equal(await start.evaluate(b=>getComputedStyle(b,'::after').animationName),'akai-wave')
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await start.press('Space')
+ assert.equal(await start.getAttribute('data-count'),'3')
+ assert.equal(await start.evaluate(b=>getComputedStyle(b,'::after').animationName),'none')
+ await start.evaluate(b=>{b.disabled=true;b.removeAttribute('data-wave');b.click()})
+ assert.equal(await start.getAttribute('data-count'),'3')
+ await page.emulateMedia({reducedMotion:'no-preference'})
  // Exercise static layout with fictitious state, without creating a session.
  await page.evaluate(()=>{
    document.querySelector('#intro').hidden=true

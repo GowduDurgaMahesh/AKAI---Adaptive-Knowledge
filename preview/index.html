@@ -393,6 +393,43 @@ body{--title:var(--ink)}
 .tracker :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .tracker h2{border-left:6px solid var(--highlight);padding-left:12px}
 .dark .tracker h2{border-color:var(--ink)}
+/* Keep the button hit area and text stationary. Do not restyle the project mockup. */
+:where(button:not(#surface *)){
+ position:relative;isolation:isolate;overflow:hidden;
+ --fill-wave:#495d05
+}
+.dark :where(button){--fill-wave:#cbcbcb}
+button:not(#surface *):focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+button:not(#surface *):enabled:active{box-shadow:inset 0 3px 5px #0004!important}
+button[data-save-state]::before{display:none}
+button[data-save-state="pending"]{opacity:1;cursor:progress;border-color:var(--ring)}
+button[data-save-state="saved"]{background:var(--ink)!important;color:var(--panel)!important}
+@media(prefers-reduced-motion:no-preference){
+ button:not(#surface *){transition:scale .13s ease-out,box-shadow .18s ease}
+ button:not(#surface *):enabled:active{scale:.97;transition-duration:60ms}
+ :is(button.primary,#send,#memoryNew,#memoryUpdate):not(#surface *)::before{
+   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+   background:var(--fill-wave);clip-path:circle(0% at 50% 115%);
+   transition:clip-path .32s cubic-bezier(.2,.75,.3,1)
+ }
+ :is(#memoryNew,#memoryUpdate){--fill-wave:var(--highlight)}
+ @media(hover:hover){
+  :is(button.primary,#send,#memoryNew,#memoryUpdate):not(#surface *):enabled:hover::before{
+    clip-path:circle(125% at 50% 115%)
+  }
+ }
+ button[data-wave]:not(#send):not([data-save-state])::after{
+   content:"";position:absolute;pointer-events:none;
+   left:var(--wave-x);top:var(--wave-y);width:var(--diameter);aspect-ratio:1;
+   background:currentColor;border-radius:50%;animation:akai-wave .4s ease-out forwards
+ }
+ @keyframes akai-wave{from{transform:translate(-50%,-50%) scale(0);opacity:.26}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+ button[data-save-state="pending"]::after{
+   content:"";position:absolute;bottom:0;left:0;height:3px;width:40%;
+   background:currentColor;animation:akai-saving 1s ease-in-out infinite alternate
+ }
+ @keyframes akai-saving{from{transform:translateX(0)}to{transform:translateX(150%)}}
+}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="exit" hidden>Sign out</button></div></header>
@@ -957,4 +994,4 @@ body{--title:var(--ink)}
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=7"></script><script src="./check.js?v=39"></script><script src="./chat-shell.js?v=2"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=3"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=39"></script><script src="./chat-shell.js?v=2"></script></body></html>

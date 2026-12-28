@@ -3,7 +3,34 @@ function createMemory(el,api){
   const status=el("memoryStatus"),name=el("memoryName"),project=el("memoryLink"),list=el("memoryList")
   let current=null,serial=0,checking=false,listed=false
   const say=text=>status.textContent=text
+  let restoreButton
+  function saving(button){
+    restoreButton?.()
+    const label=button.textContent
+    button.removeAttribute?.("data-wave")
+    button.setAttribute("aria-busy","true")
+    button.setAttribute("data-save-state","pending")
+    button.textContent="Saving…"
+    const restore=()=>{
+      if(restoreButton!==restore)return
+      button.textContent=label
+      button.removeAttribute?.("aria-busy")
+      button.removeAttribute?.("data-save-state")
+      restoreButton=null
+    }
+    restoreButton=restore
+    return confirmed=>{
+      if(restoreButton!==restore)return
+      if(!confirmed){restore();return}
+      button.setAttribute("aria-busy","false")
+      button.setAttribute("data-save-state","saved")
+      button.textContent="✓ Saved"
+      if(typeof setTimeout==="function")setTimeout(restore,1400)
+      else restore()
+    }
+  }
   function reset(){
+    restoreButton?.()
     serial++;current=null;listed=false
     list.replaceChildren();name.value="";project.replaceChildren(new Option("Standalone project",""))
     el("memoryLinkBox").hidden=true
@@ -93,10 +120,12 @@ function createMemory(el,api){
     }
     const action=update?"Replace the only saved copy of "+title+" (v"+current.revision+")":"Save "+title
     if(!confirm(action+" in AKAI Supabase? This includes the checklist, available documents, design and source. Do not save secrets. No chat, temporary research or AI request."))return
+    const finish=saving(el(update?"memoryUpdate":"memoryNew"))
+    let confirmed=false
     return request(update?"update":"create",update?{id:current.id,revision:current.revision,document:doc}:
       {title,project:project.value||null,document:doc},r=>{
-        attach(r);say("Saved revision "+r.revision+". Later edits need another save.")
-      })
+        attach(r);confirmed=true;say("Saved revision "+r.revision+". Later edits need another save.")
+      }).finally(()=>finish(confirmed))
   }
   el("memoryNew").onclick=()=>save(false)
   el("memoryUpdate").onclick=()=>save(true)

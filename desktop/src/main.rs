@@ -35,12 +35,7 @@ use Kind::*;
 mod theme;
 
 fn primary(ui: &mut Ui, s: &str) -> bool {
-    ui.add(
-        Button::new(RichText::new(s).color(ui.visuals().window_fill).strong())
-            .fill(ui.visuals().text_color())
-            .min_size(vec2(110., 34.)),
-    )
-    .clicked()
+    theme::action(ui, s, vec2(110., 34.)).clicked()
 }
 // egui holds undo snapshots separately from the project and chat structs.
 fn clear_edit_history(ctx: &Context) {
@@ -80,6 +75,7 @@ struct Studio {
     active: usize,
     pages: paging::Pages,
     filter: String,
+    saved_at: Option<Instant>,
     dirty: bool,
     dialog: Option<Dialog>,
     notice: String,
@@ -102,6 +98,7 @@ impl Default for Studio {
             active: 1,
             pages: Default::default(),
             filter: String::new(),
+            saved_at: None,
             dirty: false,
             dialog: None,
             notice: "Sample project  /  Changes stay in memory until you save.".into(),
@@ -119,10 +116,12 @@ impl Studio {
         folder()
     }
     fn save(&mut self) -> Result<(), String> {
+        self.saved_at = None;
         let file = self
             .history
             .write(&self.history_folder()?, &self.p, false)?;
         self.dirty = false;
+        self.saved_at = Some(Instant::now());
         self.notice = if self.p.flow.has_notes() {
             format!(
                 "Saved project only. Notes remain temporary.  •  {}",
@@ -134,6 +133,7 @@ impl Studio {
         Ok(())
     }
     fn replace(&mut self, p: Project) {
+        self.saved_at = None;
         self.undo = None;
         self.history = Default::default();
         self.chat = Default::default();
@@ -159,6 +159,7 @@ impl Studio {
         self.notice = "Version restored. Earlier copies are unchanged. Recovery is off.".into();
     }
     fn changed(&mut self) {
+        self.saved_at = None;
         self.p.flow.invalidate();
         self.mark_dirty()
     }
