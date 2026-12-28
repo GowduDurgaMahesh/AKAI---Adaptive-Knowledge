@@ -1,6 +1,5 @@
 (async()=>{
  const el=id=>document.getElementById(id)
- el('theme').onclick=()=>{el('theme').textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode'}
  const origin='https://gogrmssfeppezytujztb.supabase.co', callback=location.origin+location.pathname
  const userMessage=document.getElementById('message'),start=document.getElementById('start')
  const storage='akai-preview-verifier'

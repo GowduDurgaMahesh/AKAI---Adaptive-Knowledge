@@ -434,9 +434,23 @@ function mountTracker(root,spec,store,initial=[]){
   root.replaceChildren(make("h2",spec.name),nav,heading,...pages,panel,storage);show(overview,false)
   return ()=>rows.length>0||draft()||!!data.value
 }
+// Self-contained downloads have no connection to the studio or its session.
+function trackerClock(){
+  if(!document.body)return
+  let wake
+  function update(){
+    clearTimeout(wake)
+    const now=new Date(),hour=now.getHours()
+    document.body.classList.toggle("dark",hour<6||hour>=18)
+    wake=setTimeout(update,60010-now.getSeconds()*1000-now.getMilliseconds())
+  }
+  document.addEventListener("visibilitychange",update)
+  window.addEventListener("pageshow",update)
+  update()
+}
 function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;background:#100d10;color:#fff;font:16px/1.5 system-ui;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
 }
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
