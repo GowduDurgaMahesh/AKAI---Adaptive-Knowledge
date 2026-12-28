@@ -449,9 +449,45 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
  }
  @keyframes akai-saving{from{transform:translateX(0)}to{transform:translateX(150%)}}
 }
+/* The conversation stays mounted when either rail opens. */
+#studio{--recent:0px;--tools:0px}
+#studio.projectsOpen{--recent:clamp(184px,18vw,248px)}
+#studio.menuOpen{--tools:clamp(216px,20vw,272px)}
+body #studio.grid{grid-template-columns:var(--recent) minmax(0,1fr) var(--tools)}
+#studio #desk{grid-column:2;grid-row:1;padding:12px clamp(14px,2vw,40px) 28px}
+#studio #projects,#studio #side{grid-row:1;align-self:start;position:sticky;top:0;max-height:100dvh;overflow:auto;padding:22px 16px;overscroll-behavior:contain}
+#projects{grid-column:1;align-content:start;border-right:1px solid var(--line);min-height:calc(100dvh - 110px);background:var(--soft)}
+#projects h2{margin:0;font-size:16px;letter-spacing:-.025em}
+#memoryRefresh,#memoryList button{text-align:left;font-size:14px}
+#memoryList button{border:0;background:transparent;padding:10px;border-radius:12px}
+#memoryList button:hover,#memoryList button[aria-current=true]{background:var(--panel)}
+#studio #side{grid-column:3;border-left:1px solid var(--line);padding-left:26px}
+#side:before{transform:scaleX(-1)}
+#chatBar{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#chatBar button,#toolToggle{font-size:14px;min-height:38px;background:var(--panel);border:1px solid var(--line);border-radius:22px;color:var(--ink)}
+#newChat{margin-left:auto}
+#studio #quick,#studio #launch,#studio:not(.conversation) #follow:not([open]){display:none!important}
+#studio #welcome{padding-top:clamp(32px,12vh,124px)}
+#studio.conversation #chatPane{min-width:0}
+#desk #flowMenu>summary{text-align:left;color:var(--ink)}
+#studio.chatting #flowMenu:not([open]){margin-top:-37px;align-self:start;justify-self:start;width:fit-content;max-width:52%}
+#studio.chatting #chatBar{justify-content:end}
+@media(max-width:1000px){
+ body #studio.grid{grid-template-columns:0 minmax(0,1fr) 0}
+ body #studio.menuOpen #desk{display:grid}
+ #studio #projects,#studio #side{position:fixed;top:68px;bottom:0;max-height:none;min-height:0;z-index:25;width:min(86vw,320px);box-shadow:0 16px 42px #0003;background:var(--panel)}
+ #studio #projects{left:0}
+ #studio #side{right:0}
+ header:has(#toolToggle:not([hidden])){position:sticky;top:0;z-index:26;background:var(--bg);min-height:68px}
+ #toolToggle,#exit,#theme{font-size:12px;padding:5px 7px}
+}
+@media(max-width:390px){
+ header:has(#toolToggle:not([hidden])) .mark{display:none}
+ header:has(#toolToggle:not([hidden])) .brand{font-size:0;gap:0}
+}
 </style></head>
 <body><main>
-<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="exit" hidden>Sign out</button></div></header>
+<header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" hidden>Workspace</button><button id="exit" hidden>Sign out</button></div></header>
 <script src="./appearance.js?v=liquid1"></script>
 <div id="intro">
 <canvas aria-hidden="true"></canvas>
@@ -468,11 +504,17 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 </div></div>
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
-<aside class="stack" id="side">
+<aside id="projects" aria-label="Recent projects" class="stack">
+<h2>Recent projects</h2>
+<button id="memoryRefresh">Show saved projects</button>
+<div id="memoryList" class="stack"></div>
+<small id="projectHint" role="status"></small>
+</aside>
+<aside class="stack" id="side" aria-label="Workspace">
 <h1>Workspace</h1>
 <a id="skipViews" href="#views">Skip to project views</a>
 <nav id="views" tabindex="-1" aria-label="Project views"><button id="chat" aria-pressed="true"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l1.6-4A9 9 0 1 1 21 11Z"/></svg>Chat</button><button id="research" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Knowledge</button><button id="plan" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h12a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h12M16 16l3 3-3 3"/></svg>Roadmap</button><button id="documents" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5"/></svg>Documents</button><button id="design" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM3 9h18M10 9v12"/></svg>Design</button><button id="code" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Code</button><button id="testing" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>Testing</button><button id="security" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5"/></svg>Security</button><button id="delivery" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5"/></svg>Delivery</button></nav>
-<div id="briefSlot"><label id="briefField"><span>Public project brief</span><textarea aria-label="Public project brief" id="goal" rows="3" maxlength="2000" placeholder="Describe your project…"></textarea></label></div><details class="panel"><summary>Project tools</summary><div class="stack">
+<div id="briefSlot"><label id="briefField"><span>Public project brief</span><textarea aria-label="Public project brief" id="goal" rows="3" maxlength="2000" placeholder="Message AKAI…"></textarea></label></div><details class="panel"><summary>Project tools</summary><div class="stack">
 <details><summary>Import a handover</summary>
 <small>Restore a standard handover up to 512 KiB or a private project with source up to 3 MiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
 <label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,text/plain"></label>
@@ -492,8 +534,7 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 <button id="memoryDelete">Delete cloud copy</button>
 </div>
 <strong id="memoryStatus" role="status"></strong>
-<button id="memoryRefresh">Refresh saved projects</button>
-<div id="memoryList" class="stack"></div>
+
 <label>New project name<input id="memoryName" type="text" autocomplete="off" maxlength="80" placeholder="Name your project"></label>
 <label id="memoryLinkBox" hidden>Link new save to a Studio project<select id="memoryLink"></select></label>
 <small>Includes documents, checklist, design and complete source when available. Excludes chat, public brief, temporary research, design notes and approvals. Never save passwords or API keys.</small>
@@ -545,6 +586,9 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack" id="desk">
+<div id="chatBar"><button id="backChat" hidden>← Back to chat</button><button id="newChat">＋ New chat</button></div>
+
+
 <details id="flowMenu"><summary>Project workflow</summary><section class="stack" id="workflow" aria-label="Project workflow">
 <div class="row"><h2>Guided steps</h2><button id="flowStart" class="primary">Start workflow</button><button id="flowPause" hidden>Pause workflow</button></div>
 <label><input type="checkbox" id="flowAuto" autocomplete="off"> Automatically continue local steps</label>
@@ -607,7 +651,7 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 <div id="taskHits" class="stack"></div>
 </section>
 <div id="chatPane" class="stack">
-<div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>What would you like to build?</h2><p class="sub">Start with a public project brief. You can ask follow-up questions here.</p></div>
+<div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
 <div id="history" role="log" aria-label="Conversation"></div>
 <div id="quick" role="group" aria-label="Project shortcuts">
 <button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
@@ -1022,4 +1066,4 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=3"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=39"></script><script src="./chat-shell.js?v=2"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=40"></script><script src="./chat-shell.js?v=3"></script></body></html>

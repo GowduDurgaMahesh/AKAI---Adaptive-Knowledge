@@ -2,7 +2,19 @@
 function createMemory(el,api){
   const status=el("memoryStatus"),name=el("memoryName"),project=el("memoryLink"),list=el("memoryList")
   let current=null,serial=0,checking=false,listed=false
-  const say=text=>status.textContent=text
+  const say=text=>{status.textContent=text;el("projectHint").textContent=text}
+  let recent=[]
+  function render(items){
+    recent=items.map(({id,title,revision})=>({id,title,revision}))
+    list.replaceChildren()
+    for(const item of recent){
+      const open=document.createElement("button")
+      open.textContent=item.title
+      open.title="Open revision "+item.revision
+      open.setAttribute("aria-current",String(item.id===current?.id))
+      open.onclick=()=>load(item);list.append(open)
+    }
+  }
   let restoreButton
   function saving(button){
     restoreButton?.()
@@ -32,14 +44,17 @@ function createMemory(el,api){
   function reset(){
     restoreButton?.()
     serial++;current=null;listed=false
-    list.replaceChildren();name.value="";project.replaceChildren(new Option("Standalone project",""))
+    el("memoryRefresh").textContent="Show saved projects"
+    render([]);name.value="";project.replaceChildren(new Option("Standalone project",""))
     el("memoryLinkBox").hidden=true
     say("No project connected. Save explicitly to keep a cloud copy.")
+    el("projectHint").textContent=""
     sync()
   }
   function sync(){
     api.onChange?.()
     const locked=api.busy()||api.closed()
+    el("memoryRefresh").disabled=locked
     el("memoryControls").disabled=locked
     el("memoryActive").hidden=!current
     el("memoryCurrent").textContent=current?current.title+" · revision "+current.revision:""
@@ -85,29 +100,42 @@ function createMemory(el,api){
   }
   function attach(r){
     current={id:r.id,title:r.title,revision:r.revision}
-    name.value="";list.replaceChildren();project.value="";sync()
+    name.value="";render([current,...recent.filter(item=>item.id!==current.id)]);project.value="";sync()
   }
   function load(item){
     return request("read",{id:item.id},r=>{
       const parsed=api.parse(r.document)
       if(api.dirty()&&!confirm("Replace this tab’s unsaved work and chat with "+r.title+" revision "+r.revision+"?")){say("Open cancelled.");return}
+      const previous=recent
       api.restore(parsed)
+      recent=previous;listed=true
       attach(r);say("Restored revision "+r.revision+". Review the design again before coding.")
     })
   }
-  el("memoryRefresh").onclick=()=>request("list",{},r=>{
+  function showList(r){
     listed=true
     list.replaceChildren()
     project.replaceChildren(new Option("Standalone project",""))
     for(const p of r.projects)project.add(new Option(p.name,p.id))
     el("memoryLinkBox").hidden=!r.projects.length
-    for(const item of r.items){
-      const open=document.createElement("button")
-      open.textContent="Open "+item.title+" · v"+item.revision
-      open.onclick=()=>load(item);list.append(open)
-    }
+    render(r.items)
+    el("memoryRefresh").textContent="Refresh projects"
     say(r.items.length?r.items.length+" saved · Choose a project to open its latest revision.":"No saved projects yet.")
-  })
+    if(r.items.length)el("projectHint").textContent=""
+  }
+  el("memoryRefresh").onclick=()=>request("list",{},showList)
+  // The verified session may list titles. Opening any document still takes a click.
+  async function recentProjects(){
+    const token=serial
+    if(api.closed())return
+    try{
+      const r=await rpc("list",{})
+      if(token!==serial||api.closed())return
+      if(r.status==="ok")showList(r)
+    }catch{
+      if(token===serial&&!api.closed())say("Could not load projects. Try refreshing.")
+    }
+  }
   function save(update){
     if(api.busy()||api.closed()||!api.ready()||(update&&!current))return
     const title=update?current.title:name.value.trim()
@@ -144,7 +172,7 @@ function createMemory(el,api){
       if(token!==serial||api.closed()||api.busy())return
       if(r.status==="denied"||r.status==="missing")revoke()
       else if(current&&r.revision!==current.revision)say("Newer version available. Keep a local copy before reopening.")
-      else if(listed&&list.children.length&&r.items&&r.items.length!==list.children.length)list.replaceChildren()
+      else if(listed&&r.items)render(r.items)
     }catch{if(token===serial)say("Access check unavailable. Save a local copy before leaving.")}
     finally{checking=false}
   }
@@ -153,5 +181,5 @@ function createMemory(el,api){
     window.setInterval(check,60000)
   }
   reset()
-  return {sync,reset,check,get current(){return current&&{...current}}}
+  return {sync,reset,check,recentProjects,get current(){return current&&{...current}}}
 }
