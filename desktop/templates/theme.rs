@@ -110,8 +110,9 @@ pub fn visuals(hour: u32) -> Visuals {
     v
 }
 pub fn orb(ui: &Ui, c: Pos2, r: f32) {
-    let p = ui.painter();
-    let night = ui.visuals().dark_mode;
+    paint_orb(ui.painter(), ui.visuals().dark_mode, c, r);
+}
+fn paint_orb(p: &Painter, night: bool, c: Pos2, r: f32) {
     // Offset the highlight towards the upper right. Each ring shares its vertices.
     let mut m = Mesh::default();
     const N: u32 = 32;
@@ -153,6 +154,67 @@ fn edge(t: f32, age: f64) -> f32 {
     let pull = 78. * wave * (1. - ((t - 0.5) * 2.5).powi(2)).max(0.).powi(2);
     9. * (t * 7. - 0.8).sin() + 11. * wave * (t * 10. - phase * 9.).sin() - pull
 }
+fn front(y: f32, t: f32, leading: bool) -> f32 {
+    let offset = if leading { 0. } else { 0.34 };
+    let u = ((t - offset) / 0.56).clamp(0., 1.);
+    let travel = u * u * (3. - 2. * u);
+    let wave =
+        (y * 10. - 11. * t + if leading { 3. } else { 0. }).sin() + 0.45 * (y * 17. + 7. * t).sin();
+    1.24 * travel + 0.1 * wave * (std::f32::consts::PI * t).sin().powi(2)
+}
+fn sweep(ctx: &Context, r: Rect, t: f32, night: bool) {
+    if !r.is_positive() {
+        return;
+    }
+    let p = ctx
+        .layer_painter(LayerId::new(Order::Foreground, Id::new("liquid-sweep")))
+        .with_clip_rect(r);
+    let mut mesh = Mesh::default();
+    let x = |v: f32| r.left() + v * r.width();
+    for j in 0..=80 {
+        let y = j as f32 / 80.;
+        let color = if night {
+            Color32::from_gray(232 - (80. * y) as u8)
+        } else {
+            Color32::from_rgb(
+                222 - (40. * y) as u8,
+                245 - (39. * y) as u8,
+                (53. * (1. - y).powi(3)) as u8,
+            )
+        };
+        for side in [false, true] {
+            mesh.colored_vertex(pos2(x(front(y, t, side)), r.top() + y * r.height()), color);
+        }
+        let a = j * 2;
+        if j > 0 {
+            mesh.add_triangle(a - 2, a - 1, a);
+            mesh.add_triangle(a - 1, a + 1, a);
+        }
+    }
+    p.add(mesh);
+    let size = (std::f32::consts::PI * t).sin().powi(2) * r.width().min(r.height());
+    for i in 0..16 {
+        let leading = i % 2 == 0;
+        let y = 0.06 + (i as f32 * 0.357) % 0.86;
+        let dx = size * (0.05 + 0.04 * (i % 3) as f32) * if leading { 1. } else { -1. };
+        let point = pos2(x(front(y, t, leading)) + dx, r.top() + y * r.height());
+        p.circle_filled(
+            point,
+            size * (0.005 + 0.003 * (i % 4) as f32),
+            if night { Color32::LIGHT_GRAY } else { LIME },
+        );
+    }
+    let cx = x((front(0.88, t, true) + front(0.88, t, false)) * 0.5);
+    let radius = size * 0.16;
+    for (dx, dy, k) in [(-1.21, 0.1, 0.5), (1.21, 0.1, 0.5), (0., 0.88, 1.)] {
+        paint_orb(
+            &p,
+            night,
+            pos2(cx + dx * radius, r.bottom() - dy * radius),
+            k * radius,
+        );
+    }
+}
 pub fn liquid(ui: &Ui, view: Id) {
     let ctx = ui.ctx();
     let now = ctx.input(|i| i.time);
@@ -164,7 +226,10 @@ pub fn liquid(ui: &Ui, view: Id) {
         now - state.1
     });
     if age < DURATION {
-        ctx.request_repaint_after(std::time::Duration::from_millis(20));
+        let mut area = ctx.screen_rect();
+        area.min.x = ui.max_rect().right();
+        sweep(ctx, area, (age / DURATION) as f32, ui.visuals().dark_mode);
+        ctx.request_repaint();
     }
     let r = ui.max_rect().expand2(vec2(40., 40.));
     let right = ui.max_rect().right() + 15.;
@@ -270,6 +335,17 @@ mod tests {
                 assert_eq!(v.selection.bg_fill, LIME);
             }
         }
+    }
+    #[test]
+    fn flood_travels_across_workspace_and_clears_it() {
+        for j in 0..=80 {
+            let y = j as f32 / 80.;
+            assert_eq!(front(y, 0., true), 0.);
+            assert!(front(y, 0.49, true) > 1.);
+            assert!(front(y, 0.49, false) < 0.4);
+            assert!(front(y, 1., false) > 1.);
+        }
+        assert!((front(0.1, 0.34, true) - front(0.45, 0.34, true)).abs() > 0.05);
     }
     #[test]
     fn wave_pulls_inward_and_settles_inside_panel() {

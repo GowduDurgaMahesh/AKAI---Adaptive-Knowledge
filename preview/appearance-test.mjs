@@ -43,6 +43,35 @@ for(const mobile of [false,true]){
  assert.equal(await night(),false)
  await page.selectOption('#theme','night')
  assert(await night())
+ // Measure the moving surface along the direction of travel.
+ await page.clock.pauseAt(new Date((await page.evaluate(()=>Date.now()))+2000))
+ const coverage=()=>page.locator('#intro canvas').evaluate((c,vertical)=>{
+   const {width:w,height:h}=c
+   const pixels=c.getContext('2d').getImageData(0,0,w,h).data
+   const filled=(x,y)=>pixels[4*(Math.floor(y*h)*w+Math.floor(x*w))+3]>127
+   return [.12,.5,.88].map(x=>vertical?filled(.5,x):filled(x,.5))
+ },mobile)
+ await page.clock.fastForward(2000)
+ assert.equal((await coverage())[0],true)
+ assert.equal((await coverage())[2],false)
+ await page.locator('#flip').evaluate(b=>b.click())
+ await page.clock.runFor(735)
+ assert.deepEqual(await coverage(),[true,true,true])
+ await page.clock.runFor(900)
+ assert.equal((await coverage())[0],false)
+ assert.equal((await coverage())[2],true)
+ assert(await page.locator('#accessPane').isVisible())
+ assert(await page.locator('#start').isHidden())
+ assert(await fits())
+ await page.locator('#flip').press('Enter')
+ await page.clock.runFor(1550)
+ assert(await page.locator('#start').isVisible())
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.locator('#flip').evaluate(b=>b.click())
+ assert.equal((await coverage())[0],false)
+ await page.locator('#flip').evaluate(b=>b.click())
+ assert.equal((await coverage())[0],true)
+ await page.emulateMedia({reducedMotion:'no-preference'})
  // Replace the sign-in handler with a counter. Never start an OAuth request.
  const start=page.locator('#start')
  await start.evaluate(b=>{b.onclick=()=>b.dataset.count=String(Number(b.dataset.count||0)+1)})
@@ -80,6 +109,14 @@ for(const mobile of [false,true]){
    if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/'+mode+mobile+'.png'})
    assert(await fits())
  }
+ await page.evaluate(()=>{
+   document.querySelector('#chat').setAttribute('aria-pressed','false')
+   document.querySelector('#research').setAttribute('aria-pressed','true')
+ })
+ await page.clock.runFor(330)
+ assert.equal(await page.locator('.flow-glass').count(),1)
+ await page.clock.runFor(400)
+ assert.equal(await page.locator('.flow-glass').count(),0)
  const html=await page.evaluate(()=>trackerHTML(trackerSpec('Example','Task:text, Done:check')))
  await page.route(base+'example.html',route=>route.fulfill({body:html,contentType:'text/html'}))
  await page.goto(base+'example.html')

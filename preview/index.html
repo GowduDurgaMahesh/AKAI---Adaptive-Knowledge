@@ -348,9 +348,28 @@ body{--title:var(--ink)}
 #studio #side h1,#side summary,#side #views button:not([aria-pressed=true]),#side #views button:not([aria-pressed=true]) svg{color:var(--ink)}
 #side #briefSlot,#side details[open]{background:var(--panel);border-radius:18px}
 .dark :is(.finding,.finding.failed,#flowError,#memoryDelete){border-color:var(--muted)}
-@media(prefers-reduced-motion:no-preference){
- #side.ripple:before{animation:tide .62s ease-out}
- @keyframes tide{35%{clip-path:polygon(0 0,94% 0,93% 14%,87% 28%,79% 42%,84% 55%,94% 72%,96% 86%,95% 100%,0 100%)}}
+#intro{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:center;grid-template-columns:1fr 1fr;max-width:910px;margin:clamp(16px,6vh,70px) auto 14px;padding:0;min-height:490px;background:var(--panel);border:1px solid var(--line);border-radius:34px;box-shadow:0 18px 48px #1112;text-align:left}
+#intro canvas,.flow-glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.flow-glass{position:fixed;z-index:20}
+#intro .greeting,#intro .access{grid-row:1;grid-column:1;padding:clamp(24px,4vw,56px);min-width:0}
+#intro .greeting{z-index:2;pointer-events:none;align-self:start;margin-top:12%;color:#161b09}
+#intro .greeting b{display:block;font:bold clamp(42px,5vw,68px)/.97 system-ui;letter-spacing:-.065em}
+#intro .greeting small{display:block;margin-top:20px;font-size:16px;padding-bottom:24px;border-bottom:1px solid #14141435}
+#intro:not(.info) .access,#intro.info .greeting{grid-column:2}
+#intro h1{font-size:clamp(29px,3vw,40px);line-height:1.1;letter-spacing:-.05em;margin:20px 0 12px}
+#intro p{margin:0 0 24px;font-size:16px;text-wrap:pretty}
+#intro #start{width:100%;border-radius:14px}
+#intro #flip{display:block;margin:18px auto 0;background:transparent;color:var(--ink);border:0;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+@media(max-width:700px){
+ #intro{grid-template-columns:1fr;grid-template-rows:35fr 65fr;min-height:540px;border-radius:24px}
+ #intro.info .greeting,#intro:not(.info) .access{grid-column:1;grid-row:2}
+ #intro.info{grid-template-rows:65fr 35fr}
+ #intro .greeting{margin:0;align-self:center;width:62%;padding:22px}
+ #intro .greeting b{font-size:clamp(30px,8vw,42px)}
+ #intro .greeting small{font-size:13px;margin-top:10px;padding:0;border:0}
+ #intro h1{margin:12px 0}
+ #intro p{font-size:15px;margin-bottom:14px}
+ #intro .access{padding:22px}
 }
 @media(max-width:520px){#theme{font-size:12px;padding:5px 6px}header .brand{font-size:14px}}
 </style><style id="trackerStyles">
@@ -433,11 +452,20 @@ button[data-save-state="saved"]{background:var(--ink)!important;color:var(--pane
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="exit" hidden>Sign out</button></div></header>
-<script src="./appearance.js"></script>
-<div id="intro"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><span class="tag">INVITATION ONLY</span>
-<h1>What would you like to build?</h1>
-<p>Chat with AKAI to plan your project, design screens and test a prototype.</p>
+<script src="./appearance.js?v=liquid1"></script>
+<div id="intro">
+<canvas aria-hidden="true"></canvas>
+<div class="greeting" aria-hidden="true"><b>Good to<br>see you.</b><small>Great work starts here.</small></div>
+<div class="access">
+<span class="tag">INVITATION ONLY</span>
+<div id="signInPane"><h1>Welcome back.</h1>
+<p>Sign in to plan your project, design screens and test your prototype with AKAI.</p>
 <button class="primary" id="start" hidden>Continue with GitHub</button></div>
+<div id="accessPane" hidden><h1>Who can sign in?</h1>
+<p>Only the owner and invited users can enter AKAI. Use the GitHub account the owner invited.</p>
+<p>Need access? Ask the owner to invite your GitHub username.</p></div>
+<button id="flip" type="button" aria-controls="accessPane" aria-expanded="false">How invitations work</button>
+</div></div>
 <p role="status" id="message">Checking your session…</p>
 <div id="studio" hidden class="grid">
 <aside class="stack" id="side">
