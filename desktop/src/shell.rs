@@ -120,17 +120,18 @@ impl Studio {
         if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) {
             self.hide_nav = !self.hide_nav;
         }
-        if !self.hide_nav {
-            SidePanel::left("nav")
-                .show_separator_line(false)
-                .exact_width(if compact { 205. } else { 242. })
+        let wide = ctx.screen_rect().width() >= 1060.;
+        if !self.hide_nav && (wide || self.projects_open) {
+            SidePanel::left("projects")
+                .exact_width(202.)
                 .resizable(false)
+                .show_separator_line(false)
                 .frame(
                     Frame::NONE
                         .fill(ctx.style().visuals.panel_fill)
                         .inner_margin(Margin {
-                            right: 32,
-                            ..Margin::same(if compact { 12 } else { 16 })
+                            right: 28,
+                            ..Margin::same(12)
                         }),
                 )
                 .show(ctx, |ui| {
@@ -142,6 +143,62 @@ impl Studio {
                             self.active,
                         )),
                     );
+                    ui.add_space(6.);
+                    ui.strong("Recent projects");
+                    if self.recent.is_none() {
+                        self.recent = Some(
+                            match self.history_folder().and_then(|dir| {
+                                history::Browser::scan(&dir).map_err(|e| e.to_string())
+                            }) {
+                                Ok(list) => list,
+                                Err(e) => {
+                                    self.notice = e;
+                                    history::Browser::default()
+                                }
+                            },
+                        );
+                    }
+                    let mut chosen = None;
+                    if let Some(list) = &self.recent {
+                        if list.groups.is_empty() {
+                            ui.label("No saved projects yet.");
+                        }
+                        ScrollArea::vertical()
+                            .id_salt("recent-projects")
+                            .show(ui, |ui| {
+                                for (index, group) in list.groups.iter().enumerate() {
+                                    let active = group.folder.is_some()
+                                        && group.folder == self.history.group;
+                                    if item(ui, &group.title, active, false, "", 34.) {
+                                        chosen = Some(index);
+                                    }
+                                }
+                            });
+                    }
+                    if let Some(index) = chosen {
+                        if let Some(mut list) = self.recent.take() {
+                            match list.groups[index].load(None) {
+                                Ok(preview) => {
+                                    list.preview = Some(preview);
+                                    self.dialog = Some(Dialog::Files(Box::new(list)));
+                                }
+                                Err(e) => self.notice = e,
+                            }
+                        }
+                    }
+                });
+        }
+        if !self.hide_nav && (wide || !self.projects_open) {
+            SidePanel::right("nav")
+                .show_separator_line(true)
+                .exact_width(if compact { 205. } else { 218. })
+                .resizable(false)
+                .frame(
+                    Frame::NONE
+                        .fill(ctx.style().visuals.panel_fill)
+                        .inner_margin(if compact { 12 } else { 16 }),
+                )
+                .show(ctx, |ui| {
                     ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
                         if ui.visuals().dark_mode {
                             Color32::from_white_alpha(48)
@@ -231,11 +288,21 @@ impl Studio {
                     {
                         self.hide_nav = !self.hide_nav;
                     }
-                    if !compact {
-                        ui.label(RichText::new("PROJECT").small().color(secondary(ui)));
+                    if !wide
+                        && ui
+                            .button(if self.projects_open {
+                                "Tools"
+                            } else {
+                                "Projects"
+                            })
+                            .clicked()
+                    {
+                        self.hide_nav = false;
+                        self.projects_open = !self.projects_open;
                     }
                     let mut name = self.p.name.clone();
-                    let width = (ui.available_width() - 260.).clamp(108., 320.);
+                    let width =
+                        (ui.available_width() - if compact { 252. } else { 300. }).clamp(65., 260.);
                     if ui
                         .add(
                             TextEdit::singleline(&mut name)

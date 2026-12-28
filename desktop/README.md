@@ -18,11 +18,11 @@ New Windows project saves, automatic recovery copies and new generated tracker s
 
 Extract the Windows archive and run AKAI.exe. This is an unsigned Windows x64 beta. Windows may warn about an unknown publisher. You can also build from the source below.
 
-1. Explore the fictional Study planner. Click a subject inside an assignment to see its parent record. Use Edit to make changes or confirm deletion.
-2. Choose New project for BookNest, Stockroom or a blank project. Rename it in the project box.
+1. AKAI opens in Project chat with a blank project. **New chat** stays in this window and resets only the current provider’s conversation. Confirm before clearing temporary messages. Your project stays open.
+2. Use **Recent projects** on the left to preview a saved version. Workspace tools are on the right. On narrow windows, select **Projects** or **Tools** to switch sides. Choose **New project** for Study planner, BookNest, Stockroom or a blank project. Rename it in the project box.
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
-5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery. Each launch starts with the sample.
+5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery.
 
 ## Requirements and delivery
 

@@ -14,7 +14,7 @@ for(const small of [true,false]){
  assert.equal(elem('briefField').parentElement.id,'firstBrief')
  elem('goal').value='Fictional project';elem('goal').input()
  assert(classes.has('hasBrief'))
- if(small){elem('menuToggle').onclick();assert(!elem('side').hidden);elem('side').click({target:{closest:()=>true}});assert(elem('side').hidden)}
+ if(small){elem('menuToggle').onclick();assert(!elem('projects').hidden&&elem('side').hidden);elem('toolToggle').onclick();assert(elem('projects').hidden&&!elem('side').hidden);elem('side').click({target:{closest:()=>true}});assert(elem('side').hidden)}
  elem('chatPane').hidden=true;change()
  assert.equal(elem('briefField').parentElement.id,'briefSlot')
  elem('chatPane').hidden=false;change()

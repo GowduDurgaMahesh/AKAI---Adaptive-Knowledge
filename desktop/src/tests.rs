@@ -492,3 +492,39 @@ fn saved_button_requires_verified_copy_and_resets_on_edit() {
     assert!(!saved(&mut app));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn chat_home_keeps_projects_left_and_tools_right() {
+    let root = std::env::temp_dir().join(format!("akai-chat-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let mut app = Studio::chat_home();
+    assert!(app.show_chat && app.p.tables.is_empty() && app.workspace.is_none());
+    app.test_folder = Some(root.clone());
+    app.p = Project::sample(1);
+    app.save().unwrap();
+    let ctx = Context::default();
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1366., 768.))),
+            ..Default::default()
+        },
+        |c| app.ui(c),
+    );
+    let labels: Vec<_> = output
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            if let epaint::Shape::Text(t) = &s.shape {
+                Some((t.galley.text(), t.pos.x))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(labels.iter().any(|(s, x)| *s == "BookNest" && *x < 202.));
+    assert!(labels.iter().any(|(s, x)| *s == "WORKSPACES" && *x > 1000.));
+    assert!(labels
+        .iter()
+        .any(|(s, x)| *s == "Project chat" && *x > 202. && *x < 1000.));
+    fs::remove_dir_all(root).unwrap();
+}

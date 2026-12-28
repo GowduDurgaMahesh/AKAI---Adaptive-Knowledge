@@ -186,6 +186,8 @@ impl Session {
 type Discovery = Result<Vec<crate::ollama::Model>, &'static str>;
 #[derive(Default)]
 pub struct Chat {
+    confirm_new: bool,
+    focus_input: bool,
     online: bool,
     cloud: Session,
     local: Session,
@@ -207,6 +209,32 @@ fn sensitive(messages: &Value, key: &str) -> bool {
     })
 }
 impl Chat {
+    pub fn new_chat(&mut self, ctx: &Context) {
+        let s = if self.online {
+            &mut self.cloud
+        } else {
+            &mut self.local
+        };
+        if s.waiting.is_some() {
+            return;
+        }
+        if !s.input.is_empty() || !s.history.is_empty() || s.proposal.is_some() {
+            self.confirm_new = true;
+            return;
+        }
+        self.reset_conversation(ctx)
+    }
+    fn reset_conversation(&mut self, ctx: &Context) {
+        let s = if self.online {
+            &mut self.cloud
+        } else {
+            &mut self.local
+        };
+        *s = Session::default();
+        self.confirm_new = false;
+        self.focus_input = true;
+        crate::clear_edit_history(ctx);
+    }
     fn refresh(&mut self, ctx: Context) {
         if self.scan.is_some() || self.local.waiting.is_some() {
             return;
@@ -451,21 +479,41 @@ impl Chat {
         self.local.poll(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             ui.heading("Project chat");
+            if ui.button("New chat").clicked() {
+                self.new_chat(ui.ctx())
+            }
+            let previous = self.online;
             ui.selectable_value(&mut self.online, false, "Local Ollama");
             ui.selectable_value(&mut self.online, true, "Cloud Nemotron");
+            if previous != self.online {
+                self.confirm_new = false;
+            }
         });
+        if self.confirm_new {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Clear this conversation and unsent text? Your project stays open.");
+                if ui.button("Clear conversation").clicked() {
+                    self.reset_conversation(ui.ctx())
+                }
+                if ui.button("Keep conversation").clicked() {
+                    self.confirm_new = false
+                }
+            });
+        }
         let online = self.online;
         let mut draft = None;
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Open schema editor").clicked() {
-                draft = Some(Draft::Schema(String::new()))
-            }
-            if ui.button("Calculations").clicked() {
-                draft = Some(Draft::Calc(String::new()))
-            }
-            if ui.button("Open rule editor").clicked() {
-                draft = Some(Draft::Rule(String::new()))
-            }
+        ui.collapsing("Project editors", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Open schema editor").clicked() {
+                    draft = Some(Draft::Schema(String::new()))
+                }
+                if ui.button("Calculations").clicked() {
+                    draft = Some(Draft::Calc(String::new()))
+                }
+                if ui.button("Open rule editor").clicked() {
+                    draft = Some(Draft::Rule(String::new()))
+                }
+            });
         });
         let mut send = false;
         let mut clear = false;
@@ -609,7 +657,7 @@ impl Chat {
                         .desired_width(330.),
                 );
             }
-            ui.add(
+            let composer = ui.add(
                 TextEdit::multiline(&mut s.input)
                     .id_salt(("chat-input", online))
                     .char_limit(4000)
@@ -617,6 +665,10 @@ impl Chat {
                     .desired_width(f32::INFINITY)
                     .hint_text("Describe your idea or ask a question…"),
             );
+            if self.focus_input {
+                composer.request_focus();
+                self.focus_input = false;
+            }
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut s.mode, Mode::Chat, "Chat");
                 ui.selectable_value(&mut s.mode, Mode::Workflow, "Build from brief");
@@ -687,9 +739,11 @@ impl Chat {
         };
         scroll.show(ui, content);
         if send {
+            self.confirm_new = false;
             self.start(ui.ctx().clone())
         }
         if clear {
+            self.confirm_new = false;
             crate::clear_edit_history(ui.ctx());
             if online {
                 self.cloud = Session::default();
@@ -1060,4 +1114,33 @@ mod tests {
         assert_eq!(next[1]["content"], "recent");
         assert!(!next.to_string().contains("cloud"));
     }
+}
+
+#[test]
+fn fresh_chat_keeps_project_and_separates_providers() {
+    let ctx = Context::default();
+    let mut app = crate::Studio::chat_home();
+    app.chat.scanned = true;
+    app.p.name = "Fictional project".into();
+    app.dirty = true;
+    app.chat.local.input = "unsent".into();
+    app.chat
+        .local
+        .history
+        .push(("first".into(), "reply".into()));
+    app.chat.cloud.input = "separate".into();
+    crate::tests::click(&ctx, &mut app, "New chat");
+    assert!(app.chat.confirm_new && app.dialog.is_none() && app.show_chat);
+    crate::tests::click(&ctx, &mut app, "Keep conversation");
+    assert_eq!(app.chat.local.input, "unsent");
+    crate::tests::click(&ctx, &mut app, "New chat");
+    crate::tests::click(&ctx, &mut app, "Clear conversation");
+    assert!(
+        app.show_chat
+            && app.dirty
+            && app.chat.local.input.is_empty()
+            && app.chat.local.history.is_empty()
+    );
+    assert_eq!(app.chat.cloud.input, "separate");
+    assert_eq!(app.p.name, "Fictional project");
 }

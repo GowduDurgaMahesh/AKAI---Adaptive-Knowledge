@@ -1,26 +1,45 @@
 (()=>{
   const byId=id=>document.getElementById(id)
   const studio=byId('studio'),menu=byId('menuToggle'),side=byId('side')
-  const mobile=matchMedia('(max-width: 800px)')
+  const mobile=matchMedia('(max-width: 1000px)')
   const chat=byId('chatPane'),history=byId('history'),goal=byId('goal')
   const follow=byId('follow'),turn=byId('turn'),brief=byId('briefField')
+  const projects=byId('projects'), tools=byId('toolToggle')
+  function recent(open){
+    projects.hidden=!open
+    studio.classList.toggle('projectsOpen',open)
+    menu.setAttribute('aria-expanded',String(open))
+  }
   function toggle(open){
     side.hidden=!open
     studio.classList.toggle('menuOpen',open)
-    menu.setAttribute('aria-expanded',String(open))
+    tools.setAttribute('aria-expanded',String(open))
   }
-  menu.onclick=()=>toggle(side.hidden)
-  mobile.addEventListener('change',()=>toggle(!mobile.matches))
+  function closeDrawers(){if(mobile.matches){toggle(false);recent(false)}}
+  menu.onclick=()=>{if(mobile.matches)toggle(false);recent(projects.hidden)}
+  tools.onclick=()=>{if(mobile.matches)recent(false);toggle(side.hidden)}
+  mobile.addEventListener('change',()=>{toggle(!mobile.matches);recent(!mobile.matches)})
   side.addEventListener('click',event=>{
     if(mobile.matches&&event.target.closest('#views button')){
-      toggle(false);menu.focus();window.scrollTo(0,0)
+      closeDrawers();tools.focus();window.scrollTo(0,0)
     }
   })
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&mobile.matches&&!side.hidden&&!studio.hidden){
-      toggle(false);menu.focus()
+    if(event.key==='Escape'&&mobile.matches&&!studio.hidden&&(!projects.hidden||!side.hidden)){
+      const trigger=side.hidden?menu:tools
+      closeDrawers();trigger.focus()
     }
   })
+  byId('desk').addEventListener('pointerdown',closeDrawers)
+  byId('backChat').onclick=()=>byId('chat').click()
+  function focusChat(){
+    closeDrawers()
+    layout()
+    window.scrollTo(0,0)
+    goal.focus()
+  }
+  byId('newChat').addEventListener('akai-ready',focusChat)
+  projects.addEventListener('akai-open',focusChat)
   // Use the same view switches and approval gates as the sidebar.
   for(const [shortcut,target] of Object.entries({
     quickPlan:'plan',quickExport:'delivery',openDesign:'design',openTracker:'code',openSecurity:'security'
@@ -41,7 +60,8 @@
     panel.querySelector('summary').focus()
   }
   function layout(){
-    menu.hidden=studio.hidden
+    tools.hidden=menu.hidden=studio.hidden
+    byId("backChat").hidden=!chat.hidden
     const started=!!history.childElementCount
     const first=!started&&!chat.hidden
     const slot=byId(first?'firstBrief':'briefSlot')
@@ -59,5 +79,5 @@
   watcher.observe(history,{childList:true})
   watcher.observe(byId('review'),{childList:true})
   goal.addEventListener('input',layout)
-  toggle(!mobile.matches);layout()
+  recent(!mobile.matches);toggle(!mobile.matches);layout()
 })()

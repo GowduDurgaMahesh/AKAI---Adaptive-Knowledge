@@ -273,6 +273,7 @@
     for(const {box} of facts)box.disabled=busy
     for(const item of steps)item.disabled=busy
     for(const field of [file,el("research"),el("suggest"),el("drop")])field.disabled=busy
+    el("newChat").disabled=busy||closed||workflow.active||runtime.running
     el("pending").hidden=view==="chat"||!turn.value.trim()
     el("review").textContent=text
     el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
@@ -397,6 +398,17 @@
     switchView("documents")
     userMessage.textContent="BookNest loaded locally. Start the local workflow and review the six sample drafts."
   }
+  el("newChat").onclick=()=>{
+    if(busy||closed||workflow.active||runtime.running)return
+    if((messages.length||turn.value||goal.value||notes.value||facts.length)&&
+      !confirm("Start a new chat? This clears the conversation, public brief, temporary notes and sources. Project files and saved copies stay in place."))return
+    turn.value="";goal.value=""
+    forget()
+    goal.oninput()
+    switchView("chat")
+    userMessage.textContent="New chat · Project files stay in this tab."
+    el("newChat").dispatchEvent?.(new Event("akai-ready"))
+  }
   el("clear").onclick=()=>{
     if(dirty()&&!confirm("Clear all drafts, notes and messages from this tab? Download your handover and source ZIP first if needed."))return
     clear();userMessage.textContent="Tab cleared. Saved projects are unchanged."
@@ -498,7 +510,11 @@
   }
   memory=createMemory(el,{
     onChange:()=>integrations?.sync(),url:origin+"/rest/v1/rpc/akai_memory",headers,closed:()=>closed,busy:()=>busy,
-    lock:value=>{busy=value;changed()},dirty,clear,parse:parseHandover,restore:restoreHandover,
+    lock:value=>{busy=value;changed()},dirty,clear,parse:parseHandover,restore:parsed=>{
+      restoreHandover(parsed)
+      switchView("chat")
+      el("projects").dispatchEvent?.(new Event("akai-open"))
+    },
     ready:()=>Boolean(documents.length||designer.value),
     snapshot(){
       if(coder.pending||coder.stale)throw Error()
@@ -512,6 +528,6 @@
     busy:()=>busy||closed||runtime.running,snapshot:()=>coder.snapshot(),handover:makeHandover})
   for(const step of steps)step.onchange=recovery.sync
   integrations=createIntegrations(el,{origin,headers,memory,designer,locked:()=>busy||closed})
-  await ask({action:"session"})
+  if(await ask({action:"session"})&&!studio.hidden)void memory.recentProjects()
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
 })()

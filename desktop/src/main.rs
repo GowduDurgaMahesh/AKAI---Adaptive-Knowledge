@@ -70,6 +70,8 @@ struct Studio {
     undo: Option<migration::Change>,
     show_chat: bool,
     hide_nav: bool,
+    recent: Option<history::Browser>,
+    projects_open: bool,
     workspace: Option<workflow::Workspace>,
     p: Project,
     active: usize,
@@ -93,6 +95,8 @@ impl Default for Studio {
             undo: None,
             show_chat: false,
             hide_nav: false,
+            recent: None,
+            projects_open: false,
             workspace: None,
             p: Project::sample(0),
             active: 1,
@@ -108,6 +112,15 @@ impl Default for Studio {
     }
 }
 impl Studio {
+    fn chat_home() -> Self {
+        Self {
+            p: Project::sample(3),
+            active: 0,
+            show_chat: true,
+            notice: "Chat is temporary. Save a copy to keep project work.".into(),
+            ..Self::default()
+        }
+    }
     fn history_folder(&self) -> Result<PathBuf, String> {
         #[cfg(test)]
         if let Some(root) = &self.test_folder {
@@ -120,6 +133,7 @@ impl Studio {
         let file = self
             .history
             .write(&self.history_folder()?, &self.p, false)?;
+        self.recent = None;
         self.dirty = false;
         self.saved_at = Some(Instant::now());
         self.notice = if self.p.flow.has_notes() {
@@ -137,8 +151,9 @@ impl Studio {
         self.undo = None;
         self.history = Default::default();
         self.chat = Default::default();
-        self.show_chat = false;
-        self.workspace = Some(p.flow.current());
+        self.show_chat = true;
+        self.workspace = None;
+        self.projects_open = false;
         self.active = p.tables.len().saturating_sub(1);
         self.pages.clear();
         self.p = p;
@@ -148,6 +163,7 @@ impl Studio {
     }
     fn checkpoint(&mut self) -> Result<(), String> {
         self.history.write(&self.history_folder()?, &self.p, true)?;
+        self.recent = None;
         self.dirty = false;
         self.notice = "Recovery point ready. Notes and chat are temporary.".into();
         Ok(())
@@ -197,7 +213,7 @@ impl Studio {
                     .sum::<usize>()
             ));
             ui.label(format!(
-                "Resume in {}. Saved approvals and running jobs are never restored.",
+                "Resume in chat. Current step is {}. Saved approvals and running jobs are never restored.",
                 preview.project.flow.current().name()
             ));
             ui.weak(preview.version.file.display().to_string());
@@ -916,7 +932,7 @@ fn main() -> eframe::Result<()> {
                 .with_min_inner_size([820., 560.]),
             ..Default::default()
         },
-        Box::new(|_| Ok(Box::new(Studio::default()))),
+        Box::new(|_| Ok(Box::new(Studio::chat_home()))),
     )
 }
 #[cfg(test)]

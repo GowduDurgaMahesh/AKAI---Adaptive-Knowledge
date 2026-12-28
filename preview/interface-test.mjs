@@ -638,7 +638,7 @@ for(const scenario of ["visitor","denied","active"]){
  assert(e.flowBody.hidden&&!e.flowPayload.textContent&&!e.flowConsent.checked&&!e.flowReport.textContent)
  console.log("Workflow consent, privacy, pause, retry, design approval, local checks and manual edits passed")
  const n=requests.length
- assert.equal(cloud.length,0)
+ assert.deepEqual(cloud,[{cmd:"list",args:{}}])
  e.design.click();e.sample.click();input(e.dNote,"only on device")
  input(e.notes,"transient facts");input(e.goal,"unsaved public prompt")
  e.memoryName.value="BookNest"
@@ -656,6 +656,13 @@ for(const scenario of ["visitor","denied","active"]){
  await e.memoryRefresh.click();await e.memoryList.children[0].click()
  assert.equal(e.mockBrand.textContent,"Field Notes");assert(!e.spec.value&&!e.goal.value)
  assert(e.memoryCurrent.textContent.includes("revision 3"))
+ assert(!e.chatPane.hidden&&e.memoryList.children.length===1)
+ input(e.goal,"First question");input(e.turn,"Unsent");consent()
+ approve=false;e.newChat.click();assert.equal(e.turn.value,"Unsent")
+ approve=true;e.newChat.click()
+ assert(!e.chatPane.hidden&&!e.goal.value&&!e.turn.value&&!e.consent.checked)
+ assert.equal(e.mockBrand.textContent,"Field Notes")
+ assert.equal(e.memoryList.children.length,1)
  denied=true;await window.focus()
  assert(!e.mockBrand.textContent&&e.memoryActive.hidden&&e.memoryStatus.textContent.includes("ended"))
  denied=false;await e.memoryRefresh.click();await e.memoryList.children[0].click()
