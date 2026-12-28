@@ -115,13 +115,178 @@ fn item(ui: &mut Ui, text: &str, selected: bool, current: bool, prefix: &str, h:
         })
         .clicked()
 }
+// A menu folds into a close mark while the selected pill fills from its edge.
+fn rail_button(ui: &mut Ui, label: &str, open: bool, right: bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(116., 34.), Sense::click());
+    response.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, open, label));
+    let t = ui
+        .ctx()
+        .animate_bool_with_time(response.id.with("fill"), open, 0.23);
+    let p = ui.painter();
+    let bg = if ui.visuals().dark_mode {
+        Color32::from_gray(58)
+    } else {
+        theme::LIME
+    };
+    let ink = ui.visuals().text_color();
+    let r = if response.is_pointer_button_down_on() {
+        rect.shrink(1.)
+    } else {
+        rect
+    };
+    p.rect_filled(r, 17, ui.visuals().faint_bg_color);
+    let mut fill = r;
+    if right {
+        fill.min.x = r.right() - t * r.width()
+    } else {
+        fill.max.x = r.left() + t * r.width()
+    }
+    p.with_clip_rect(fill).rect_filled(r, 17, bg);
+    p.rect_stroke(
+        r,
+        17,
+        if response.hovered() || response.has_focus() {
+            Stroke::new(1.5_f32, ink)
+        } else {
+            ui.visuals().window_stroke
+        },
+        StrokeKind::Inside,
+    );
+    let center = pos2(
+        if right {
+            r.right() - 19.
+        } else {
+            r.left() + 19.
+        },
+        r.center().y,
+    );
+    for sign in [-1., 1.] {
+        let mid = center + vec2(0., sign * 4.5 * (1. - t));
+        let d = Vec2::angled(sign * t * std::f32::consts::FRAC_PI_4) * 7.;
+        p.line_segment([mid - d, mid + d], Stroke::new(1.7_f32, ink));
+    }
+    let dx = vec2(7. * (1. - t), 0.);
+    p.line_segment([center - dx, center + dx], Stroke::new(1.7_f32, ink));
+    p.text(
+        r.center() + vec2(if right { -10. } else { 10. }, 0.),
+        Align2::CENTER_CENTER,
+        label,
+        FontId::proportional(14.),
+        ink,
+    );
+    response
+        .on_hover_text(format!("{} {label}", if open { "Close" } else { "Open" }))
+        .clicked()
+}
 impl Studio {
+    pub(super) fn rail_open(&self, wide: bool, right: bool) -> bool {
+        !self.hide_nav
+            && if wide {
+                if right {
+                    !self.right_closed
+                } else {
+                    !self.left_closed
+                }
+            } else {
+                self.projects_open != right
+            }
+    }
+    pub(super) fn toggle_rail(&mut self, wide: bool, right: bool) {
+        let open = self.rail_open(wide, right);
+        if wide {
+            if self.hide_nav {
+                self.left_closed = true;
+                self.right_closed = true;
+            }
+            if right {
+                self.right_closed = open
+            } else {
+                self.left_closed = open
+            }
+            self.hide_nav = self.left_closed && self.right_closed;
+            if self.hide_nav {
+                self.left_closed = false;
+                self.right_closed = false;
+            }
+        } else {
+            self.hide_nav = open;
+            self.projects_open = !right;
+        }
+    }
+
     pub fn shell(&mut self, ctx: &Context, compact: bool) {
         if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) {
             self.hide_nav = !self.hide_nav;
         }
         let wide = ctx.screen_rect().width() >= 1060.;
-        if !self.hide_nav && (wide || self.projects_open) {
+        TopBottomPanel::top("project-bar")
+            .frame(
+                Frame::NONE
+                    .fill(ctx.style().visuals.panel_fill)
+                    .inner_margin(if compact { 10 } else { 16 }),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if rail_button(ui, "Projects", self.rail_open(wide, false), false) {
+                        self.toggle_rail(wide, false);
+                    }
+                    let mut name = self.p.name.clone();
+                    let width =
+                        (ui.available_width() - if compact { 390. } else { 430. }).clamp(65., 260.);
+                    if ui
+                        .add(
+                            TextEdit::singleline(&mut name)
+                                .id(Id::new("project-title"))
+                                .char_limit(64)
+                                .desired_width(width)
+                                .hint_text("Project name"),
+                        )
+                        .changed()
+                    {
+                        self.p.name = name;
+                        self.changed()
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if rail_button(ui, "Workspace", self.rail_open(wide, true), true) {
+                            self.toggle_rail(wide, true);
+                        }
+                        let remaining = self.saved_at.and_then(|at| {
+                            std::time::Duration::from_millis(1400).checked_sub(at.elapsed())
+                        });
+                        let label = if let Some(delay) = remaining.filter(|_| !self.dirty) {
+                            ctx.request_repaint_after(delay);
+                            "✓ Saved"
+                        } else {
+                            "Save a copy"
+                        };
+                        if theme::action(ui, label, vec2(if compact { 102. } else { 120. }, 32.))
+                            .on_hover_text("Save a copy")
+                            .clicked()
+                        {
+                            if let Err(e) = self.save() {
+                                self.notice = e;
+                            }
+                            ctx.request_repaint();
+                        }
+                        if ui
+                            .button(if self.history.enabled {
+                                "History • Auto on"
+                            } else {
+                                "Project history"
+                            })
+                            .clicked()
+                        {
+                            match self.history_folder().and_then(|dir| {
+                                history::Browser::scan(&dir).map_err(|e| e.to_string())
+                            }) {
+                                Ok(browser) => self.dialog = Some(Dialog::Files(Box::new(browser))),
+                                Err(e) => self.notice = e,
+                            }
+                        }
+                    });
+                });
+            });
+        {
             SidePanel::left("projects")
                 .exact_width(202.)
                 .resizable(false)
@@ -134,7 +299,7 @@ impl Studio {
                             ..Margin::same(12)
                         }),
                 )
-                .show(ctx, |ui| {
+                .show_animated(ctx, self.rail_open(wide, false), |ui| {
                     theme::liquid(
                         ui,
                         Id::new((
@@ -188,7 +353,7 @@ impl Studio {
                     }
                 });
         }
-        if !self.hide_nav && (wide || !self.projects_open) {
+        {
             SidePanel::right("nav")
                 .show_separator_line(true)
                 .exact_width(if compact { 205. } else { 218. })
@@ -198,7 +363,7 @@ impl Studio {
                         .fill(ctx.style().visuals.panel_fill)
                         .inner_margin(if compact { 12 } else { 16 }),
                 )
-                .show(ctx, |ui| {
+                .show_animated(ctx, self.rail_open(wide, true), |ui| {
                     ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
                         if ui.visuals().dark_mode {
                             Color32::from_white_alpha(48)
@@ -269,90 +434,6 @@ impl Studio {
                     });
                 });
         }
-        TopBottomPanel::top("project-bar")
-            .frame(
-                Frame::NONE
-                    .fill(ctx.style().visuals.panel_fill)
-                    .inner_margin(if compact { 10 } else { 16 }),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui
-                        .button(if self.hide_nav {
-                            "Show sidebar"
-                        } else {
-                            "Hide sidebar"
-                        })
-                        .on_hover_text("Ctrl+B")
-                        .clicked()
-                    {
-                        self.hide_nav = !self.hide_nav;
-                    }
-                    if !wide
-                        && ui
-                            .button(if self.projects_open {
-                                "Tools"
-                            } else {
-                                "Projects"
-                            })
-                            .clicked()
-                    {
-                        self.hide_nav = false;
-                        self.projects_open = !self.projects_open;
-                    }
-                    let mut name = self.p.name.clone();
-                    let width =
-                        (ui.available_width() - if compact { 252. } else { 300. }).clamp(65., 260.);
-                    if ui
-                        .add(
-                            TextEdit::singleline(&mut name)
-                                .id(Id::new("project-title"))
-                                .char_limit(64)
-                                .desired_width(width)
-                                .hint_text("Project name"),
-                        )
-                        .changed()
-                    {
-                        self.p.name = name;
-                        self.changed()
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let remaining = self.saved_at.and_then(|at| {
-                            std::time::Duration::from_millis(1400).checked_sub(at.elapsed())
-                        });
-                        let label = if let Some(delay) = remaining.filter(|_| !self.dirty) {
-                            ctx.request_repaint_after(delay);
-                            "✓ Saved"
-                        } else {
-                            "Save a copy"
-                        };
-                        if theme::action(ui, label, vec2(if compact { 102. } else { 120. }, 32.))
-                            .on_hover_text("Save a copy")
-                            .clicked()
-                        {
-                            if let Err(e) = self.save() {
-                                self.notice = e;
-                            }
-                            ctx.request_repaint();
-                        }
-                        if ui
-                            .button(if self.history.enabled {
-                                "History • Auto on"
-                            } else {
-                                "Project history"
-                            })
-                            .clicked()
-                        {
-                            match self.history_folder().and_then(|dir| {
-                                history::Browser::scan(&dir).map_err(|e| e.to_string())
-                            }) {
-                                Ok(browser) => self.dialog = Some(Dialog::Files(Box::new(browser))),
-                                Err(e) => self.notice = e,
-                            }
-                        }
-                    });
-                });
-            });
         TopBottomPanel::bottom("status")
             .frame(
                 Frame::NONE

@@ -485,9 +485,65 @@ body #studio.grid{grid-template-columns:var(--recent) minmax(0,1fr) var(--tools)
  header:has(#toolToggle:not([hidden])) .mark{display:none}
  header:has(#toolToggle:not([hidden])) .brand{font-size:0;gap:0}
 }
+/* Each capsule owns the panel on its edge of the screen. */
+header #menuToggle,header #toolToggle{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ height:42px;width:auto;padding:4px 13px;border-radius:24px;
+ border:1px solid var(--edge);background:var(--panel);color:var(--ink);
+ font-size:14px;font-weight:600;letter-spacing:normal
+}
+header #toolToggle{order:3}
+header #toolToggle::before,header #menuToggle::before{
+ content:"";position:absolute;inset:0;z-index:-1;background:var(--highlight);
+ clip-path:circle(0 at 16px 50%)
+}
+header #toolToggle::before{clip-path:circle(0 at calc(100% - 16px) 50%)}
+header #menuToggle[aria-expanded=true]::before{clip-path:circle(115% at 16px 50%)}
+header #toolToggle[aria-expanded=true]::before{clip-path:circle(115% at calc(100% - 16px) 50%)}
+header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
+.railGlyph{width:20px;height:20px;position:relative;display:inline-block;flex:none}
+.railGlyph i{position:absolute;left:2px;top:9px;width:16px;height:2px;border-radius:4px;background:currentColor}
+.railGlyph i:first-child{transform:translateY(-5px)}
+.railGlyph i:last-child{transform:translateY(5px)}
+[aria-expanded=true]>.railGlyph i:first-child{transform:rotate(45deg)}
+[aria-expanded=true]>.railGlyph i:nth-child(2){transform:scaleX(0)}
+[aria-expanded=true]>.railGlyph i:last-child{transform:rotate(-45deg)}
+@media(max-width:650px){
+ header #menuToggle,header #toolToggle{padding:4px 8px;font-size:12px;gap:4px}
+ header:has(#toolToggle:not([hidden])) .brand{gap:0;font-size:0}
+ header:has(#toolToggle:not([hidden])) .mark{display:none}
+}
+@media(max-width:380px){
+ header #menuToggle,header #toolToggle{padding-inline:6px;gap:3px}
+ header #exit,header #theme{padding-inline:4px}
+}
+@media(max-width:350px){
+ header #menuToggle span:last-child,header #toolToggle span:first-child{display:none}
+ header #menuToggle,header #toolToggle{width:42px}
+}
+@media(min-width:1001px){
+ #studio #projects{width:clamp(184px,18vw,248px);justify-self:start}
+ #studio #side{width:clamp(216px,20vw,272px);justify-self:end}
+}
+@media(prefers-reduced-motion:no-preference){
+ header #menuToggle::before,header #toolToggle::before{transition:clip-path .34s cubic-bezier(.23,.78,.21,1)}
+ .railGlyph i{transition:transform .29s cubic-bezier(.28,1.45,.5,1)}
+ .railGlyph i:nth-child(2){transition-duration:.16s}
+ #studio.grid{transition:grid-template-columns .29s cubic-bezier(.25,.8,.3,1)}
+ #studio #projects,#studio #side{
+   clip-path:inset(0);
+   transition:clip-path .29s cubic-bezier(.25,.8,.3,1),display .29s allow-discrete
+ }
+ #studio #projects[hidden]{clip-path:inset(0 100% 0 0);pointer-events:none}
+ #studio #side[hidden]{clip-path:inset(0 0 0 100%);pointer-events:none}
+ @starting-style{
+   #studio #projects{clip-path:inset(0 100% 0 0)}
+   #studio #side{clip-path:inset(0 0 0 100%)}
+ }
+}
 </style></head>
 <body><main>
-<header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" hidden>Workspace</button><button id="exit" hidden>Sign out</button></div></header>
+<header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
 <script src="./appearance.js?v=liquid1"></script>
 <div id="intro">
 <canvas aria-hidden="true"></canvas>
@@ -1066,4 +1122,4 @@ body #studio.grid{grid-template-columns:var(--recent) minmax(0,1fr) var(--tools)
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=40"></script><script src="./chat-shell.js?v=3"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=40"></script><script src="./chat-shell.js?v=4"></script></body></html>

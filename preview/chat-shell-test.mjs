@@ -11,6 +11,18 @@ for(const small of [true,false]){
  assert(elem('menuToggle').hidden)
  elem('studio').hidden=false;change()
  assert.equal(elem('side').hidden,small)
+ for(const [id,panel] of [['menuToggle','projects'],['toolToggle','side']]){
+   const button=elem(id),node=elem(panel)
+   for(let i=0;i<2;i++){
+     const before=node.hidden
+     button.onclick()
+     assert.equal(node.hidden,!before)
+     assert.equal(node.inert,node.hidden)
+     assert.equal(button['aria-expanded'],String(!node.hidden))
+     assert(button['aria-label'].startsWith(node.hidden?'Open ':'Close '))
+     if(!small)assert(!elem(id==='menuToggle'?'side':'projects').hidden)
+   }
+ }
  assert.equal(elem('briefField').parentElement.id,'firstBrief')
  elem('goal').value='Fictional project';elem('goal').input()
  assert(classes.has('hasBrief'))

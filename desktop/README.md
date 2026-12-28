@@ -19,7 +19,7 @@ New Windows project saves, automatic recovery copies and new generated tracker s
 Extract the Windows archive and run AKAI.exe. This is an unsigned Windows x64 beta. Windows may warn about an unknown publisher. You can also build from the source below.
 
 1. AKAI opens in Project chat with a blank project. **New chat** stays in this window and resets only the current provider’s conversation. Confirm before clearing temporary messages. Your project stays open.
-2. Use **Recent projects** on the left to preview a saved version. Workspace tools are on the right. On narrow windows, select **Projects** or **Tools** to switch sides. Choose **New project** for Study planner, BookNest, Stockroom or a blank project. Rename it in the project box.
+2. Use **Recent projects** on the left to preview a saved version. Workspace tools are on the right. On narrow windows, select **Projects** or **Workspace** to switch sides. Choose **New project** for Study planner, BookNest, Stockroom or a blank project. Rename it in the project box.
 3. Select Build table. The first field is a unique text label. Add text, nonnegative whole numbers, checkboxes or links to earlier tables. Create parent records first. Links survive renames and block deletion of referenced records.
 4. Use Add record and Apply. Search covers display values in the selected table.
 5. Choose **Save a copy** to create a permanent local version. Select **Project history** to reopen it or enable optional recovery.
@@ -81,7 +81,7 @@ Practice,Machine learning,10,false
 
 AKAI and newly exported trackers use the local computer clock. From 06:00 to 17:59 the sidebar is lime with a black selection. From 18:00 to 05:59 the interface uses vintage black and white with a silver selection. The change happens automatically, including while the app is open, without changing your project. Its curved edge ripples briefly when you switch views. A dot marks the current workflow step. You can inspect other workspaces without advancing the project. The six segments above the workspace show your position in the workflow.
 
-- Select **Hide sidebar** or press **Ctrl+B** for more space. **Show sidebar** brings back the workspace and table list. History and saving stay in the top bar.
+- Use the **Projects** and **Workspace** buttons to open or close each side. On compact windows only one side opens at a time. **Ctrl+B** toggles focus mode. History and saving stay in the top bar.
 - Press **Ctrl+F** in a table to search stored values, linked labels and calculated results. Select **Clear** to show all rows again. Calculated totals always include all rows.
 - Hover over a shortened label or status message for its full text. Select a linked record to go to its parent table.
 - The native interface switches to compact spacing on smaller windows. The minimum size is 820 × 560 logical pixels. The layout setting and search are temporary.

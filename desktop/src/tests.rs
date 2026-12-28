@@ -152,7 +152,8 @@ fn shell_controls_fit_at_laptop_and_compact_sizes() {
             "BETA",
             "Project history",
             "Save a copy",
-            "Hide sidebar",
+            "Projects",
+            "Workspace",
             "Project chat",
             "Security & Privacy",
             "Final Delivery",
@@ -173,12 +174,12 @@ fn focus_mode_preserves_project_and_search() {
         ..Default::default()
     };
     let original = serde_json::to_vec(&app.p).unwrap();
-    click(&ctx, &mut app, "Hide sidebar");
+    click(&ctx, &mut app, "Workspace");
     assert!(app.hide_nav);
     let labels = frame(&ctx, &mut app, vec![]);
     assert!(labels.iter().any(|(text, _)| text == "1 of 3 records"));
     assert!(!labels.iter().any(|(text, _)| text == "Coordinator"));
-    click(&ctx, &mut app, "Show sidebar");
+    click(&ctx, &mut app, "Workspace");
     assert_eq!(app.filter, "routing");
     click(&ctx, &mut app, "Clear");
     assert!(app.filter.is_empty() && !app.hide_nav && !app.dirty);
@@ -527,4 +528,25 @@ fn chat_home_keeps_projects_left_and_tools_right() {
         .iter()
         .any(|(s, x)| *s == "Project chat" && *x > 202. && *x < 1000.));
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn project_and_workspace_buttons_are_independent_on_wide_windows() {
+    let mut app = Studio::default();
+    for (right, left_visible, right_visible) in [
+        (false, false, true),
+        (true, false, false),
+        (false, true, false),
+        (true, true, true),
+    ] {
+        app.toggle_rail(true, right);
+        assert_eq!(
+            (app.rail_open(true, false), app.rail_open(true, true)),
+            (left_visible, right_visible)
+        );
+    }
+    app.toggle_rail(false, false);
+    assert!(app.rail_open(false, false) && !app.rail_open(false, true));
+    app.toggle_rail(false, true);
+    assert!(!app.rail_open(false, false) && app.rail_open(false, true));
 }

@@ -5,16 +5,16 @@
   const chat=byId('chatPane'),history=byId('history'),goal=byId('goal')
   const follow=byId('follow'),turn=byId('turn'),brief=byId('briefField')
   const projects=byId('projects'), tools=byId('toolToggle')
-  function recent(open){
-    projects.hidden=!open
-    studio.classList.toggle('projectsOpen',open)
-    menu.setAttribute('aria-expanded',String(open))
+  function panel(node,button,css,label,open){
+    node.inert=!open
+    node.hidden=!open
+    studio.classList.toggle(css,open)
+    button.setAttribute('aria-expanded',String(open))
+    button.title=(open?'Close ':'Open ')+label
+    button.setAttribute('aria-label',button.title)
   }
-  function toggle(open){
-    side.hidden=!open
-    studio.classList.toggle('menuOpen',open)
-    tools.setAttribute('aria-expanded',String(open))
-  }
+  function recent(open){panel(projects,menu,'projectsOpen','recent projects',open)}
+  function toggle(open){panel(side,tools,'menuOpen','workspace',open)}
   function closeDrawers(){if(mobile.matches){toggle(false);recent(false)}}
   menu.onclick=()=>{if(mobile.matches)toggle(false);recent(projects.hidden)}
   tools.onclick=()=>{if(mobile.matches)recent(false);toggle(side.hidden)}
