@@ -4,6 +4,9 @@ function inspectProject(files,design){
   function add(file,name,ok,hint,line=1,soft=false){
     rows.push({file,name,state:ok?"Pass":soft?"Review":"Fail",hint:ok?"":hint,line})
   }
+  const behavior=behaviorPlan(design)
+  const game=behavior.kind==="race"?projectSource(design):null
+  if(behavior.reason)add("app.js","Unsupported behavior",false,behavior.reason)
   const ready=new Set()
   for(const file of projectFiles){
     const ok=typeof files[file]==="string"&&!!files[file].trim()&&files[file].length<=100000
@@ -37,7 +40,7 @@ function inspectProject(files,design){
       n=next
     }
     add("index.html","Screen navigation",good&&seen.size===screens.length,"Check the design-data JSON. Each next must point to another screen and every screen must be reachable from the first.",line)
-    const match=good&&data.brand===ref.brand&&data.library===ref.library&&screens.length===ref.screens.length&&ref.screens.every((s,i)=>{
+    const match=good&&JSON.stringify(data.race)===JSON.stringify(ref.race)&&data.brand===ref.brand&&data.library===ref.library&&screens.length===ref.screens.length&&ref.screens.every((s,i)=>{
       const actual=screens[i]
       return Object.keys(s).every(k=>k==="items"
         ?Array.isArray(actual.items)&&s.items.length===actual.items.length&&s.items.every((item,j)=>item===actual.items[j])
@@ -45,6 +48,7 @@ function inspectProject(files,design){
     })
     add("index.html","Approved design",match,"Screen data differs from the approved design. Compare the JSON or regenerate index.html.",line)
   }
+  if(game&&ready.has("style.css"))add("style.css","Game board layout source",css===game["style.css"],"Restore the supported board layout before running the game test.")
   if(ready.has("style.css")){
     const issue=cssBalance(css)
     add("style.css","CSS delimiters",!issue,"Match closing brackets, quotes and comments near this line.",issue||1)
@@ -63,6 +67,10 @@ function inspectProject(files,design){
       continue
     }
     add(file,"JavaScript syntax",true)
+    if(game){
+      add(file,file==="app.js"?"Game controller":"Game rules",files[file]===game[file],"This game requires verified move and win logic. Regenerate this file or review it independently.")
+      continue
+    }
     if(file==="app.js"){
       const stack=[tree]
       let usesData=false,usesRules=false
@@ -210,7 +218,7 @@ function createTester(el,designer,coder,busy,open){
     }
     if(rows.every(r=>r.state==="Pass")){
       const message=document.createElement("strong")
-      message.textContent="All listed checks passed. Browser behavior still needs testing."
+      message.textContent="Static checks passed. Run the interaction test. Screen navigation alone cannot prove application behavior."
       issues.append(message)
     }
   }

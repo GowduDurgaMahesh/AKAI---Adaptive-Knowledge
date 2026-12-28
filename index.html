@@ -708,6 +708,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 </section>
 <div id="chatPane" class="stack">
 <div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
+<button id="localGame" hidden>Build local Ludo · No AI request</button>
 <div id="history" role="log" aria-label="Conversation"></div>
 <div id="quick" role="group" aria-label="Project shortcuts">
 <button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
@@ -907,6 +908,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div class="row"><h2>Testing workspace</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Check the four source files for missing links, screen flow, CSS delimiters, JavaScript syntax and simple decision rules. These checks never upload or run your code.</p>
 <div class="stack testSummary">
+<small>Screen checks cover navigation. Local Ludo also needs a verified match, capture, safe square, exact finish and restart.</small>
 <strong id="testState" role="status"></strong>
 <small id="testDelta"></small>
 <div class="row"><button class="primary" id="testStart">Run checks</button><button id="testGo">Open coding workspace</button></div>
@@ -1049,6 +1051,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 </div></details>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
+<details><summary>Supported behavior</summary><p>Screen links and forms, library loans and local Ludo. For Ludo, describe two to four players and one to four pieces per player in Design. Link Start → Board → Winner → Start and use Roll die on Board. A six enters play. Captures grant another roll. Three sixes end a turn. No blockades or computer opponents.</p></details>
 <div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download unchecked source ZIP</button></div>
 <p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
 <div class="stack testSummary">
@@ -1122,4 +1125,4 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=40"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=8"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=5"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=3"></script><script src="./runtime.js?v=8"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=41"></script><script src="./chat-shell.js?v=4"></script></body></html>

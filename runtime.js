@@ -4,6 +4,8 @@ function runtimePlan(files,design){
   if(!Array.isArray(design?.screens)||design.screens.length<2||design.screens.length>8||
     design.screens.some(s=>!Array.isArray(s?.items)||s.items.length<1||s.items.length>4||
       !["form","list","detail","success"].includes(s.layout)))throw planIssue("design","Unsupported screen or item count.")
+  const behavior=behaviorPlan(design)
+  if(behavior.reason)throw planIssue("unsupported",behavior.reason)
   const baseline=projectSource(design,true)
   for(const name of projectFiles)if(!files[name]?.trim()||files[name].length>100000)
     throw planIssue("files","Complete the four project files in Code first.")
@@ -16,6 +18,10 @@ function runtimePlan(files,design){
   }))
   if(screens.length<2||screens.length>8||screens.some((s,i)=>!Number.isInteger(s.next)||s.next<0||s.next>=screens.length||s.next===i))
     throw planIssue("design","Review screen links in Design.")
+  if(behavior.kind==="race"){
+    if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Game files differ from the verified source. Regenerate or test independently.")
+    return {project:{brand:"Demo",screens,race:behavior},decisions:[]}
+  }
   let table
   try{
     const tree=acorn.parse(files["rules.js"],{ecmaVersion:2023,locations:true})
@@ -214,13 +220,21 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
           finish("Incomplete test result. Run the flow test again.","incomplete")
           return
         }
+        if(!data.failure&&plan.project.race){
+          const required=["entry","three sixes","capture","safe square","exact finish","restart",
+            ...Array.from({length:plan.project.race.pieces},(_,i)=>"finish piece "+(i+1))]
+          if(!required.every(name=>data.steps.includes(name))){
+            finish("Incomplete game results. Rerun the match.","incomplete")
+            return
+          }
+        }
         for(const step of data.steps){
           const item=document.createElement("li")
           item.textContent="Passed · "+step
           results.append(item)
         }
         if(data.failure){
-          const hint=data.failure==="coverage"?"Check that all screens are reachable.":"Check screen links, list items and the matching action in rules.js."
+          const hint=plan.project.race?"Game behavior failed. Check the reported step before release.":data.failure==="coverage"?"Check that all screens are reachable.":"Check screen links, list items and the matching action in rules.js."
           try{
             const change=suggestFlowFix(coder.snapshot(),designer.value,data.denied)
             if(change){
@@ -238,7 +252,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=3"
+      frame.src="./runtime.html?v=4"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

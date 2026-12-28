@@ -133,18 +133,211 @@ function runProject(storageFactory) {
   render()
 }
 
+// Compile only declared, bounded behavior. Never use a project name as executable code.
+function behaviorPlan(design){
+  const screens=design?.screens||[]
+  const intent=[design?.direction,...screens.flatMap(s=>[s.title,s.description,s.action])].join(" ")
+  const game=/\bludo\b/i.test(intent)||/\broll (?:the |a )?(?:die|dice)\b/i.test(intent)&&/\b(?:pieces?|tokens?|pawns?)\b/i.test(intent)
+  const blocked=reason=>({kind:"unsupported",reason})
+  if(/\b(?:chess|checkers|sudoku|tic[ -]tac[ -]toe|platformer)\b/i.test(intent))
+    return blocked("Unsupported game behavior. Verify the requested rules before release.")
+  if(game){
+    if(!/\bludo\b/i.test(intent)&&!/\b(?:safe squares?|home lane)\b/i.test(intent))
+      return blocked("Unknown dice rules. Specify a supported game before generating a release.")
+    if(screens.length!==3||!screens.every((s,i)=>s.next===(i+1)%3)||!/(?:roll|dice|die)/i.test(screens[1].action))
+      return blocked("Use three linked screens in order: Start, Board with Roll die, and Winner with Restart.")
+    if(/\b(?:online|networked|bots?|cpu|solo|computer opponents?|against (?:a |the )?(?:computer|ai)|ai opponents?|vs\.? (?:computer|ai)|multiplayer server|blockades?|teams?)\b/i.test(intent.replace(/\b(?:no|without) (?:online|bots?|teams?|blockades?)\b/gi,"")))
+      return blocked("Only local individual players sharing a device are supported.")
+    function count(noun,fallback,min){
+      const term=intent.match(new RegExp("\\b(\\d+|one|two|three|four|five|six|seven|eight)[ -]+"+noun+"s?\\b","i"))
+      if(!term)return fallback
+      const n=Number(term[1])||["","one","two","three","four"].indexOf(term[1].toLowerCase())
+      return n>=min&&n<=4?n:0
+    }
+    const players=count("player",2,2),pieces=count("(?:piece|pawn|token)",4,1)
+    if(!players||!pieces||/\b(?:\d+|two|three|four)\s*(?:[-–]|to|or)\s*(?:\d+|two|three|four)[ -]+(?:players|pieces)/i.test(intent))return blocked("Specify one fixed player count (2–4) and 1–4 pieces per player.")
+    return {kind:"race",players,pieces}
+  }
+  if(/\b(?:roll (?:the |a )?(?:die|dice)|playable game|start game|play game)\b/i.test(intent))
+    return blocked("No verified rules for this game. The screen prototype cannot be released as a game.")
+  const loan=screens.length===3&&screens[0].layout==="list"&&screens[0].next===1&&screens[1].layout==="detail"&&screens[1].next===2&&screens[2].layout==="success"&&screens[2].next===0&&/check[ -]?out|borrow/i.test(screens[1].action)
+  return {kind:loan?"loan":"navigation"}
+}
+
+// Pure state transitions shared by exported games and the isolated test runner.
+function raceRules({players,pieces}){
+  const seats=players===2?[0,2]:[0,1,2,3].slice(0,players)
+  const start=()=>({seat:0,roll:0,sixes:0,winner:null,notice:"Roll a six to enter.",positions:seats.map(()=>Array(pieces).fill(-1))})
+  const cell=(seat,distance)=>(distance+13*seats[seat])%52
+  const safe=id=>id%13===0||id%13===8
+  function options(s){
+    if(s.winner!==null||!s.roll)return []
+    return s.positions[s.seat].flatMap((pos,i)=>(pos<0?s.roll===6:pos+s.roll<=57)?[i]:[])
+  }
+  function finish(s,extra){
+    s.roll=0
+    if(!extra){s.seat=(s.seat+1)%players;s.sixes=0}
+  }
+  function dispatch(s,action,value){
+    if(s.winner!==null||!Number.isInteger(value))return false
+    if(action==="roll"){
+      if(s.roll||value<1||value>6)return false
+      s.roll=value
+      s.sixes=value===6?s.sixes+1:0
+      if(s.sixes===3){
+        s.notice="Third six. Turn passed."
+        finish(s,false)
+      }else if(!options(s).length){
+        s.notice="Rolled "+value+". No legal move."
+        finish(s,value===6)
+      }else s.notice="Rolled "+value+". Choose a piece."
+      return true
+    }
+    if(action!=="move"||!options(s).includes(value))return false
+    const team=s.positions[s.seat],to=team[value]<0?0:team[value]+s.roll
+    team[value]=to
+    if(team.every(n=>n===57)){
+      s.winner=s.seat
+      finish(s,true)
+      return true
+    }
+    let captured=false
+    const target=cell(s.seat,to)
+    if(to<52&&!safe(target))s.positions.forEach((rivals,j)=>{
+      if(j!==s.seat)rivals.forEach((n,k)=>{
+        if(n>=0&&n<52&&cell(j,n)===target){rivals[k]=-1;captured=true}
+      })
+    })
+    s.notice=captured?"Captured! Roll again.":s.roll===6?"Six! Roll again.":to===57?"Piece home.":"Roll the die."
+    finish(s,captured||s.roll===6)
+    return true
+  }
+  return {start,options,cell,safe,dispatch,seats}
+}
+
+function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
+  const root=document.getElementById("app"),status=document.getElementById("status")
+  const names=["Red","Green","Blue","Gold"]
+  const player=i=>names[engine.seats[i]]
+  let state=engine.start(),started=false
+  function add(parent,tag,text,cls=""){
+    const node=document.createElement(tag)
+    node.textContent=text;node.className=cls;parent.append(node)
+    return node
+  }
+  function grid(x,y,turns){
+    while(turns-->0)[x,y]=[14-y,x]
+    return (y+1)+" / "+(x+1)
+  }
+  function render(){
+    const won=state.winner!==null
+    const screen=design.screens[!started?0:won?2:1]
+    root.replaceChildren()
+    add(root,"strong",design.brand,"brand")
+    add(root,"h1",screen.title)
+    status.textContent=""
+    if(!started||won){
+      add(root,"p",won?player(state.winner)+" wins!":screen.description)
+      add(root,"p",state.positions.length+" local players · "+state.positions[0].length+" pieces each")
+      add(root,"button",screen.action,"primary").onclick=()=>{
+        state=engine.start();started=!won;render()
+      }
+      return
+    }
+    const board=add(root,"div","","board"),cells=[],lanes=[],yards=[]
+    function tile(x,y,k,cls){
+      const e=add(board,"div","",cls)
+      e.style.gridArea=grid(x,y,k)
+      return e
+    }
+    for(let k=0;k<4;k++){
+      const base=tile(0,0,k,"yard team"+k)
+      base.style.gridArea=["1/1/7/7","1/10/7/16","10/10/16/16","10/1/16/7"][k]
+      yards.push(base)
+      if(!engine.seats.includes(k))base.classList.add("unused")
+      const arc=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]
+      for(const [x,y] of arc){
+        const n=cells.length
+        cells.push(tile(x,y,k,"cell"+(engine.safe(n)?" safe":"")+(n%13===0?" team"+k:"")))
+      }
+      lanes.push(Array.from({length:5},(_,n)=>tile(n+1,7,k,"cell team"+k)))
+    }
+    add(board,"div","★","center")
+    const choices=engine.options(state)
+    function act(action,value){
+      if(engine.dispatch(state,action,value)){
+        render()
+        root.querySelector(".controls button:enabled,.primary")?.focus({preventScroll:true})
+      }
+    }
+    const scores=add(root,"div","","scores")
+    state.positions.forEach((tokens,i)=>{
+      const k=engine.seats[i]
+      add(scores,"span",player(i)+" "+tokens.filter(p=>p===57).length+"/"+tokens.length,"team"+k)
+      tokens.forEach((p,j)=>{
+        if(p===57)return
+        const box=p<0?yards[k]:p<52?cells[engine.cell(i,p)]:lanes[k][p-52]
+        const b=add(box,"button",String(j+1),"piece team"+k)
+        b.setAttribute("aria-label",player(i)+" piece "+(j+1))
+        b.disabled=i!==state.seat||!choices.includes(j)
+        b.onclick=()=>act("move",j)
+        if(box.children.length>1)box.classList.add("stacked")
+      })
+    })
+    for(const box of cells)if(box.children.length>4){
+      const all=[...box.children]
+      box.title=all.map(b=>b.getAttribute("aria-label")).join(", ")
+      box.replaceChildren(...all.sort((a,b)=>Number(a.disabled)-Number(b.disabled)).slice(0,3))
+      add(box,"small","+"+(all.length-3))
+    }
+    const msg=player(state.seat)+" · "+state.notice
+    add(root,"p",msg,"turn")
+    status.textContent=msg
+    const controls=add(root,"div","","controls")
+    const roll=add(controls,"button",screen.action,"primary")
+    roll.disabled=!!state.roll
+    roll.onclick=()=>act("roll",die())
+    for(const i of choices)add(controls,"button","Move "+(i+1),"move").onclick=()=>act("move",i)
+    const rules=add(root,"details","")
+    add(rules,"summary","How to play")
+    add(rules,"p","Enter on six. Travel clockwise and finish by exact roll. Stars are safe. Capture all opponents on other squares. Pieces never block. Roll again on a six or capture. Three sixes end the turn. Finish all your pieces to win.")
+  }
+  render()
+}
+const raceStyle=`
+body{margin:0;background:#101d34;color:#f7f5ed;font:16px system-ui}*{box-sizing:border-box}
+main{width:min(95%,550px);margin:16px auto;text-align:center}
+h1{margin:4px 0 12px;font-size:26px}.brand{letter-spacing:3px;text-transform:uppercase;color:#ffdc87;font-size:13px}
+.board{display:grid;grid-template:repeat(15,1fr)/repeat(15,1fr);container-type:inline-size;aspect-ratio:1;background:#fffbea;color:#182437;border:5px solid #fffbea;border-radius:16px;overflow:hidden}
+.cell,.center,.yard{display:grid;place-items:center;position:relative;min-width:0;min-height:0}
+.cell{border:1px solid #17233725;font-size:2cqw}
+.team0{background:#ff7667}.team1{background:#45d4a0}.team2{background:#78baff}.team3{background:#ffcd58}
+.center{grid-area:7/7/10/10;background:conic-gradient(from 45deg,#78baff 25%,#ffcd58 0 50%,#ff7667 0 75%,#45d4a0 0);font-size:7cqw}
+.safe:empty:before{content:"★";font-size:4cqw;position:absolute}
+.yard{grid-template:1fr 1fr/1fr 1fr;padding:9%;box-shadow:inset 0 0 0 2cqw #0001}.unused{opacity:.38}
+button{font:inherit;font-weight:750;color:#102038;border:0;border-radius:14px;cursor:pointer;padding:12px;background:#ffda88}
+button:focus-visible{outline:3px solid #cd8aff;outline-offset:3px}
+.piece{width:5.1cqw;padding:0;aspect-ratio:1;border-radius:50%;border:.4cqw solid white;font-size:2.5cqw;box-shadow:0 .5cqw #18243766}
+.cell.stacked{grid-template:1fr 1fr/1fr 1fr}.stacked.cell .piece{width:2.85cqw;font-size:1.6cqw;border-width:.15cqw;box-shadow:none}
+.yard .piece{width:9cqw;font-size:4cqw;background-image:radial-gradient(at 30% 15%,#fff9,transparent 60%)}
+.piece:enabled{outline:.5cqw solid #152035}.piece:disabled{cursor:default}
+.controls,.scores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.scores span{padding:5px 8px;border-radius:8px;color:#102038;font-size:14px;font-weight:700}
+.controls button:disabled{display:none}.turn{font-weight:bold;margin:4px}summary{cursor:pointer}
+#status{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+`
+
 const projectFiles = ["index.html","style.css","app.js","rules.js"]
 function projectSource(design, temporary=false) {
   const {brand,screens,accent}=design
   const colors={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
-  const library=screens.length===3 && screens[0].layout==="list" && screens[0].next===1 &&
-    screens[1].layout==="detail" && screens[1].next===2 && screens[2].layout==="success" &&
-    screens[2].next===0 && /check[ -]?out|borrow/i.test(screens[1].action)
+  const plan=behaviorPlan(design)
+  const library=plan.kind==="loan"
   const persist=library&&!temporary
-  const data={brand,library,screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
+  const data={brand,library,...(plan.kind==="race"?{race:plan}:{}),screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
   const json=JSON.stringify(data,null,2).replaceAll("<","\\u003c")
   const name=brand.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
-  return {
+  const files={
     "index.html":`<!doctype html>
 <html lang="en">
 <head>
@@ -187,6 +380,12 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
     "app.js":(persist?loanStorage.toString()+"\n":"")+runProject.toString()+"\nrunProject("+(persist?"loanStorage":"null")+")\n",
     "rules.js":decide.toString()+"\n"
   }
+  if(plan.kind==="race"){
+    files["style.css"]=raceStyle
+    files["rules.js"]=raceRules.toString()+"\n"
+    files["app.js"]=playRace.toString()+'\nconst design=JSON.parse(document.getElementById("design-data").textContent)\nplayRace(design,raceRules(design.race))\n'
+  }
+  return files
 }
 
 // Store fixed UTF-8 project files in a ZIP without compression or remote libraries.
@@ -250,6 +449,10 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
       consent.checked=false
     }
     el("fileStatus").textContent=stale()?"Design changed. Save any old edits as text before rebuilding.":(designer.value?.brand||"Project")+" · v"+designer.revision+" · "+count+" of 4 files ready"
+    if(designer.approved){
+      const plan=behaviorPlan(designer.value)
+      el("fileStatus").textContent+=" · "+(plan.reason||({loan:"Lending",navigation:"Screen navigation only",race:"Local dice race · "+plan.players+" players · "+plan.pieces+" pieces each"})[plan.kind])
+    }
     tabs.forEach((b,i)=>{
       const name=projectFiles[i]
       b.textContent=name+(files[name]?.trim()?" ✓":"")
@@ -264,7 +467,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("saveFile").disabled=locked||!files[path]
     source.readOnly=locked||stale()||!!candidate.value
     el("fileLabel").textContent=path
-    el("aiFile").hidden=path==="index.html"||stale()
+    el("aiFile").hidden=path==="index.html"||stale()||behaviorPlan(designer.value).kind==="race"
     el("targetFile").textContent="Request a replacement for "+path
     el("proposal").hidden=!candidate.value
     prompt.disabled=consent.disabled=locked||!!candidate.value

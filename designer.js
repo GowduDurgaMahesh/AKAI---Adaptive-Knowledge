@@ -83,6 +83,8 @@ function createDesigner(el, notify, dirty, save, busy, onApproval, reviewPending
     body.append(node("h3",s.title))
     advance.disabled=state==="loading"||s.next===index
     advance.textContent=state==="normal"?s.action:state==="loading"?"Loading…":"Return to preview"
+    const race=typeof behaviorPlan==="function"&&behaviorPlan(design).kind==="race"
+    if(race&&index===1&&state==="normal")advance.textContent="Preview winner screen"
     const follow=()=>goto(s.next)
     advance.onclick=state==="normal"?follow:()=>goto(index,false)
     if(state!=="normal"){
@@ -107,6 +109,7 @@ function createDesigner(el, notify, dirty, save, busy, onApproval, reviewPending
     }
     el("mockBody").setAttribute("aria-label","Preview of "+s.title)
     el("route").textContent=s.title+" → "+(design.screens[s.next]?.title||"Choose destination")
+    if(race&&index===1)el("route").textContent="Screen preview only. The built game requires every piece home to win."
     el("direction").textContent=design.direction
     el("strip").replaceChildren()
     design.screens.forEach((page,i)=>{
