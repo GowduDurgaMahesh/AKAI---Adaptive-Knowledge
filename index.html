@@ -1,17 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; frame-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#fcfcfb">
+<link rel="manifest" href="./akai.webmanifest">
+<link rel="icon" href="./akai.svg" type="image/svg+xml">
 <title>AKAI · Project coordinator</title>
 <style>
 *{box-sizing:border-box}
-body{--ink:#112d49;--muted:#49627b;--panel:#fff;--line:#cedde5;--accent:#006e66;--soft:#dff5ee;--bg:#f3f7fa;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-body.dark{--ink:#edf7fb;--muted:#b6cad7;--panel:#12293e;--bg:#091b2d;--accent:#76e4cf;--soft:#183f43;--line:#36536b;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;--capsule:999px}
 [hidden]{display:none!important}
 main{width:min(1100px,94%);margin:auto;padding-bottom:32px}
 header,.row,nav,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 header{padding:18px 0;border-bottom:1px solid var(--line)}
 .brand{font-weight:800;letter-spacing:.16em;font-size:20px}
-.logo{display:grid;place-items:center;background:#006e66;color:white;width:37px;height:37px;border-radius:11px}
+.logo{display:grid;place-items:center;background:var(--ink);color:var(--panel);width:37px;height:37px;border-radius:11px}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.1;letter-spacing:-.045em;margin:16px 0}
 h2{font-size:1.22rem;letter-spacing:-.025em}h3{font-size:1rem}
 small,footer,.sub,summary,label{color:var(--muted);font-size:.9rem}summary{cursor:pointer;padding:10px 0;font-weight:600}
@@ -114,8 +116,6 @@ iframe.sampleViewport{position:fixed;left:-10000px;top:0;border:0;pointer-events
 #taskList{max-height:65vh;overflow:auto;overscroll-behavior:contain}
 #taskList button{flex:1}
 /* Chat and workspace shell */
-body{--ink:#1d1d21;--muted:#65656f;--line:#e6e6ea;--bg:#fff;--soft:#ffedf1;--accent:#dc143c;--rail:#fafafa;font-family:Inter,system-ui,sans-serif}
-body.dark{--ink:#f9f9fa;--muted:#c8c8ce;--panel:#19191e;--bg:#19191e;--soft:#40202b;--accent:#ff6986;--line:#36363c;--rail:#131316}
 main{width:100%;padding:0}
 header{padding:10px 22px;min-height:64px}
 .brand{letter-spacing:.06em;color:var(--accent);gap:9px}
@@ -128,15 +128,10 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
 .orb{
  display:grid;place-items:center;position:relative;isolation:isolate;margin:0 auto 24px;
  width:78px;aspect-ratio:1;border-radius:50%;
- background:radial-gradient(ellipse 46% 20% at 42% 9%,#fff9,transparent 92%),
- radial-gradient(circle at 60% 76%,var(--wine),transparent 60%),
- radial-gradient(circle at 35% 25%,var(--blush),var(--crimson) 32%,var(--rose) 56%,var(--wine) 84%);
- box-shadow:inset 0 1px 2px var(--petal),inset 0 -2px 5px var(--blush),0 12px 32px var(--halo)
 }
 #intro .orb{width:96px}
 .orb:before{content:"";position:absolute;inset:-110% -100%;background:radial-gradient(ellipse closest-side,var(--halo),transparent);z-index:-1;pointer-events:none}
-.orb:after{content:"";position:absolute;inset:33% -27%;border:1px solid #ff6b7a80;border-top-color:transparent;border-bottom-color:var(--blush);border-radius:50%;transform:rotate(-22deg)}
-#intro .mark,#welcome .mark{width:48%;height:auto;color:white;filter:drop-shadow(0 2px 5px var(--rose))}
+#intro .mark,#welcome .mark{width:48%;height:auto}
 #intro .tag{font-size:11px;letter-spacing:.13em;padding:5px 14px;border:1px solid var(--edge)}
 #intro h1{margin:18px auto;font-weight:650}
 #intro p{line-height:1.5}
@@ -187,7 +182,7 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
 #controls summary{padding:4px 0}
 #studio.chatting #controls label{grid-column:1;padding-right:6px}
 #studio.chatting #send{grid-column:2;border-radius:50%;padding:0;width:44px;height:44px;font-size:0;display:grid;place-items:center;background:#dc143c;color:white}
-#studio.chatting #send:enabled:hover,#start:hover{background:#bd0d30;color:#fff}
+#studio.chatting #send:enabled:hover,#start:hover{background:var(--ink);color:var(--panel)}
 #studio.chatting #send:focus-visible{outline-offset:3px}
 #studio.chatting #send:after{content:"";width:20px;height:22px;background:currentColor;clip-path:polygon(0 44%,50% 0,100% 44%,92% 52%,56% 21%,56% 100%,44% 100%,44% 21%,8% 52%)}
 #studio.chatting:not(.hasBrief) #controls label,#studio.chatting:not(.hasBrief) #controls details{display:none}
@@ -212,21 +207,6 @@ header button,#menuToggle{display:inline-flex;align-items:center;justify-content
  #message,footer{font-size:11px}
  #history{max-height:46dvh}
 }
-/* Crimson palette and rose highlight */
-body{
- --blush:#FF6B7A;--rose:#8F001A;--crimson:#D4193C;--ruby:#540012;--wine:#2B010B;--petal:#FFE7EA;
- --ring:var(--crimson);--halo:#ff6b7a25;--rim:#ffffff75;
- --accent:var(--ruby);--soft:color-mix(in srgb,var(--blush) 8%,white);--rail:#fff;--line:#eae6e7;
- --title:var(--wine);--edge:color-mix(in srgb,var(--rose) 22%,white);
- --glow:0 8px 26px #58091e0c;--capsule:999px
-}
-body.dark{
- --panel:#100d10;--bg:#100d10;--rail:#0b080a;--ring:var(--blush);--halo:#d4193c40;--rim:#ffb0bd35;--ink:#fafafa;--muted:#c5bfc1;
- --line:#34262c;--soft:color-mix(in srgb,var(--wine) 85%,black);--accent:var(--petal);
- --title:#fff;--edge:#673040;--glow:0 8px 28px #0003
-}
-.brand,.mark{color:var(--crimson)}
-.dark .brand{color:#fff}.dark .mark{color:var(--blush)}
 #welcome h2,#intro h1{color:var(--title)}
 button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side summary,
 #flowMenu>summary,#strip button,#fileTabs button,#views button,#theme,#exit,#menuToggle,
@@ -238,9 +218,6 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #views{gap:4px;padding-bottom:16px}
 #views button{padding:9px 16px}
 #views button svg{color:var(--accent);flex:none}
-#side #views button[aria-pressed=true],#side .primary,.primary{background:var(--crimson);color:white}
-#side #views button[aria-pressed=true] svg{color:inherit}
-#side #views button[aria-pressed=true]:hover,#side .primary:enabled:hover,.primary:enabled:hover,#start:hover,#studio.chatting #send:enabled:hover{background:var(--ruby);color:white}
 #side .panel{padding-inline:0}
 #side summary{padding-inline:14px}
 #side details[open]>summary{background:var(--soft);color:var(--accent);margin-bottom:10px}
@@ -268,10 +245,10 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #studio.chatting.conversation #desk #controls:before{height:6px}
 #studio.chatting #desk #send{
  position:absolute;right:10px;top:-56px;width:46px;height:46px;grid-column:auto;
- background:var(--crimson);color:white;opacity:1
+ opacity:1
 }
-#studio.chatting #desk #send:disabled{background:var(--wine);color:white}
-#studio.chatting #desk #send:enabled:hover{background:var(--ruby)}
+#studio.chatting #desk #send:disabled{background:var(--soft);color:var(--muted)}
+#studio.chatting #desk #send:enabled:hover{background:var(--ink)}
 #studio.chatting #controls label{grid-column:1/-1}
 #studio.chatting #controls summary{color:var(--accent)}
 #studio.chatting:has(#controls[hidden]) #compose{margin-bottom:48px}
@@ -297,16 +274,6 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
  border:1px solid var(--edge);box-shadow:inset 0 1px var(--rim);
  background:linear-gradient(var(--soft),var(--panel))
 }
-#side #views button[aria-pressed=true],#side #views button[aria-pressed=true]:hover,
-#start.primary,#start.primary:hover,#studio.chatting #desk #send:enabled,
-#studio.chatting #desk #send:enabled:hover{
- color:white;border-color:transparent;
- background:radial-gradient(ellipse 90% 54% at 50% 100%,var(--crimson) 95%,transparent 100%),
- linear-gradient(var(--crimson),var(--rose) 50%,var(--ruby));
- background-size:100% 210%;background-position:50% 0;
- box-shadow:inset 0 1px 1px #ffbdc7aa,inset 0 -1px 2px #ff6b7a55,0 5px 18px #8f001a26
-}
-#start.primary:hover,#studio.chatting #desk #send:enabled:hover,#side #views button[aria-pressed=true]:hover{background-position:50% 100%}
 #views button[aria-pressed=false] {border:1px solid transparent}
 #views button[aria-pressed=false]:hover,#theme:hover,#menuToggle:hover,#flowMenu>summary:hover{border-color:var(--ring)}
 #studio.chatting #desk #compose:not(:focus-within){
@@ -327,19 +294,6 @@ button,select,.tag,#taskQuery,#memoryControls input:not([type=checkbox]),#side s
 #trackerPanel{min-width:0}
 #trackerSource{font:13px/1.5 monospace}
 
-/* Plum workspace */
-body.dark{
- --bg:#100d15;--panel:#17121d;--rail:#0c0a10;--soft:#2c2035;--edge:#52405e;--line:#362a40;
- --accent:#e3bcff;--muted:#c7bbd1;--ring:#d6a5ff;--halo:#ad60ed30;
- --crimson:#873cc0;--rose:#7227a8;--ruby:#511d76;--blush:#dfafff;--wine:#27123c;--petal:#f4daff
-}
-.dark #studio.chatting,.dark:has(#intro:not([hidden])){
- background:radial-gradient(ellipse 78% 65% at 86% 2%,#46254f 0%,transparent 90%),var(--bg)
-}
-.dark #studio.chatting #desk{background:transparent}
-.dark .orb{background:radial-gradient(ellipse 38% 19% at 40% 10%,white,transparent),radial-gradient(circle at 45% 75%,#160f44 10%,#5b1b81 46%,#e69fff 75%,#382056);box-shadow:inset 0 -4px 7px #7aa6ff,inset 0 2px 3px white,0 6px 34px #b145d955}
-.dark .orb:after{border-color:transparent}
-.dark #side #views button[aria-pressed=true]{background:#312539;box-shadow:inset 3px 0 #d99fff;border-radius:12px}
 #studio.chatting #welcome{padding:clamp(26px,7vh,90px) 0 30px}
 #studio.chatting #desk #compose{border-radius:24px;padding-block:16px}
 #studio.chatting #goal{min-height:84px}
@@ -360,47 +314,89 @@ body.dark{
  #quick button{padding:7px 10px;min-height:42px}
  #studio.chatting #goal{min-height:64px}
 }
+
+/* AKAI desktop palette. Leave user-designed mockups on their own tokens. */
+body{
+ --ink:#101411;--muted:#494f3e;--bg:#fcfcfb;--panel:white;--soft:#f1f3ef;
+ --edge:#c4c9be;--line:#d2d6cc;--accent:#3d5204;--rail:#f1f3ef;
+ --highlight:#cfed00;--ring:#536905;--halo:#cdea003d;--rim:#ffffff75;
+ --sphere:radial-gradient(circle at 64% 32%,#f9ffb3,#deef2a 22%,#cae600 52%,#afc600 76%,#97ac01);
+ --glow:0 8px 26px #1014110e;color-scheme:light;
+}
+body.dark{
+ --ink:#f3f3f3;--muted:#c2c2c2;--bg:#131313;--panel:#1d1d1d;--soft:#222;--edge:#555;
+ --line:#424242;--accent:#ddd;--rail:#222;--highlight:#303030;--ring:#eee;
+ --halo:#bfbfbf25;--rim:#ffffff22;--glow:0 8px 28px #0003;color-scheme:dark;
+ --sphere:radial-gradient(circle at 64% 32%,white,#cfcfcf 22%,#7b7b7b 52%,#4a4a4a 76%,#575757)
+}
+body{--title:var(--ink)}
+#theme{width:auto;min-height:38px;padding:6px 10px;color:var(--ink);font-size:14px}
+.brand,.brand .mark,.dark .brand .mark{color:var(--ink)}
+#intro .orb,#welcome .orb{background:var(--sphere);box-shadow:0 10px 25px var(--halo)}
+#intro .mark,#welcome .mark{color:#101010;filter:none}
+#intro .tag{color:var(--ink);background:var(--highlight);border-color:transparent}
+#side{position:relative;isolation:isolate;border:0;background:transparent;padding-right:26px}
+#side:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(155deg,var(--highlight),color-mix(in srgb,var(--highlight) 91%,black));
+ clip-path:polygon(0 0,94% 0,96% 14%,98% 28%,97% 42%,94% 55%,91% 72%,92% 86%,95% 100%,0 100%)}
+#side #views button[aria-pressed=true],#side #views button[aria-pressed=true]:hover,
+#side .primary,#side .primary:enabled:hover,body .primary,body .primary:enabled:hover,
+#start.primary,#start.primary:hover,#studio.chatting #desk #send:enabled,#studio.chatting #desk #send:enabled:hover{
+ background:var(--ink);color:var(--panel);border-color:transparent;box-shadow:none}
+#side #views button[aria-pressed=true] svg{color:inherit}
+#side .primary:hover,#start.primary:hover,body .primary:enabled:hover{box-shadow:0 0 0 3px var(--edge)}
+#studio #side h1,#side summary,#side #views button:not([aria-pressed=true]),#side #views button:not([aria-pressed=true]) svg{color:var(--ink)}
+#side #briefSlot,#side details[open]{background:var(--panel);border-radius:18px}
+.dark :is(.finding,.finding.failed,#flowError,#memoryDelete){border-color:var(--muted)}
+@media(prefers-reduced-motion:no-preference){
+ #side.ripple:before{animation:tide .62s ease-out}
+ @keyframes tide{35%{clip-path:polygon(0 0,94% 0,93% 14%,87% 28%,79% 42%,84% 55%,94% 72%,96% 86%,95% 100%,0 100%)}}
+}
+@media(max-width:520px){#theme{font-size:12px;padding:5px 6px}header .brand{font-size:14px}}
 </style><style id="trackerStyles">
-.tracker{display:grid;gap:15px;min-width:0;padding:clamp(14px,3vw,26px);border:1px solid #693040;border-radius:26px;background:linear-gradient(155deg,#2b010b,#130f12 52%);color:#ffe7ea;color-scheme:dark;overflow-wrap:anywhere}
-.tracker :is(small,label,span){color:#edd2d7;font-size:14px}
-.tracker :is(p,h2){margin:0;color:white}
+.tracker{display:grid;gap:15px;min-width:0;padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:26px;background:var(--panel);color:var(--ink);overflow-wrap:anywhere}
+.tracker :is(small,label,span){color:var(--muted);font-size:14px}
+.tracker :is(p,h2){margin:0;color:var(--ink)}
 .tracker p:empty{display:none}
-.tracker [role=status]{color:#ffabb6;font-weight:600}
+.tracker [role=status]{color:var(--accent);font-weight:600}
 .tracker form,.tracker article{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
-.tracker article{align-items:center;border-top:1px solid #63303c;padding:14px 0}
+.tracker article{align-items:center;border-top:1px solid var(--line);padding:14px 0}
 .tracker article strong,.tracker form label{flex:1 1 145px;min-width:0}
 .tracker label{display:flex;gap:6px;flex-direction:column}
 .tracker label:has(input[type=checkbox]){flex:0 1 auto;flex-direction:row;align-items:center;min-height:42px}
-.tracker input:not([type=checkbox]),.tracker button{box-sizing:border-box;max-width:100%;min-width:0;padding:10px 16px;border:1px solid #82505b;border-radius:28px;background:#180f13;color:white;font:inherit;min-height:44px}
+.tracker input:not([type=checkbox]),.tracker button{box-sizing:border-box;max-width:100%;min-width:0;padding:10px 16px;border:1px solid var(--edge);border-radius:28px;background:var(--bg);color:var(--ink);font:inherit;min-height:44px}
 .tracker input:not([type=checkbox]){width:100%}
-.tracker input::placeholder{color:#cbbac0}
-.tracker input[type=checkbox]{accent-color:#d4193c;width:19px;height:19px}
+.tracker input::placeholder{color:var(--muted)}
+.tracker input[type=checkbox]{accent-color:var(--accent);width:19px;height:19px}
 .tracker button{cursor:pointer;font-size:14px}
-.tracker button.primary{background:linear-gradient(#d4193c,#8f001a);border-color:#ff6b7a;color:white}
+.tracker button.primary{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .tracker button:disabled{opacity:.55}
  .tracker [hidden]{display:none!important}
 .tracker section,.tracker section>div{min-width:0}
 .tracker section{display:grid;gap:12px}
 .tracker nav,.tracker .recordActions{display:flex;gap:6px;flex-wrap:wrap;padding:0;border:0;justify-content:flex-start}
 .tracker nav button{flex:1 1 auto;padding-inline:12px}
-.tracker nav button[aria-pressed=true]{background:linear-gradient(#b6092a,#700017);color:white;border-color:#ff6b7a}
-.tracker :is(h3,h4){margin:0;color:#fff}
+.tracker nav button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tracker :is(h3,h4){margin:0;color:var(--ink)}
 .tracker h4{font-size:1rem}
 .tracker .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px}
-.tracker .metrics>div{padding:14px 16px;background:#340c18;border-radius:22px;border:1px solid #693040}
-.tracker .metrics strong{display:block;font-size:1.35rem;color:white}
-.tracker .transfer{min-width:0;border-top:1px solid #693040;padding-top:12px}
-.tracker .transfer summary{cursor:pointer;color:#ffe7ea;font-weight:600}
+.tracker .metrics>div{padding:14px 16px;background:var(--soft);border-radius:22px;border:1px solid var(--line)}
+.tracker .metrics strong{display:block;font-size:1.35rem;color:var(--ink)}
+.tracker .transfer{min-width:0;border-top:1px solid var(--line);padding-top:12px}
+.tracker .transfer summary{cursor:pointer;color:var(--ink);font-weight:600}
 .tracker .transfer>*{margin:8px 0;display:block}
 .tracker .transfer .recordActions{display:flex}
-.tracker .transfer :is(textarea,pre){box-sizing:border-box;width:100%;border:1px solid #82505b;border-radius:16px;background:#180f13;color:white;font:14px/1.45 monospace;padding:12px;white-space:pre-wrap;overflow:auto;max-height:220px}
+.tracker .transfer :is(textarea,pre){box-sizing:border-box;width:100%;border:1px solid var(--edge);border-radius:16px;background:var(--bg);color:var(--ink);font:14px/1.45 monospace;padding:12px;white-space:pre-wrap;overflow:auto;max-height:220px}
 .tracker .transfer pre:empty{display:none}
-.tracker .deviceStore{border-top:1px solid #693040;padding-top:16px}
-.tracker .metrics span{color:#ffabb6}
-.tracker :focus-visible{outline:2px solid #ff6b7a;outline-offset:2px}
+.tracker .deviceStore{border-top:1px solid var(--line);padding-top:16px}
+.tracker .metrics span{color:var(--accent)}
+.tracker :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.tracker h2{border-left:6px solid var(--highlight);padding-left:12px}
+.dark .tracker h2{border-color:var(--ink)}
 </style></head>
-<body class="dark"><main>
-<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><button id="theme">Light mode</button><button id="exit" hidden>Sign out</button></div></header>
+<body><main>
+<header><div class="brand"><button id="menuToggle" aria-controls="side" aria-label="Toggle workspace menu" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM10 5v14"/></svg></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="exit" hidden>Sign out</button></div></header>
+<script src="./appearance.js"></script>
 <div id="intro"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><span class="tag">INVITATION ONLY</span>
 <h1>What would you like to build?</h1>
 <p>Chat with AKAI to plan your project, design screens and test a prototype.</p>
@@ -961,4 +957,4 @@ body.dark{
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=6"></script><script src="./check.js?v=38"></script><script src="./chat-shell.js?v=2"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=4"></script><script src="./builder.js?v=7"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=4"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=2"></script><script src="./runtime.js?v=7"></script><script src="./memory.js?v=2"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=7"></script><script src="./check.js?v=39"></script><script src="./chat-shell.js?v=2"></script></body></html>

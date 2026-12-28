@@ -1,0 +1,10 @@
+{
+  "name": "AKAI Project Coordinator",
+  "short_name": "AKAI",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#131313",
+  "icons": [{"src":"./akai.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}
