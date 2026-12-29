@@ -102,6 +102,157 @@
       reviewPending:coordination.blocked(),emptyDraft:documents.some(d=>!d.trim()),outdated:source==="changed"||planSource==="changed"}),
     sendBrief:(action,text)=>ask({action,goal:text,publicConsent:true},true)
   })
+  // A local snapshot is read on demand. Project text is never appended silently.
+  const attachment=el("chatContext")
+  const locked=()=>busy||closed||workflow.active||runtime.running||coder.pending
+  const connections=createConnections(el,{designer,locked,changed:()=>{dropAttachment();changed()},open:openWorkspace})
+  function openWorkspace(name){
+    if(locked())return
+    if(name==="documents"&&documents.length){
+      doc.value="4";doc.onchange()
+    }
+    switchView(name)
+    if(name==="documents"&&!documents.length)userMessage.textContent="Database planning lives in Backend Schema. Draft or import the six documents first."
+
+  }
+  function projectSnapshot(){
+    const design=designer.value,files=coder.snapshot(),checks=tester.currentChecks
+    const count=Object.values(files).filter(s=>s?.trim()).length
+    const fails=checks.filter(r=>r.state==="Fail").length,reviews=checks.filter(r=>r.state==="Review").length
+    const state=taskBoard.state(),security=privacy.summary
+    const stage=documents.length?source==="changed"?"inputs changed":coordination.blocked()?"review due":"reviewed":"not drafted"
+    const flow=runtime.running?"running":runtime.passed?"passed":runtime.issue?"needs review":"not verified"
+    const work=[
+      "Roadmap · "+(answer.textContent?(planSource==="changed"?"inputs changed":"available"):"not drafted"),
+      "Planning · "+documents.filter(s=>s.trim()).length+"/6 documents · "+stage,
+      "Database · "+(documents[4]?.trim()?"schema draft available":"no schema draft")+" · deployment unverified",
+      "Design · "+(design?design.screens.length+" screens · "+(designer.approved?"approved":"review due"):"not started"),
+      "Code · "+count+"/4 project files"+(coder.stale?" · outdated":"")+(coder.pending?" · proposal pending":""),
+      "File checks · "+(checks.length?fails+" failed · "+reviews+" for review":"not verified"),
+      "App interaction · "+flow,
+      "Privacy · "+(security===null?"not checked":security+" findings"),
+      "Delivery · "+(delivery.packaged?"package prepared":"not packaged"),
+      ...(logic.progress?["Local rule app · "+logic.progress]:[]),
+      "Tasks · "+(state===null?"rebuild after brief change":state.length?state.filter(t=>t.status==="Recorded").length+"/"+state.length+" recorded":"not planned")
+    ]
+    const next=workflow.active?["Resume workflow","workflow"]:
+      coder.pending?["Review code proposal","code"]:
+      !design&&logic.progress?["Review rule app","rules"]:
+      design&&coordination.blocked()?["Review documents","documents"]:
+      design&&!designer.approved?["Review screens","design"]:
+      design&&(count<4||coder.stale)?["Continue coding","code"]:
+      design&&fails?["Debug files","code"]:
+      design&&!checks.length?["Check files","check"]:
+      design&&!runtime.passed?["Test interactions","testing"]:
+      design&&(security===null||security>0)?["Review privacy","security"]:
+      design?["Review delivery","delivery"]:
+      documents.length?[coordination.blocked()?"Review documents":"Plan screens",coordination.blocked()?"documents":"design"]:
+      answer.textContent?["Draft documents","documents"]:goal.value.trim()?["Prepare research","research"]:["Describe project","brief"]
+    const active=state?.filter(t=>t.status==="Ready").slice(0,3).map(t=>t.id+" · "+t.title).join("\n")
+    const text=work.join("\n")+"\nNext · "+next[0]+(active?"\nReady tasks\n"+active:"")
+    return {text,next,design,count,fails}
+  }
+  function excerpt(){
+    const id=el("projectRead").value||"overview"
+    if(id==="overview")return [goal.value,documents[0]?.slice(0,700),documents[5]?.slice(0,700),connections.summary].filter(Boolean).join("\n\n")
+    return (id==="roadmap"?answer.textContent:documents[Number(id)])||""
+  }
+  function paintProject(){
+    const {text,next,design}=projectSnapshot()
+    el("projectName").textContent=memory?.current?.title||design?.brand||"Current project"
+    el("projectReport").textContent=text
+    el("projectExcerpt").textContent=excerpt()||"No material yet for this selection."
+    el("projectNext").textContent=next[0]
+    el("projectNext").disabled=busy||closed||runtime.running
+    el("projectCheck").disabled=locked()||!designer.approved||coder.stale
+    el("projectResearch").disabled=locked()||!goal.value.trim()
+    el("projectData").disabled=el("prepareExcerpt").disabled=el("projectFunctions").disabled=locked()
+    el("projectRun").disabled=el("projectCheck").disabled||!Object.values(coder.snapshot()).filter(v=>v?.trim()).length
+  }
+  function panels(id=""){
+    for(const [toggle,box] of [["projectToggle","projectBox"],["linksToggle","linksBox"],["findToggle","findBox"]]){
+      el(box).hidden=box!==id
+      el(toggle).setAttribute("aria-expanded",String(box===id))
+    }
+    if(id==="projectBox")paintProject()
+    if(id==="linksBox")connections.refresh()
+    if(id!=="findBox"){el("historyQuery").value="";filterHistory()}
+  }
+  for(const [toggle,box] of [["projectToggle","projectBox"],["linksToggle","linksBox"],["findToggle","findBox"]])
+    el(toggle).onclick=()=>panels(el(box).hidden?box:"")
+  function filterHistory(){
+    const q=el("historyQuery").value.trim().toLowerCase()
+    let n=0
+    for(const node of historyBox.children){
+      node.hidden=!!q&&!node.textContent.toLowerCase().includes(q)
+      if(!node.hidden)n++
+    }
+    el("matchCount").textContent=n+" visible messages"
+  }
+  el("historyQuery").oninput=filterHistory
+  el("projectRead").onchange=paintProject
+  function dropAttachment(){el("shareProgress").checked=false;attachment.value="";el("contextBox").hidden=true;consent.checked=false}
+  el("shareProgress").onchange=changed
+  attachment.oninput=changed
+  el("removeContext").onclick=()=>{dropAttachment();changed()}
+  el("prepareExcerpt").onclick=()=>{
+    if(locked()||attachment.value&&!confirm("Replace your prepared chat context?"))return
+    el("shareProgress").checked=false
+    const state=projectSnapshot().text
+    attachment.value=(state+"\n\n"+excerpt()).slice(0,3000)
+    el("contextBox").hidden=false
+    panels();changed();attachment.focus()
+  }
+  function goNext(where){
+    if(busy||closed||runtime.running)return
+    if(where==="workflow"){el("flowMenu").open=true;el("flowMenu").scrollIntoView?.();return}
+    if(where==="brief"){panels();goal.focus();return}
+    if(where==="rules"){switchView("code");el("logicPanel").open=true;el("logicPanel").scrollIntoView?.();return}
+    if(where==="research"){
+      if(!goal.value.trim()||locked())return
+      el("buildTasks").click()
+      if(!taskBoard.state()?.length){switchView("plan");return}
+      switchView("research")
+      el("collectPlan").scrollIntoView?.({block:"center"})
+      return
+    }
+    if(where==="check"){
+      if(locked()||!designer.approved||coder.stale)return
+      tester.run();privacy.run();switchView("code");el("repairRun").click()
+      el("repairSummary").scrollIntoView?.({block:"center"})
+      return
+    }
+    switchView(where)
+    if(where==="code"&&!coder.pending&&designer.approved&&!coder.stale)el("repairRun").click()
+  }
+  el("projectFlow").onclick=()=>goNext("workflow")
+  el("projectCheck").onclick=()=>goNext("check")
+  el("projectResearch").onclick=()=>goNext("research")
+  el("projectData").onclick=()=>openWorkspace("documents")
+  el("projectFunctions").onclick=()=>{
+    if(locked())return
+    switchView("code")
+    const pane=el("probeSource").closest("details")
+    pane.open=true;pane.scrollIntoView?.({block:"start"})
+  }
+  el("projectRun").onclick=()=>{
+    if(locked()||el("projectRun").disabled)return
+    switchView("testing");el("runtimeStart").click()
+    el("runtimeStart").scrollIntoView?.({block:"center"})
+  }
+  el("projectNext").onclick=()=>goNext(projectSnapshot().next[1])
+  el("askLocal").onclick=()=>{
+    if(busy||closed)return
+    const question=el("projectQuestion").value.trim(),state=projectSnapshot()
+    const idx=/database|schema|tables?/i.test(question)?4:/implement|build plan/i.test(question)?5:/requirement|scope/i.test(question)?0:/design|layout/i.test(question)?3:/technical/i.test(question)?1:/app flow/i.test(question)?2:-1
+    const info=idx>=0?documents[idx]:/roadmap/i.test(question)?answer.textContent:/connection|provider|github|figma|supabase|cloudflare|aws/i.test(question)?connections.summary:/code|debug|bug|test|fail/i.test(question)?
+      tester.currentChecks.filter(c=>c.state!=="Pass").map(c=>c.file+" line "+c.line+" · "+c.name+" · "+c.hint).join("\n"):documents[5]||documents[0]||""
+    const detail=(info||"")+(idx===4&&connections.forProvider("Supabase")?"\n"+connections.forProvider("Supabase"):"")
+    bubble("You",question||"Where are we in this project?")
+    bubble("AKAI · Local",state.text+(detail?"\n\n"+detail.slice(0,1800):""))
+    el("projectQuestion").value="";panels();changed()
+    historyBox.scrollIntoView?.({block:"nearest"})
+  }
   function showGuide(){
     el("guidance").hidden=documents.length!==6
     el("guide").textContent=documents.length===6?documents[2]+"\n\n"+documents[3]:""
@@ -242,6 +393,8 @@
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
     if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
+    if(view==="chat"&&el("shareProgress").checked)parts.push("Local workspace progress\n"+projectSnapshot().text)
+    if(view==="chat"&&attachment.value.trim())parts.push("Reviewed project context (reference only)\n"+attachment.value.trim())
     const refs=selectedNotes()
     if(refs.length)parts.push("Reviewed sources\n"+refs.join("\n"))
     let room=8000-parts.join("\n\n").length-2
@@ -257,6 +410,13 @@
     return {text:[...parts,...recent,current].filter(Boolean).join("\n\n"),count:recent.length}
   }
   function sync(){
+    if(!el("projectBox").hidden)paintProject()
+    el("shareRow").hidden=view!=="chat"||!(documents.length||designer.value||answer.textContent||taskBoard.state()?.length)
+    el("shareProgress").disabled=attachment.disabled=busy||closed
+    for(const [id,keys] of [["dbReference",["Supabase"]],["deployReference",["Cloudflare","AWS"]]]){
+      const info=keys.map(key=>connections.forProvider(key)).filter(Boolean).join("\n")
+      el(id).hidden=!info;el(id).textContent=info
+    }
     const {text,count}=context()
     solo.sync();adaptation.sync()
     const analyzing=view==="chat"&&!studio.hidden&&!workflow.active
@@ -274,6 +434,9 @@
     for(const {box} of facts)box.disabled=busy
     for(const item of steps)item.disabled=busy
     for(const field of [file,el("research"),el("suggest"),el("drop")])field.disabled=busy
+    const localQuestion=(turn.value||goal.value).trim()
+    el("localProgress").hidden=view!=="chat"||!(/\b(what.s next|what is next|progress|project status|what is left|implementation plan|database schema|test results|which files|where are we|what.s pending)\b/i.test(localQuestion))
+    el("localProgress").disabled=busy||closed
     el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
@@ -290,13 +453,14 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
+    connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     tracker.reset();adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
   function switchView(mode){
     acquisition.expire();gaps.closeMemory()
     solo.invalidate()
+    if(mode!=="chat"){panels();dropAttachment()}
     view=mode
     if(view==="design")showGuide()
     el("deliveryPane").hidden=mode!=="delivery"
@@ -328,7 +492,7 @@
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
     if(field===goal){
-      acquisition.clear();taskBoard.changed();solo.invalidate()
+      dropAttachment();acquisition.clear();taskBoard.changed();solo.invalidate()
       if(documents.length)coordination.invalidate()
       designer.resetApproval();workflow.invalidate()
       if(facts.length)discard("Brief changed. Match sources again.")
@@ -364,17 +528,18 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
+    dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
     coordination.receipt("",[]);discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
   el("forget").onclick=()=>{
-    if((messages.length||logic.dirty)&&!confirm("Clear notes, local rule drafts and conversation? Generated drafts may still contain information from them."))return
+    if((messages.length||historyBox.children.length||attachment.value||connections.dirty||logic.dirty)&&!confirm("Clear notes, local references, rule drafts and conversation? Generated drafts may still contain information from them."))return
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(logic.dirty||tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(el("projectQuestion").value||connections.dirty||attachment.value||historyBox.children.length||logic.dirty||tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
@@ -405,6 +570,12 @@
     userMessage.textContent="BookNest loaded locally. Start the local workflow and review the six sample drafts."
   }
   // Only fixed UI copy and validated counts enter the design. Keep brief text out of exports.
+  el("localProgress").onclick=()=>{
+    if(busy||closed)return
+    el("projectQuestion").value=(turn.value||goal.value).slice(0,240)
+    turn.value=""
+    el("askLocal").click()
+  }
   el("localRules").onclick=()=>{
     if(busy||closed||workflow.active||!goal.value.trim())return
     const loaded=logic.fromChat(goal.value)
@@ -429,8 +600,8 @@
   }
   el("newChat").onclick=()=>{
     if(busy||closed||workflow.active||runtime.running)return
-    if((logic.dirty||messages.length||turn.value||goal.value||notes.value||facts.length)&&
-      !confirm("Start a new chat? This clears the conversation, public brief, temporary notes, local rule drafts and sources. Project files and saved copies stay in place."))return
+    if((connections.dirty||attachment.value||historyBox.children.length||logic.dirty||messages.length||turn.value||goal.value||notes.value||facts.length)&&
+      !confirm("Start a new chat? This clears the conversation, public brief, temporary notes, connection references, local rule drafts and sources. Project files and saved copies stay in place."))return
     turn.value="";goal.value=""
     forget()
     goal.oninput()
@@ -455,7 +626,15 @@
   function bubble(who,text){
     const item=document.createElement("div"),title=document.createElement("b")
     item.className=who==="You"?"bubble mine":"bubble"
-    title.textContent=who;item.append(title,text);historyBox.append(item)
+    title.textContent=who;item.append(title,text)
+    const copy=document.createElement("button")
+    copy.textContent="Copy";copy.className="copyText"
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(text);copy.textContent="Copied"}
+      catch{copy.textContent="Select text to copy"}
+    }
+    item.append(copy);historyBox.append(item)
+    if(!el("findBox").hidden)filterHistory()
     historyBox.scrollTop=historyBox.scrollHeight
   }
   async function ask(body,guided=false,reportFormat=false,guideTrial=false){
@@ -516,7 +695,7 @@
         const user=turn.value.trim()||"Review the current project brief and ask what is missing."
         bubble("You",turn.value.trim()||goal.value.trim());bubble("AKAI",data.message)
         if(source)source="changed";if(planSource)planSource="changed"
-        messages.push({user,reply:data.message})
+        messages.push({user,reply:data.message});dropAttachment()
         turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
       }else{
         answer.textContent=data.message;answer.hidden=false;planSource="ready"
@@ -535,7 +714,9 @@
     if(view==="design"&&designer.value&&!confirm("Replace your current design and reset approval if generation succeeds?"))return
     if(view==="documents"&&documents.length&&!confirm("Replace all six drafts, including edits, if generation succeeds?"))return
     if(view==="plan"&&planSource&&!confirm("Replace the existing roadmap if generation succeeds?"))return
-    return ask({action:view,goal:context().text,publicConsent:true})
+    const outgoing=context().text
+    if(outgoing!==el("review").textContent){changed();userMessage.textContent="Context changed. Review it before sending.";return}
+    return ask({action:view,goal:outgoing,publicConsent:true})
   }
   memory=createMemory(el,{
     onChange:()=>integrations?.sync(),url:origin+"/rest/v1/rpc/akai_memory",headers,closed:()=>closed,busy:()=>busy,

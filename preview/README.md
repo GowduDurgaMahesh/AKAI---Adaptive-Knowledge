@@ -623,3 +623,24 @@ Text supports trim, collapse, uppercase and lowercase, with JavaScript default U
 ### Local Ludo turn display
 
 The current player is highlighted above the controls. The die and last-roll message identify the previous roll even after the turn passes. Occupied safe squares keep their star and the piece label identifies the safe position. A new game clears the previous roll. The local rules, player limits and exact finish remain unchanged.
+
+## Project-aware chat
+
+Open **Project status** in Chat to see the current roadmap, six planning documents, design approvals, file and interaction checks, privacy findings, tasks and delivery progress. **Ask locally** matches common questions such as “What is left?” and “How is the database planned?” to this state and excerpts from the active project. It uses the work loaded in this tab. A restored document cannot prove that code ran or a database was deployed.
+
+Use the suggested next action or choose **Prepare research** to plan tasks from the brief and review the relevant guides. The guided workflow keeps its existing approval steps. The database shortcut opens the schema draft. File checks lead to diagnostics, function checks open the local probe, and interaction tests run eligible builds in the sandbox. Review results again after edits.
+
+**Find** filters chat messages. Copy works per message. Local answers stay outside model history. For a model request, optionally include progress or prepare an editable excerpt of up to 3,000 characters. Inspect the full outgoing text and remove sensitive information before approving. Changing the brief clears prepared context. New chat clears local references.
+
+## Connections
+
+Use only material you have permission to reuse. Never enter credentials. Imports are read-only and limited to 250,000 bytes per file.
+
+* **GitHub** accepts a public repository URL or owner/repository and an optional revision. Browsing sends the repository and revision to GitHub without AKAI credentials. Select one of up to 200 eligible files, then load it. For private work, select a local CSS, HTML, JSX, TSX or Vue file instead.
+* **Figma** reads frame names from a local file JSON export. With GitHub or Figma, review the extracted labels and colours before applying a design draft. AKAI uses supported screen layouts and accents. It does not run imported code or reproduce a complete component tree. Applying changes requires a fresh design review. Disconnecting removes the reference but leaves applied edits in the draft.
+* **Supabase** reads table names from a local schema SQL export for comparison in Documents.
+* **Cloudflare** reads Wrangler JSON configuration keys. **AWS** reads CloudFormation JSON resource types. Review them in Delivery.
+
+The dashboard links open separately. These imports grant no account access and perform no migrations, pushes or deployments.
+
+Run `node preview/project-chat-test.mjs` and `node preview/interface-test.mjs` from the repository root with Playwright and CHROMIUM set to a Chromium executable. The tests use fictional projects and simulated services.

@@ -183,5 +183,5 @@ function createTasks(el,goal,open,busy,gaps){
       tasks=next;source=goal.value;revision++;filter.disabled=false;filter.value="";render()
     }catch(e){summary.textContent=e.message}
   }
-  return {reset,changed}
+  return {reset,changed,state:()=>source===goal.value||!tasks.length?taskStates(tasks):null}
 }

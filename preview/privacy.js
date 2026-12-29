@@ -162,5 +162,5 @@ function createPrivacy(el,designer,coder,busy,open){
     a.href=url;a.download="AKAI-privacy-review.txt";a.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  return {sync,run:scan}
+  return {sync,run:scan,get summary(){return !reason()&&result?.version===coder.version?result.rows.length:null}}
 }

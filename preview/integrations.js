@@ -77,3 +77,174 @@ function createIntegrations(el,api){
   sync()
   return {sync,reset}
 }
+
+// Reference imports never reuse the AKAI session headers. No imported markup,
+// script, stylesheet or infrastructure definition is mounted or executed.
+const referenceProviders={
+  GitHub:["https://github.com/","UI source · CSS, HTML, JSX, TSX or Vue",".css,.html,.jsx,.tsx,.vue","design"],
+  Figma:["https://www.figma.com/files/","Figma file JSON export",".json","design"],
+  Supabase:["https://supabase.com/dashboard/projects","Schema only · SQL CREATE TABLE statements",".sql","documents"],
+  Cloudflare:["https://dash.cloudflare.com/","Wrangler configuration · strict JSON",".json","delivery"],
+  AWS:["https://console.aws.amazon.com/","CloudFormation template · JSON",".json","delivery"]
+}
+function publicRepo(name,ref){
+  const repo=name.trim().replace(/^https:\/\/github\.com\//i,"").replace(/\/$/,"").replace(/\.git$/i,"")
+  const revision=ref.trim()||"HEAD"
+  if(!comparison(repo,revision,revision==="main"?"next":"main")||repo.includes("..")||/^(gh[pousr]_|github_pat_)/i.test(revision))throw Error("Invalid repository or revision.")
+  return {repo,revision,base:"https://api.github.com/repos/"+repo+"/git/"}
+}
+async function publicGitJSON(url,max,signal){
+  const response=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error"})
+  if(!response.ok||Number(response.headers.get("content-length"))>max)throw Error()
+  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true})
+  let bytes=0,text=""
+  for(;;){
+    const {done,value}=await reader.read()
+    if(done)break
+    if((bytes+=value.length)>max){await reader.cancel();throw Error()}
+    text+=decoder.decode(value,{stream:true})
+  }
+  return JSON.parse(text+decoder.decode())
+}
+function readProjectReference(provider,source){
+  if(!source||source.length>250000||source.includes("\0"))throw Error()
+  const clean=s=>typeof s==="string"?s.replace(/[<>\x00-\x1f]/g," ").replace(/\s+/g," ").trim().slice(0,48):""
+  const unique=a=>[...new Set(a.map(clean).filter(Boolean))].slice(0,8)
+  let names=[],colors=[],summary="",accent=""
+  if(provider==="GitHub"){
+    const text=source.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
+    names=unique([...text.matchAll(/<(?:h[1-3]|title|button)\b[^<>]*>\s*([^<>{}]{1,80})<\//gi)].map(m=>m[1]))
+    colors=unique([...text.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/ig)].map(m=>"#"+(m[1].length===3?[...m[1]].map(c=>c+c).join(""):m[1]).toLowerCase()))
+    if(!names.length&&!colors.length)throw Error()
+  }else if(provider==="Supabase"){
+    names=unique([...source.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g," ").matchAll(/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?[\w]+"?\.)?"?([a-z_]\w*)"?/gi)].map(m=>m[1]))
+    if(!names.length)throw Error()
+    summary="Table names · "+names.join(", ")+"\nReview relationships, ownership and access policies. No SQL was run."
+  }else{
+    const json=JSON.parse(source)
+    if(provider==="Figma"){
+      const stack=[json.document||json]
+      while(stack.length&&names.length<8){
+        const item=stack.pop()
+        if(item?.type==="FRAME"&&item.name)names.push(item.name)
+        else if(Array.isArray(item?.children))for(let i=item.children.length-1;i>=0;i--)stack.push(item.children[i])
+      }
+      names=unique(names)
+      if(!names.length)throw Error()
+    }else if(provider==="Cloudflare"){
+      const keys=["main","assets","d1_databases","kv_namespaces","r2_buckets","workers_dev","durable_objects","routes"].filter(k=>Object.hasOwn(json,k))
+      if(!keys.length)throw Error()
+      summary="Wrangler sections · "+keys.join(", ")+"\nVerify bindings and target environment before deployment."
+    }else if(provider==="AWS"){
+      const types=unique(Object.values(json.Resources||{}).map(r=>r?.Type).filter(x=>/^AWS::\w+::\w+$/.test(x)))
+      if(!types.length)throw Error()
+      summary="Resource types · "+types.join(", ")+"\nReview permissions, region and pricing before deployment."
+    }else throw Error()
+  }
+  if(!summary){
+    const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16))
+    const color=colors.find(h=>Math.max(...rgb(h))-Math.min(...rgb(h))>32)
+    if(color){
+      const dist=h=>rgb(h).reduce((sum,v,i)=>sum+(v-rgb(color)[i])**2,0)
+      accent=Object.entries({teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}).sort((a,b)=>dist(a[1])-dist(b[1]))[0][0]
+    }
+    if(!accent&&!names.length)throw Error()
+    summary=[names.length?"UI labels · "+names.join(" / "):"",colors.length?"Colours · "+colors.join(", "):"",accent?"Closest supported accent · "+accent:""].filter(Boolean).join("\n")
+  }
+  return {summary,names,accent}
+}
+function createConnections(el,api){
+  const select=el("provider"),file=el("providerFile"),repo=el("repoName"),ref=el("repoRef"),path=el("repoPath"),result=el("providerResult")
+  const refs=new Map()
+  let epoch=0,controller,tree=[],waiting=false
+  const provider=()=>select.value||"GitHub"
+  function cancel(){
+    epoch++;controller?.abort();controller=null;waiting=false
+  }
+  function sync(message=""){
+    const key=provider(),entry=refs.get(key),spec=referenceProviders[key]
+    el("providerHint").textContent=spec[1]+" · max 250 KB"
+    el("providerLink").href=spec[0];file.accept=spec[2]
+    el("repoFields").hidden=key!=="GitHub"
+    el("repoChoice").hidden=!tree.length
+    el("applyReference").hidden=!entry||spec[3]!=="design"
+    el("inspectReference").hidden=!entry||spec[3]==="design"
+    el("inspectReference").textContent=key==="Supabase"?"Review database schema":"Open delivery"
+    el("removeProvider").disabled=!entry&&!tree.length&&!waiting
+    for(const id of ["repoBrowse","repoFetch","providerFile","repoPath","applyReference","inspectReference"])el(id).disabled=waiting||api.locked()
+    result.textContent=[message,entry?entry.label+"\n"+entry.summary:""].filter(Boolean).join("\n")
+    el("linkedList").textContent=refs.size?"Local references · "+[...refs.keys()].join(", "):"No references loaded"
+  }
+  function reset(){
+    cancel();refs.clear();tree=[];path.replaceChildren()
+    repo.value=ref.value=file.value="";select.value="GitHub";sync()
+  }
+  function invalidate(){cancel();tree=[];path.replaceChildren();sync()}
+  repo.oninput=ref.oninput=invalidate
+  select.onchange=()=>{file.value="";invalidate()}
+  el("removeProvider").onclick=()=>{
+    refs.delete(provider());repo.value=ref.value=file.value="";invalidate();api.changed()
+  }
+  async function load(work){
+    if(waiting||api.locked())return
+    cancel()
+    const id=epoch,key=provider()
+    waiting=true;sync("Reading reference…")
+    try{
+      controller=new AbortController()
+      const data=await work(AbortSignal.any([controller.signal,AbortSignal.timeout(18000)]))
+      if(epoch!==id)return
+      if(data.tree){
+        tree=data.tree
+        path.replaceChildren()
+        tree.forEach((item,i)=>path.add(new Option(item.path,String(i))))
+        sync(data.note)
+      }else{
+        const parsed=readProjectReference(key,data.text)
+        refs.set(key,{...parsed,label:data.label})
+        sync("Reference loaded locally.");api.changed()
+      }
+    }catch{
+      if(epoch===id)sync("Could not load this reference. Check the format, size, public access and revision. Any previous reference is unchanged.")
+    }finally{
+      if(epoch===id){waiting=false;controller=null;sync(result.textContent.split("\n")[0])}
+    }
+  }
+  el("repoBrowse").onclick=()=>load(async signal=>{
+    const {base,revision}=publicRepo(repo.value,ref.value)
+    const data=await publicGitJSON(base+"trees/"+encodeURIComponent(revision)+"?recursive=1",4000000,signal)
+    const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
+    if(!items.length)throw Error()
+    return {tree:items.slice(0,200),note:(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
+  })
+  el("repoFetch").onclick=()=>load(async signal=>{
+    const {base,repo:name}=publicRepo(repo.value,ref.value),item=tree[Number(path.value)]
+    const data=await publicGitJSON(base+"blobs/"+item.sha,450000,signal)
+    if(data.sha!==item.sha||data.encoding!=="base64"||data.size!==item.size)throw Error()
+    const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0))
+    if(bytes.length!==item.size)throw Error()
+    return {text:new TextDecoder("utf-8",{fatal:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
+  })
+  file.onchange=()=>{
+    const input=file.files?.[0];file.value=""
+    if(input)load(async()=>{
+      if(input.size>250000||!referenceProviders[provider()][2].split(",").some(ext=>input.name.toLowerCase().endsWith(ext)))throw Error()
+      return {label:"Local file · "+input.name,text:await input.text()}
+    })
+  }
+  el("applyReference").onclick=()=>{
+    const entry=refs.get(provider())
+    if(!entry||api.locked()||!["GitHub","Figma"].includes(provider()))return
+    const d=api.designer.value
+    if(!d&&entry.names.length<2&&!entry.accent){sync("Use two labels or create a design first.");return}
+    if(!confirm(d?"Apply the suggested accent and add reference notes? Existing screens stay intact. Approval resets and generated files may become stale.":"Create editable sample screens using this reference? Review all labels before saving or sharing."))return
+    const names=entry.names.length>=2?entry.names:["Overview","Details"]
+    const design=d?{...d,accent:entry.accent||d.accent,screens:d.screens.map((s,i)=>({...s,note:[s.note,entry.names[i]?"Reference · "+entry.names[i]:""].filter(Boolean).join(" ").slice(0,400)}))}:
+      {brand:"My project",direction:"Draft from a "+provider()+" reference. Review the sample content and screen order.",accent:entry.accent||"indigo",screens:names.map((title,i)=>({title:(i+1)+". "+title,layout:"detail",description:"Review the content for "+title+".",items:["Primary content","Supporting detail"],action:i===names.length-1?"Start over":"Next",next:(i+1)%names.length}))}
+    if(api.designer.validate(design)){sync("Review the current design before applying.");return}
+    api.designer.mount(design);api.open("design");api.changed()
+  }
+  el("inspectReference").onclick=()=>{if(!api.locked())api.open(referenceProviders[provider()][3])}
+  sync()
+  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [...refs].map(([k,v])=>k+" · "+v.summary).join("\n")}}
+}
