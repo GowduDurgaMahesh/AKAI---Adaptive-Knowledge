@@ -371,7 +371,8 @@ function createConnections(el,api){
   let working=[],proposals=[],undo=[]
   const choice=el("fixChoice"),approval=el("fixApproval"),changedFile=el("fixFile")
   const fnSelect=el("repoFunction"),examples=el("repoCases"),outcome=el("repoTestResult")
-  let functions=[],originals=[],probe=null,deadline
+  const linked=el("repoLinked")
+  let baseline=[],functions=[],originals=[],probe=null,deadline
   function stopProbe(message=""){
     clearTimeout(deadline)
     probe?.terminate();probe=null
@@ -388,7 +389,7 @@ function createConnections(el,api){
       for(const statement of body){
         const fn=statement.type.startsWith("Export")?statement.declaration:statement
         if(fn?.type!=="FunctionDeclaration"||!fn.id||fn.async||fn.generator||fn.params.length!==1||fn.params[0].type!=="Identifier"||fn.end-fn.start>12000)continue
-        list.push({label:file.path+" · "+fn.id.name+"("+fn.params[0].name+")",source:file.text.slice(fn.start,fn.end)})
+        list.push({path:file.path,name:fn.id.name,label:file.path+" · "+fn.id.name+"("+fn.params[0].name+")",source:file.text.slice(fn.start,fn.end)})
         if(list.length===100)return list
       }
     }
@@ -397,13 +398,14 @@ function createConnections(el,api){
   function refreshFunctions(initial){
     const index=fnSelect.selectedIndex
     functions=listFunctions(working)
-    if(initial)originals=functions
+    if(initial){originals=functions;baseline=working}
     fnSelect.replaceChildren()
     for(const [i,fn] of functions.entries())fnSelect.add(new Option(fn.label,String(i)))
     if(!initial&&functions[index])fnSelect.selectedIndex=index
     el("repoTests").hidden=!functions.length
     stopProbe(!initial&&examples.value?"Source changed. Check cases again.":"")
   }
+  linked.onchange=()=>stopProbe()
   examples.oninput=()=>stopProbe()
   fnSelect.onchange=el("repoTestClear").onclick=()=>{examples.value="";stopProbe()}
   el("repoTestStop").onclick=()=>stopProbe("Stopped. No verified result.")
@@ -411,7 +413,7 @@ function createConnections(el,api){
     const index=fnSelect.selectedIndex,current=functions[index],original=originals[index]
     if(!current||current.label!==original?.label||!examples.value.trim()||waiting||api.locked()||probe)return
     try{
-      const worker=probe=new Worker("./solve-worker.js?v=2")
+      const worker=probe=new Worker("./solve-worker.js?v=3")
       el("repoTestRun").disabled=true;el("repoTestStop").hidden=false
       outcome.textContent="Checking locally…"
       deadline=setTimeout(()=>{if(probe===worker)stopProbe("Timed out. Reduce the input or function size.")},5000)
@@ -427,13 +429,17 @@ function createConnections(el,api){
           const label=prior?.ok&&!row.ok?"Regression":prior&&!prior.ok&&row.ok?"Fixed":row.ok?"Pass":"Fail"
           return (i+1)+". "+label+" · expected "+JSON.stringify(row.expected)+" · "+(prior?actual(prior)+" → ":"")+actual(row)
         })
-        stopProbe([before?"Original "+score(before)+" · Local copy "+score(rows):"Selected function · "+score(rows)+" passed",...lines,"Only these cases were checked. The app was not run."].join("\n"))
+        const header=data.trace?["Linked review · "+data.modules+" module(s)","Functions · "+data.trace.join(" → ")]:[]
+        if(data.baselineError)header.push("Original unavailable. No regression comparison.")
+        stopProbe([...header,before?"Original "+score(before)+" · Local copy "+score(rows):"Selected function · "+score(rows)+" passed",...lines,"Only these cases were checked. The app was not run."].join("\n"))
       }
-      worker.postMessage({mode:"repository",source:current.source,original:original.source,cases:examples.value})
+      if(linked.checked){
+        worker.postMessage({mode:"modules",entry:{path:current.path,name:current.name},files:working,baseline:undo.length?baseline:null,cases:examples.value})
+      }else worker.postMessage({mode:"repository",source:current.source,original:original.source,cases:examples.value})
     }catch{stopProbe("Local checks unavailable.")}
   }
   function resetEdits(){
-    functions=[];originals=[];examples.value="";fnSelect.replaceChildren();el("repoTests").hidden=true;stopProbe()
+    linked.checked=false;baseline=[];functions=[];originals=[];examples.value="";fnSelect.replaceChildren();el("repoTests").hidden=true;stopProbe()
     working=[];proposals=[];undo=[]
     choice.replaceChildren();changedFile.replaceChildren()
     approval.checked=false;el("fixApply").disabled=true;el("fixPanel").hidden=true
