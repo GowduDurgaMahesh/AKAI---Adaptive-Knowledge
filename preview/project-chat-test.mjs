@@ -9,7 +9,7 @@ try{
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
     const errors=[],external=[],lists=[],reads=[]
     const files=[
-      ["src/main.js",'import {go} from "./helper"; import "missing-lib"; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
+      ["src/main.js",'import {go} from "./helper"; import "missing-lib"; import "./HELPER.js"; if(typeof go==="Function")go(); [1,2].lenght; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
       ["package.json",'{"dependencies":{"demo":"1.0"},"scripts":{"start":"fixtureSecret"}}'],
       ["src/main.rs","mod auth; fn main(){todo!()}"],
       ["Cargo.toml","[dependencies]\nserde = '1'"],
@@ -114,6 +114,35 @@ try{
     assert.deepEqual(reads,files.slice(0,6).map(f=>f.path))
     assert.equal(await page.evaluate(()=>window.unwanted),undefined)
     assert(!/missing-lib/.test(await page.textContent("#review")))
+    assert.equal(await page.locator("#fixChoice option").count(),3)
+    assert(await page.isDisabled("#fixApply"))
+    await page.check("#fixApproval")
+    await page.selectOption("#fixChoice",{index:1})
+    assert(!await page.isChecked("#fixApproval"))
+    assert(await page.isDisabled("#fixApply"))
+    const options=await page.locator("#fixChoice option").allTextContents()
+    await page.selectOption("#fixChoice",{index:options.findIndex(s=>s.includes("HELPER"))})
+    assert.match(await page.textContent("#fixBefore"),/HELPER.js/)
+    assert.match(await page.textContent("#fixAfter"),/helper.js/)
+    await page.check("#fixApproval")
+    await page.click("#fixApply")
+    assert.match(await page.textContent("#fixStatus"),/syntax checked/)
+    assert(!await page.isChecked("#fixApproval"))
+    assert(!/Check relative import/.test(await page.textContent("#sourceResult")))
+    assert.equal(await page.locator("#fixChoice option").count(),2)
+    await page.check("#fixApproval")
+    await page.click("#fixApply")
+    await page.click("#fixUndo")
+    const download=page.waitForEvent("download")
+    await page.click("#fixSave")
+    const saved=await download
+    assert.equal(saved.suggestedFilename(),"AKAI-main.js.txt")
+    assert.equal(await readFile(await saved.path(),"utf8"),files[0].body.toString().replace("HELPER.js","helper.js"))
+    await page.click("#fixUndo")
+    assert.equal(await page.textContent("#sourceResult"),report)
+    assert(await page.isHidden("#fixSave"))
+    assert.equal(await page.evaluate(()=>window.unwanted),undefined)
+    assert(!/HELPER|lenght/.test(await page.textContent("#review")))
     await page.click("#projectToggle")
     await page.fill("#projectQuestion","Explain the repository dependencies")
     await page.click("#askLocal")
@@ -122,6 +151,8 @@ try{
     await page.click("#linksToggle")
     await page.locator("#sourceChoices input").first().uncheck()
     assert.equal(await page.textContent("#sourceResult"),"")
+    assert(await page.isHidden("#fixPanel"))
+    assert.equal(await page.textContent("#fixBefore"),"")
     await page.click("#repoFetch")
     await page.waitForSelector("#applyReference")
     assert.match(await page.textContent("#providerResult"),/indigo/)

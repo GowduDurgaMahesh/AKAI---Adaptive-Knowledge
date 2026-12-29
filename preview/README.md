@@ -660,3 +660,13 @@ In Connections → GitHub, review a public repository and expand **Review source
 Include the nearest package.json alongside JS files to compare package imports with declarations. Acorn parses supported JavaScript without executing it. Selected syntax that does not parse, including many TypeScript and JSX files, gets line-based import hints only. Rust module links, placeholder markers and simple Cargo.toml sections are estimates. Aliases, generated files, conditional builds, workspaces and partial trees can all affect the results. Confirm suggestions before changing code. No tests or dependency installation run in the selected repository.
 
 Ask locally about repository dependencies in Project status. Results include paths, package names and brief observations. The output is capped at 6,000 characters and individual lists are shortened. Changing the selection clears the analysis. Review any excerpt before explicitly sharing it. Local answers may remain in chat until cleared.
+
+### Review corrections locally
+
+After analysis, inspect **Suggested corrections**. AKAI offers up to 50 narrow suggestions per scan of parsed JavaScript. It can match the case of an unambiguous relative import on a complete tree, lowercase known typeof result names, and correct .lenght on literal arrays and strings. Review intent, especially for custom module resolution. Untested behavior, missing dependencies and unfinished functions still need investigation.
+
+Each suggestion shows the file, line, original token and replacement with surrounding text. Approval applies to that edit alone. Applying reparses the changed source and refreshes the static review. Undo reverses the last edit. No imported code executes. A valid parse does not establish runtime correctness.
+
+Selected file bodies remain in tab memory for editing. Download each changed file as plain text before switching repositories, changing selection, analyzing again or leaving the page. The download contains the complete edited file with a .txt suffix. No changes are written to GitHub. Local chat answers may retain earlier summaries until cleared.
+
+Run node preview/source-fixes-test.mjs for rule checks and node preview/project-chat-test.mjs for mobile and desktop approval, undo and download tests.
