@@ -62,6 +62,70 @@ assert.throws(()=>compile("Start n = 0\nOn Reset: n = 1\ny = n\nTest - -> 0\nTes
 assert.throws(()=>compile("Inputs: a\nfoo = a\nSend emails\nTest 1 -> 1\nTest 2 -> 2"),/Unrecognized/)
 const forward=compile("Inputs: n\nresult = capped > 2 ? 1 : 0\ncapped = min(n,5)\nTest 6 -> 1,5\nTest 1 -> 0,1")
 assert(logicTrials(forward).every(r=>r.pass))
+const swap=compile(`Start a = 8
+Start b = 3
+On swap: a = b, b = a
+Show left = a
+Show right = b
+Test - | swap -> 3,8
+Test - | swap swap -> 8,3`)
+assert(logicTrials(swap).every(t=>t.pass))
+const dispatch=`Inputs: qty, price
+Start stock = 10
+Start revenue = 0
+On sell if (qty > 0) * (qty <= stock): stock = stock-qty, revenue = revenue+max(0,price)*qty
+Show remaining = stock
+Show total = revenue
+Test 2,3 | sell sell(4, 5) -> 4,26
+Test 7,4 | sell !sell(4,2) sell(3,1) -> 0,31`
+assert(logicTrials(compile(dispatch)).every(t=>t.pass))
+assert.throws(()=>compile(dispatch.replace("revenue = revenue","stock = revenue")),/only once/)
+assert.throws(()=>compile(dispatch.replace("!sell","sell")),/refused case/)
+assert.throws(()=>compile(dispatch.replace("!sell(4,2)","!sell(4)")),/every input/)
+assert(!logicTrials(compile(dispatch.replace("!sell(4,2)","!sell(1,2)")))[1].pass)
+const rollback=compile(`Inputs: x
+Start count = 0
+Start last = 1
+On save: count = count+1, last = x
+Show records = count
+Show inverse = 1/last
+Test 2 | save -> 1,0.5
+Test 4 | save save -> 2,0.25`)
+const run=ctx.logicEngine(rollback.plan)
+run([2],"save")
+assert.throws(()=>run([0],"save"),/zero/)
+assert.deepEqual([...run([1])],[1,0.5])
+const correction=logicRepair(compile(dispatch.replace("revenue+max","revenue-max")))
+assert(correction.proposal?.change.includes("revenue"))
+console.log("Snapshot, rollback, validation, conditional branches and multi-field repair passed")
+const architecture=s=>ctx.logicArchitecture(compileLogic("Demo\n"+s,"",true))
+const staged=`Inputs: units
+Start waiting = 0
+Start sent = 0
+On stage: waiting = waiting+units
+On ship if waiting > 0: sent = sent+waiting, waiting = 0
+Show doubled = total*2
+Show total = sent`
+const plan=architecture(staged)
+assert.equal(plan.issues.length,0)
+assert.match(plan.text,/total → doubled/)
+assert.match(plan.text,/stage → ship/)
+assert.match(plan.text,/!ship/)
+assert.match(plan.text,/ship reads waiting, sent/)
+const covered=architecture(staged+"\nTest 2 | stage ship -> 4,2\nTest 1 | !ship -> 0,0")
+assert(!covered.tips.join(" ").includes("stage → ship"))
+assert(!covered.tips.join(" ").includes("!ship"))
+assert.match(covered.text,/stage reads waiting, units .*feeds stage, ship/)
+assert.throws(()=>compile(staged),/2–24/)
+assert.throws(()=>architecture("Inputs: x\nShow y = x\nRequire cloud sync"),/connected app/)
+assert.throws(()=>architecture("Inputs: x\nShow y = x\nSave after reload"),/persistent storage/)
+assert.throws(()=>architecture("Inputs: x\nShow y = ?"),/three examples/)
+const dormant=architecture("Inputs: qty, cost\nStart n = 0\nOn add: n = n+qty\nShow amount = cost")
+assert.equal(dormant.issues.length,2)
+const linked=architecture("Inputs: qty\nStart a = 0\nStart b = 0\nStart c = 0\nOn push: a = qty\nOn forward: b = a\nOn finish: c = b\nShow result = c")
+assert.equal(linked.issues.length,0)
+assert.match(linked.text,/forward → finish/)
+console.log("Architecture, dependencies, missing coverage and scope checks passed")
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 let checked=0
 try{

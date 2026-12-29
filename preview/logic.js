@@ -18,7 +18,7 @@ function normalizeLogic(text){
   }).join("\n")
 }
 // Local compiler. The brief becomes data and bounded instructions, never executable text.
-function compileLogic(brief,guide=""){
+function compileLogic(brief,guide="",planning=false){
   if(brief.length>4000||guide.length>20000)throw Error("Shorten the brief or reference.")
   const lines=normalizeLogic(brief).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
   const title=lines.shift()?.replace(/^(?:app:|build)\s+/i,"")
@@ -40,15 +40,21 @@ function compileLogic(brief,guide=""){
   const raw=[]
   for(const line of lines){
     let m
+    if(/^(?:require|requires|need|needs|support|add|enable|with|use|include|save|sync|store|persist|allow)\b/i.test(line)&&!/^[a-zA-Z]\w*\s*=/.test(line)){
+      if(/\b(?:login|accounts?|sign[ -]?in|shared|multi[ -]?user|server|sync|database|cloud|api|online)\b/i.test(line))
+        throw Error("This requires a connected app. The local generator cannot provide accounts, shared storage or online services.")
+      if(/\b(?:save|history|persist|reload|storage|store|permanent)\b/i.test(line))
+        throw Error("This requires persistent storage. Local rule apps lose state on reload.")
+    }
     if((m=line.match(/^inputs?\s*:\s*(.+)$/i))){
       for(const item of m[1].split(","))inputs.push(name(item.trim()))
     }else if((m=line.match(/^start\s+(\w+)\s*=\s*(.+)$/i)))initial.push([name(m[1]),number(m[2])])
-    else if((m=line.match(/^on\s+(\w+)\s*:\s*(\w+)\s*=\s*(.+)$/i)))actions.push([name(m[1]),m[2],m[3]])
+    else if((m=line.match(/^on\s+(\w+)(?:\s+if\s+([^:]+))?\s*:\s*(.+)$/i)))actions.push([name(m[1]),m[2],m[3]])
     else if((m=line.match(/^(?:show\s+)?(\w+)\s*=\s*(.+)$/i)))defs.set(name(m[1]),m[2])
     else if((m=line.match(/^test\s+(.+?)\s*->\s*(.+)$/i)))raw.push([m[1],m[2]])
     else throw Error("Unrecognized line "+(lines.indexOf(line)+2)+". Use Inputs, Start, On, Show or Test.")
   }
-  if(inputs.length>8||initial.length>8||actions.length>12||!defs.size||defs.size>12||raw.length>24||raw.length<2)
+  if(inputs.length>8||initial.length>8||actions.length>12||!defs.size||defs.size>12||raw.length>24||(!planning&&raw.length<2))
     throw Error("Use 1–12 outputs, 2–24 tests, at most eight inputs, eight state fields and twelve actions.")
   if(!inputs.length&&!initial.length||!!actions.length!==!!initial.length)throw Error("Provide inputs or a starting state with actions.")
   if(actions.some(([k])=>/^(reset|calculate)$/i.test(k)))throw Error("Choose a different name. Calculate and Reset are built-in controls.")
@@ -56,17 +62,27 @@ function compileLogic(brief,guide=""){
   for(const [left,right] of raw){
     const [v,ops="",extra]=left.split("|").map(s=>s.trim())
     const values=v==="-"?[]:v.split(",").map(x=>number(x.trim()))
-    const sequence=ops?ops.split(/\s+/):[]
+    let current=values
+    const sequence=ops?ops.replace(/,\s*/g,",").split(/\s+/).map(token=>{
+      const m=token.match(/^(!?)(\w+)(?:\(([^()]+)\))?$/)
+      const event=m&&actions.find(a=>a[0]===m[2])
+      if(!event||m[1]&&!event[1])throw Error("Check action names. Use ! only for an expected refusal of a conditional action.")
+      if(m[3])current=m[3].split(",").map(number)
+      if(current.length!==inputs.length)throw Error("Supply every input when changing values during a test.")
+      return {action:m[2],values:current,blocked:!!m[1]}
+    }):[]
     const expected=right.split(",").map(x=>number(x.trim()))
-    if(extra!==undefined||values.length!==inputs.length||expected.length!==defs.size||sequence.length>40||
-       sequence.some(k=>!actions.some(a=>a[0]===k)))throw Error("Check test input count, action names and output count.")
-    const key=JSON.stringify([values,sequence])
+    if(extra!==undefined||values.length!==inputs.length||expected.length!==defs.size||sequence.length>40)throw Error("Check test input count, action names and output count.")
+    const key=JSON.stringify([values,sequence.map(s=>[s.action,s.values])])
     if(keys.has(key))throw Error("Duplicate or contradictory test. Use different inputs or actions.")
     keys.add(key)
-    sequence.forEach(k=>tested.add(k))
+    sequence.forEach(s=>tested.add((s.blocked?"!":"")+s.action))
     checks.push({values,sequence,expected})
   }
-  if(tested.size!==actions.length)throw Error("Exercise every action in at least one Test line.")
+  if(!planning)for(const [key,guard] of actions){
+    if(!tested.has(key))throw Error("Exercise every action in at least one Test line.")
+    if(guard&&!tested.has("!"+key))throw Error("Test the refused case too. Write !"+key+" when it should be blocked.")
+  }
   const fields=new Set([...inputs,...initial.map(a=>a[0])])
   const visiting=new Set(),ordered=new Map()
   function output(k){
@@ -112,9 +128,16 @@ function compileLogic(brief,guide=""){
     return read(ast)
   }
   for(const k of defs.keys())output(k)
-  const events=actions.map(([k,target,expr])=>{
-    if(!initial.some(([n])=>n===target))throw Error("Actions can update only a Start field.")
-    return [k,target,parse(expr)]
+  const events=actions.map(([k,guard,source])=>{
+    const seen=new Set()
+    const writes=source.split(/,(?=\s*\w+\s*=(?!=))/).map(part=>{
+      const m=part.trim().match(/^(\w+)\s*=(?!=)\s*(.+)$/)
+      if(!m||!initial.some(([n])=>n===m[1]))throw Error("Actions can update only a Start field.")
+      if(seen.has(m[1]))throw Error("Update each field only once per action.")
+      seen.add(m[1])
+      return [m[1],parse(m[2])]
+    })
+    return [k,guard?parse(guard):null,writes]
   })
   const plan={title,inputs,initial,events,steps:[...ordered],outputs:[...defs.keys()],constants:[...used].map(([k,f])=>[k,f.value])}
   return {plan,checks,sources:[...used],inferred:[...defs.values()].includes("?")}
@@ -155,7 +178,7 @@ function logicEngine(plan){
     }
   }
   let memory=new Map(plan.initial)
-  return (values,action)=>{
+  return (values,action,onBlocked=()=>{})=>{
     const env=new Map([...plan.constants,...memory])
     plan.inputs.forEach((k,i)=>env.set(k,valid(values[i])))
     const calculate=()=>plan.steps.forEach(([k,expr])=>env.set(k,evaluate(expr,env)))
@@ -163,11 +186,15 @@ function logicEngine(plan){
     if(action){
       const event=plan.events.find(row=>row[0]===action)
       if(!event)throw Error("Unknown action.")
-      const [,key,expression]=event
-      const value=evaluate(expression,env)
-      env.set(key,value)
-      calculate()
-      memory.set(key,value)
+      const [,guard,writes]=event
+      if(guard!==null&&!evaluate(guard,env))onBlocked()
+      else{
+        // All writes read the same snapshot. Commit only after every output succeeds.
+        const next=writes.map(([key,expr])=>[key,evaluate(expr,env)])
+        for(const [key,value] of next)env.set(key,value)
+        calculate()
+        for(const [key,value] of next)memory.set(key,value)
+      }
     }
     return plan.outputs.map(k=>env.get(k))
   }
@@ -202,7 +229,11 @@ function logicTrials({plan,checks}){
     const step=logicEngine(plan)
     try{
       let actual=step(values)
-      for(const action of sequence)actual=step(values,action)
+      for(const op of sequence){
+        let blocked=false
+        actual=step(op.values,op.action,()=>{blocked=true})
+        if(blocked!==op.blocked)throw Error(op.action+(blocked?" was unexpectedly refused.":" should have been refused."))
+      }
       return {actual,pass:expected.every((v,i)=>logicEqual(v,actual[i]))}
     }catch(e){return {pass:false,error:e.message}}
   })
@@ -213,7 +244,7 @@ function logicRepair(build){
   // Keep tests, data sources and variable references immutable. Search one local operator edit.
   const groups=[["+","-","*","/","%"],["min","max"],["ceil","floor","round"],["<","<=",">",">=","===","!=="]]
   const plan=JSON.parse(JSON.stringify(build.plan)),hits=[]
-  const work=build.checks.reduce((n,c)=>n+1+c.sequence.length*2,0)*JSON.stringify(plan.steps).length
+  const work=build.checks.reduce((n,c)=>n+1+c.sequence.length*2,0)*JSON.stringify([plan.steps,plan.events]).length
   if(work>50000)return {results,reason:"Automatic repair would be too expensive. Split the task or correct the failing rule manually."}
   let tried=0
   const visit=(node,label)=>{
@@ -230,11 +261,83 @@ function logicRepair(build){
     for(const child of node.slice(1))visit(child,label)
   }
   for(const [k,expr] of plan.steps)visit(expr,k)
-  for(const [k,,expr] of plan.events)visit(expr,k)
+  for(const [k,,writes] of plan.events)for(const [field,expr] of writes)visit(expr,k+" → "+field)
   if(tried>=160)return {results,reason:"Repair search limit reached. Split the rules into smaller steps."}
   if(hits.length!==1)return {results,reason:hits.length?"Multiple fixes fit. Add a distinguishing example.":"No single operator correction passed every example."}
   return {results,proposal:hits[0]}
 }
+// Resolve each formula once in compiler order. Follow button writes backwards
+// from visible outputs and refusals to account for effects across later clicks.
+function logicArchitecture({plan,checks}){
+  const {inputs,initial,steps,events}=plan
+  const sources=new Map()
+  function reads(expr,set=new Set()){
+    if(Array.isArray(expr)){
+      for(const part of expr.slice(1))reads(part,set)
+    }else if(typeof expr==="string"){
+      for(const key of sources.get(expr)||[expr])set.add(key)
+    }
+    return set
+  }
+  const live=new Set()
+  for(const [key,expr] of steps){
+    const deps=reads(expr)
+    sources.set(key,deps)
+    for(const field of deps)live.add(field)
+  }
+  const actions=events.map(([key,guard,writes])=>{
+    const needs=reads(guard)
+    for(const field of needs)live.add(field)
+    const changes=writes.map(([target,expr])=>{
+      const deps=reads(expr)
+      for(const field of deps)needs.add(field)
+      return {target,deps}
+    })
+    return {key,needs,changes,conditional:guard!==null}
+  })
+  let size
+  do{
+    size=live.size
+    for(const {changes} of actions)for(const {target,deps} of changes)
+      if(live.has(target))for(const field of deps)live.add(field)
+  }while(size!==live.size)
+  const list=items=>[...items].join(", ")||"none"
+  const state=initial.map(([k])=>k)
+  const lines=[events.length?"Session app · Reset or reload clears changes.":"Calculator · Each run uses only current inputs.",
+    "Remember between clicks · "+list(state),
+    "Calculate in order · "+steps.map(([key])=>key).join(" → ")]
+  const issues=[],tips=[]
+  for(const key of [...inputs,...state])if(!live.has(key))
+    issues.push(key+" never reaches an output or button condition. Connect it or remove it.")
+  const exercised=new Set(),pairs=new Set()
+  for(const {sequence} of checks){
+    let last=""
+    for(const {action,blocked} of sequence){
+      exercised.add((blocked?"!":"")+action)
+      if(last)pairs.add(last+" → "+action)
+      if(!blocked)last=action
+    }
+  }
+  const missing=[]
+  for(const {key,needs,changes,conditional} of actions){
+    const fields=changes.map(c=>c.target)
+    const affected=[...sources].filter(([,deps])=>fields.some(k=>deps.has(k))).map(([k])=>k)
+    const linked=actions.filter(a=>fields.some(k=>a.needs.has(k)))
+    lines.push(key+" reads "+list(needs)+" · updates "+list(fields)+" · affects outputs "+list(affected)+
+      (linked.length?" · feeds "+list(linked.map(a=>a.key)):""))
+    if(!exercised.has(key))tips.push("Test "+key+" succeeding.")
+    if(conditional&&!exercised.has("!"+key))tips.push("Test !"+key+" being refused.")
+    for(const next of linked){
+      const pair=key+" → "+next.key
+      if(!pairs.has(pair))missing.push(pair)
+    }
+  }
+  if(missing.length)tips.push("Try linked clicks · "+missing.slice(0,6).join(", ")+(missing.length>6?" and "+(missing.length-6)+" more":""))
+  if(checks.length<2)tips.push("Add "+(2-checks.length)+" more example"+(checks.length?"":"s")+" before building.")
+  lines.push("Local only · No account, shared database or saved history.")
+  return {issues,tips,text:[...lines,...issues.map(x=>"Fix · "+x),...tips].join("\n")}
+}
+
 function describeLogic(build){
   function fmt(e){
     if(!Array.isArray(e))return String(e)
@@ -247,7 +350,7 @@ function describeLogic(build){
     ...build.sources.map(([n,f])=>"Reference line "+f.line+" · "+n+" = "+f.value),
     ...p.initial.map(([n,v])=>"Start "+n+" = "+v),
     ...p.steps.map(([n,e])=>n+" = "+fmt(e)),
-    ...p.events.map(([a,n,e])=>a+" → "+n+" = "+fmt(e)),
+    ...p.events.map(([a,g,w])=>a+(g===null?"":" if "+fmt(g))+" → "+w.map(([n,e])=>n+" = "+fmt(e)).join(", ")) ,
     "Outputs: "+p.outputs.join(", ")].join("\n")
 }
 
@@ -276,10 +379,12 @@ function mountLogic(root,plan,engine){
         if(!input.value.trim()||!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>1e12)throw Error("Enter all inputs, up to one trillion.")
         return input.valueAsNumber
       })
-      const result=step(values,action)
+      let blocked=false
+      const result=step(values,action,()=>{blocked=true})
       outputs.forEach((node,i)=>node.value=String(result[i]))
-      message.textContent=""
-    }catch(e){outputs.forEach(n=>n.value="");message.textContent=e.message}
+      message.textContent=blocked?action+" refused. No state changed.":""
+      root.dataset.step=blocked?"blocked":"ok"
+    }catch(e){root.dataset.step="error";outputs.forEach(n=>n.value="");message.textContent=e.message}
   }
   if(inputs.length)add("button","Calculate").onclick=()=>show()
   for(const [key] of plan.events){
@@ -341,10 +446,13 @@ function replayLogic(build){
     buttons.at(-1).click()
     inputs.forEach((field,i)=>{field.value=String(values[i]);field.dispatchEvent(new Event("input"))})
     if(values.length)buttons[0].click()
-    for(const key of sequence){
-      const index=build.plan.events.findIndex(row=>row[0]===key)
+    if(root.dataset.step!=="ok")return false
+    for(const op of sequence){
+      const index=build.plan.events.findIndex(row=>row[0]===op.action)
       if(index<0)return false
+      inputs.forEach((field,i)=>{field.value=String(op.values[i]);field.dispatchEvent(new Event("input"))})
       buttons[index+Number(values.length>0)].click()
+      if(root.dataset.step!==(op.blocked?"blocked":"ok"))return false
     }
     if(!outputs.every((out,i)=>out.value!==""&&logicEqual(Number(out.value),expected[i])))return false
   }
@@ -360,9 +468,9 @@ function createLogicPanel(el){
     revision++
     ready=proposal=null
     preview.replaceChildren()
-    status.textContent=el("logicPlan").textContent=el("logicTests").textContent=""
+    el("logicArchitecture").textContent=status.textContent=el("logicPlan").textContent=el("logicTests").textContent=""
     el("logicReview").hidden=preview.hidden=apply.hidden=el("logicAcceptRow").hidden=true
-    accept.checked=false;save.disabled=true;run.disabled=false
+    accept.checked=false;save.disabled=true;run.disabled=el("logicOutline").disabled=false
   }
   function reset(){
     clearTimeout(timer);expires=0
@@ -388,7 +496,7 @@ function createLogicPanel(el){
     file.value=""
     guide.value=""
     if(input.size>20000||!input.name.toLowerCase().endsWith(".txt")){status.textContent="Choose a .txt file up to 20,000 bytes.";return}
-    run.disabled=true
+    run.disabled=el("logicOutline").disabled=true
     try{
       const text=await input.text()
       if(token!==revision||expired())return
@@ -396,9 +504,26 @@ function createLogicPanel(el){
       guide.value=text
       status.textContent="Reference loaded locally. Check the values before building."
     }catch{if(token===revision)status.textContent="Could not read plain text."}
-    finally{if(token===revision)run.disabled=false}
+    finally{if(token===revision)run.disabled=el("logicOutline").disabled=false}
+  }
+  function outline(build){
+    const analysis=logicArchitecture(build)
+    el("logicReview").hidden=false
+    el("logicArchitecture").textContent=analysis.text
+    el("logicPlan").textContent=describeLogic(build)
+    if(analysis.issues.length)status.textContent="Disconnected fields found. Fix the plan before exporting."
+    return !analysis.issues.length
+  }
+  el("logicOutline").onclick=()=>{
+    if(run.disabled||expired())return
+    edit()
+    try{
+      if(outline(compileLogic(brief.value,guide.value,true)))
+        status.textContent="Architecture only. Use Build and test to verify the examples."
+    }catch(e){invalidate();status.textContent=e.message}
   }
   function review(build,corrected=""){
+    if(!outline(build))return
     const {results,proposal:fix,reason}=logicRepair(build)
     const passed=results.filter(r=>r.pass).length
     el("logicReview").hidden=false

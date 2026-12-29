@@ -528,3 +528,27 @@ A local text guide can define numeric values such as “rate = 5”. Matching na
 Testing replays the same examples through a fresh rules engine and detached form controls. A unique single-operator correction may be proposed. Applying it changes the reviewed draft only. Rebuilding uses the original text. Changing any input rule or reference invalidates export approval. Examples can miss bugs, so review the plan and try other inputs before downloading. State resets on reload.
 
 To repeat the fictional benchmark with Playwright installed, set CHROMIUM to your browser executable and run node preview/logic-test.mjs and node preview/logic-ui-test.mjs. The five task descriptions and 20 evaluation cases were recorded separately from the structured build instructions. These are developer-authored scenarios, not independent customer trials. The web client never loads the evaluation file.
+
+### Linked changes in local apps
+
+A single button can change multiple numeric state fields. Every expression reads the same pre-click values. A refused condition or failed calculation leaves all stored fields unchanged. Reset restores the starting state. Reloading loses the session.
+
+```
+Seat desk
+Inputs: seats
+Start freeSeats = 10
+Start booked = 0
+On reserve if (seats > 0) * (seats <= freeSeats): freeSeats = freeSeats-seats, booked = booked+seats
+Show available = freeSeats
+Show taken = booked
+Test 2 | reserve reserve(3) -> 5,5
+Test 9 | reserve !reserve(2) -> 1,9
+```
+
+Comparisons return 0 or 1, so multiplying them requires both to pass. An override in parentheses supplies all inputs in order and persists for later clicks in the test. Prefix a click with ! to require refusal. Every conditional action needs tests of both outcomes. Automatic repair can suggest an operator edit in a field formula. Conditions stay unchanged.
+
+### Planning before building
+
+In Code, open Build from rules and examples and choose Plan app. Explicit formulas can be planned without tests. Inferred formulas require examples. Planning never enables export. The planner traces numeric inputs, button conditions and writes through dependent formulas and subsequent clicks. It identifies disconnected state and inputs, which must be fixed before export. It suggests tests for linked button pairs, including repeated clicks. Pair suggestions use the written examples and do not establish runtime reachability or correctness.
+
+The local generator supports numeric calculations and session state. It recognizes some requests for online services and saved history and explains those limits. It does not design servers or persistent data stores. Build and test still requires examples, control replay and user review before download.
