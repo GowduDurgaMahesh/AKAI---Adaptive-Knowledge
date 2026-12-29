@@ -98,6 +98,7 @@ try{
       document.querySelector("iframe").contentWindow.postMessage(plan,"*",[port2])
     }),plan)
     assert.equal(result.failure,"",JSON.stringify(result))
+    assert.deepEqual(result.steps,[...ctx.expectedFlow(plan.project)])
     assert.equal(result.steps.at(-1),"fresh session")
     console.log(plan.project.race,result.steps.length,"sandbox checks passed")
   }

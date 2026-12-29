@@ -402,7 +402,14 @@ for(const scenario of ["visitor","denied","active"]){
  e.deliveryCheck.click()
  assert(!e.deliveryResults.hidden&&e.deliveryZip.disabled&&!e.deliveryBackup.disabled)
  assert(e.deliveryTotals.textContent.includes("22 of 22")&&e.deliveryIssues.children.some(c=>c.children[0].textContent.includes("Form data")))
- const success=n=>({data:{steps:["startup",...Array.from({length:n},(_,i)=>"screen "+(i+1)),"coverage","fresh session"],failure:"",denied:null}})
+ const expected=vm.runInNewContext(readFileSync("preview/runtime.js","utf8")+"\nexpectedFlow")
+ const success=n=>{
+   const frame=e.runtimeBox.children.at(-1)
+   let steps=[]
+   frame.contentWindow={postMessage:({project})=>{assert.equal(project.screens.length,n);steps=expected(project)}}
+   frame.onload()
+   return {data:{steps,failure:"",denied:null}}
+ }
  assert(e.deliveryConsent.disabled)
  e.releaseRun.click()
  const interrupted=channels.at(-1)
@@ -411,6 +418,13 @@ for(const scenario of ["visitor","denied","active"]){
  e.runtimeStart.click()
  channels.at(-1).onmessage({data:{steps:[],failure:"",denied:null}})
  assert(e.deliveryConsent.disabled&&e.runtimeState.textContent.includes("Incomplete"))
+ for(const corrupt of [steps=>steps.splice(1,1),steps=>steps.splice(2,0,steps[1]),steps=>steps.splice(1,2,steps[2],steps[1])]){
+   e.runtimeStart.click()
+   const report=success(4)
+   corrupt(report.data.steps)
+   channels.at(-1).onmessage(report)
+   assert(e.deliveryConsent.disabled&&e.runtimeState.textContent.includes("Incomplete"))
+ }
  e.runtimeStart.click()
  channels.at(-1).onmessage(success(4))
  e.delivery.click()

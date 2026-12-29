@@ -186,6 +186,73 @@ if(window.parent!==window && self.origin==="null"){
         check(writes===0&&root.querySelector("p").textContent==="Checked out"&&
           document.getElementById("status").textContent.includes("Storage unavailable"))
       }
+      if(project.library){
+        let saved=[],writes=0
+        const store=()=>({read:()=>saved.slice(),save:items=>{writes++;saved=items.slice()}})
+        const copy=project.screens[0].items.length-1
+        const label=project.screens[0].items[copy]
+        const key=JSON.stringify([0,copy,label])
+        runProject(store)
+        move(0,"select for persistence",copy)
+        move(1,"save checkout")
+        pending="checkout write"
+        check(writes===1&&saved.length===1&&saved[0]===key)
+        runProject(store)
+        pending="reload checkout"
+        check(screen(0)&&root.querySelectorAll(".item")[copy]?.textContent===label+" · Checked out")
+        move(0,"select saved loan",copy)
+        pending="restore return action"
+        check(root.querySelector(".primary")?.textContent==="Return copy")
+        move(1,"save return")
+        runProject(store)
+        pending="reload return"
+        check(screen(0)&&writes===2&&!saved.length&&root.querySelectorAll(".item")[copy]?.textContent===label+" · Available")
+        runProject(()=>({read:()=>[],save(){throw Error()}}))
+        move(0,"select before write failure")
+        move(1,"checkout during write failure")
+        pending="write fallback"
+        check(root.querySelector("p")?.textContent==="Checked out"&&document.getElementById("status").textContent.includes("Storage unavailable"))
+        move(2,"temporary catalogue")
+        pending="temporary loan retained"
+        check(root.querySelector(".item")?.textContent===project.screens[0].items[0]+" · Checked out")
+      }else{
+        // Replay the complete route with distinct field values and the final list option.
+        runProject(null)
+        const trail=[],answers=[]
+        let at=0
+        for(let n=0;n<project.screens.length;n++){
+          const s=project.screens[at]
+          pending="replay screen "+(at+1)
+          const fields=Array.from(root.querySelectorAll("input"))
+          if(!screen(at)||fields.length!==(s.layout==="form"?s.items.length:0))throw Error()
+          const values=fields.map((field,j)=>{
+            const value=("Δ <sample> & "+at+"-"+j).padEnd(200,"x")
+            field.value=value
+            field.dispatchEvent(new Event("input"))
+            answers.push(s.items[j]+" · "+value)
+            return value
+          })
+          trail.push({at,values})
+          const button=s.layout==="list"?root.querySelectorAll(".item")[s.items.length-1]:root.querySelector(".primary")
+          if(!button||button.disabled)throw Error()
+          button.click()
+          check(screen(s.next))
+          at=s.next
+          if(project.screens[at].layout==="success"){
+            pending="summary after screen "+(trail.at(-1).at+1)
+            const rows=Array.from(root.querySelectorAll("p")).slice(1)
+            check(rows.length===answers.length&&rows.every((row,j)=>row.textContent===answers[j]))
+          }
+        }
+        for(const {at,values} of trail.reverse()){
+          pending="reverse to screen "+(at+1)
+          root.querySelector(".back").click()
+          const fields=Array.from(root.querySelectorAll("input"))
+          check(screen(at)&&fields.length===values.length&&fields.every((field,j)=>field.value===values[j]))
+        }
+        pending="history exhausted"
+        check(!root.querySelector(".back"))
+      }
       pending="fresh session"
       runProject(null)
       check(screen(0)&&!root.querySelector(".back")&&!root.querySelector(".selection")&&

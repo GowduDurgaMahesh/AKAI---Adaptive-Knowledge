@@ -676,3 +676,11 @@ Run node preview/source-fixes-test.mjs for rule checks and node preview/project-
 The comparison shows how many local examples match the stated expectation before and after a suggested change. For typeof checks, confirm the assumed type and comparison operator. Nine built-in values include null. Length checks use a synthetic value matching the parsed literal size plus three boundary examples. A spread with runtime-dependent length blocks approval. Import checks only verify the target path against the scanned file listing.
 
 AKAI checks the selected suggestion again before applying it, parses the edited file and refreshes the review. The latest five applied checks remain visible until undone or cleared with the review. The checks never run repository code, load modules or establish whole-app behavior.
+
+### End-to-end flow checks
+
+Open Testing → Run flow test for a supported generated project. Standard form and list flows replay with the last list choice and distinct 200-character field values. Success screens must show the submitted values in order. The runner then goes back through the route, checks field restoration and confirms the history ends. Library flows use a simulated store to check a saved checkout, return after reopening, and recovery when writing fails. Local Ludo tests include a full match and restart.
+
+The release check compares the exact ordered steps with the approved design. Missing, extra, duplicated or reordered checks invalidate the result. A failed step provides a debugging hint. Review any proposed rule change before accepting it. Editing the project invalidates the previous test.
+
+Run node preview/flow-browser-test.mjs with CHROMIUM set to a Chromium binary. Fictional browser fixtures cover normal flows and injected failures in summaries, history, persistence and fallback. This verifies the bundled generator and supported decisions with synthetic data. It does not execute imported repositories or verify real storage services, styling, custom scripts or external integrations.

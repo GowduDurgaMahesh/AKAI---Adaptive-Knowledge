@@ -141,6 +141,55 @@ function suggestFlowFix(files,design,denied){
   return {value,reason:"rules.js blocked "+states[denied]+". Allow "+indexes.map(i=>states[i]).join(" and ")+". All other decisions stay unchanged."}
 }
 
+// Independently derive the ordered checks from the approved design.
+function expectedFlow(project){
+  const {screens,race,library}=project
+  if(race)return ["startup","entry","three sixes","capture","safe square","exact finish","screen 1","screen 2",
+    ...Array.from({length:race.pieces},(_,i)=>"finish piece "+(i+1)),"screen 3","coverage","restart","fresh session"]
+  const steps=["startup","forward","back"],route=[]
+  let i=0
+  while(!route.includes(i)){
+    route.push(i)
+    const s=screens[i],next=screens[s.next]
+    if(s.layout==="list"){
+      steps.push("list size "+(i+1))
+      for(let j=1;j<=s.items.length;j++){
+        steps.push("list "+(i+1)+" item "+j)
+        if(next.layout!=="list")steps.push("selected item "+j)
+        steps.push("back from item "+j)
+      }
+    }
+    if(s.layout==="form")steps.push("submit form "+(i+1),"restore form "+(i+1))
+    steps.push("screen "+(i+1))
+    i=s.next
+    if(library&&i===2)steps.push("checkout")
+  }
+  if(route.length!==screens.length)return []
+  steps.push("coverage")
+  if(library){
+    steps.push("first loan isolated")
+    if(screens[0].items.length>1)steps.push("select second copy","borrow second copy","two loans","independent loans","reopen second copy","return second copy","first loan retained","return isolated")
+    steps.push("reopen","loan state","return","availability","catalogue","reset","prepare stale checkout","stale checkout rejected","prepare stale return","stale return rejected","storage unavailable","temporary checkout","storage fallback",
+      "select for persistence","save checkout","checkout write","reload checkout","select saved loan","restore return action","save return","reload return","select before write failure","checkout during write failure","write fallback","temporary catalogue","temporary loan retained")
+  }else{
+    for(const k of route){
+      steps.push("replay screen "+(k+1))
+      if(screens[screens[k].next].layout==="success")steps.push("summary after screen "+(k+1))
+    }
+    for(const k of route.reverse())steps.push("reverse to screen "+(k+1))
+    steps.push("history exhausted")
+  }
+  return [...steps,"fresh session"]
+}
+function flowHint(step){
+  if(/summary/.test(step))return "Compare the success screen with submitted fields in app.js. Look for missing, truncated or reordered values."
+  if(/reverse|history|restore form|back/.test(step))return "Check Back navigation and field restoration in app.js. Replay the route in reverse."
+  if(/write|reload|storage|temporary|saved loan/.test(step))return "Check loan storage and fallback in app.js. Save a loan, reopen it, then return it."
+  if(/coverage/.test(step))return "Check that all screens are reachable."
+  if(/item|list/.test(step))return "Compare list choices and their destinations with the approved design."
+  return "Check screen links, list items and the matching action in rules.js."
+}
+
 function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
   const start=el("runtimeStart"),stop=el("runtimeStop"),status=el("runtimeState"),results=el("runtimeResults")
   const fix=el("flowFix"),preview=el("previewFlowFix"),note=el("flowProposal")
@@ -213,18 +262,18 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       port1.onmessage=({data})=>{
         sync()
         if(active?.frame!==frame)return
-        if(!Array.isArray(data?.steps)||data.steps.length>160||data.steps.some(s=>typeof s!=="string"||s.length>80)||
+        if(!Array.isArray(data?.steps)||data.steps.length>200||data.steps.some(s=>typeof s!=="string"||s.length>80)||
           typeof data.failure!=="string"||(!data.failure&&(data.denied!==null||
           data.steps[0]!=="startup"||!data.steps.includes("coverage")||data.steps.at(-1)!=="fresh session"||
           !plan.project.screens.every((_,i)=>data.steps.includes("screen "+(i+1)))))){
           finish("Incomplete test result. Run the flow test again.","incomplete")
           return
         }
-        if(!data.failure&&plan.project.race){
-          const required=["entry","three sixes","capture","safe square","exact finish","restart",
-            ...Array.from({length:plan.project.race.pieces},(_,i)=>"finish piece "+(i+1))]
-          if(!required.every(name=>data.steps.includes(name))){
-            finish("Incomplete game results. Rerun the match.","incomplete")
+        if(!data.failure){
+          const required=expectedFlow(plan.project)
+          const mismatch=required.findIndex((step,i)=>step!==data.steps[i])
+          if(mismatch!==-1||required.length!==data.steps.length){
+            finish("Incomplete test result. "+(mismatch===-1?"Unexpected steps.":"Expected "+required[mismatch]+" at step "+(mismatch+1)+".")+" Rerun the flow test.","incomplete")
             return
           }
         }
@@ -234,7 +283,10 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
           results.append(item)
         }
         if(data.failure){
-          const hint=plan.project.race?"Game behavior failed. Check the reported step before release.":data.failure==="coverage"?"Check that all screens are reachable.":"Check screen links, list items and the matching action in rules.js."
+          const hint=plan.project.race?"Game behavior failed. Check the reported step before release.":flowHint(data.failure)
+          const row=document.createElement("li")
+          row.textContent="Failed · "+data.failure+" · "+hint
+          results.append(row)
           try{
             const change=suggestFlowFix(coder.snapshot(),designer.value,data.denied)
             if(change){
@@ -252,7 +304,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=5"
+      frame.src="./runtime.html?v=6"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }
