@@ -34,7 +34,17 @@
  try{
   const tokenResponse=await fetch(origin+'/auth/v1/token?grant_type=pkce',{method:'POST',headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),redirect:'error',cache:'no-store'})
   if(!tokenResponse.ok)throw Error()
-  const {access_token}=await tokenResponse.json()
+  let {access_token,provider_token}=await tokenResponse.json()
+  if(typeof provider_token!=="string")provider_token=""
+  let invited=false
+  async function ownedRepos(page,signal){
+    if(!invited||closed||!provider_token||!Number.isSafeInteger(page)||page<1)throw Error()
+    const url="https://api.github.com/user/repos?visibility=public&affiliation=owner&sort=updated&per_page=30&page="+page
+    const response=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error",
+      headers:{Authorization:"Bearer "+provider_token}})
+    if(response.status===401)provider_token=""
+    return boundedGitJSON(response,1500000)
+  }
   if(!access_token)throw Error()
   headers.Authorization='Bearer '+access_token
 
@@ -105,7 +115,7 @@
   // A local snapshot is read on demand. Project text is never appended silently.
   const attachment=el("chatContext")
   const locked=()=>busy||closed||workflow.active||runtime.running||coder.pending
-  const connections=createConnections(el,{designer,locked,changed:()=>{dropAttachment();changed()},open:openWorkspace})
+  const connections=createConnections(el,{designer,locked,ownedRepos,canList:()=>invited&&!!provider_token&&!closed,changed:()=>{dropAttachment();changed()},open:openWorkspace})
   function openWorkspace(name){
     if(locked())return
     if(name==="documents"&&documents.length){
@@ -453,7 +463,7 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
+    provider_token="";connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     tracker.reset();adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
@@ -616,7 +626,7 @@
   exit.hidden=false
   exit.onclick=async()=>{
     if(dirty()&&!confirm("Sign out and discard all drafts in this tab?"))return
-    closed=true;clear();studio.hidden=true;exit.hidden=true;el("intro").hidden=false
+    closed=true;provider_token="";clear();studio.hidden=true;exit.hidden=true;el("intro").hidden=false
     userMessage.textContent="Signing out…"
     const end=await fetch(origin+'/auth/v1/logout?scope=local',{method:'POST',headers,redirect:'error'}).catch(()=>null)
     delete headers.Authorization
@@ -738,6 +748,6 @@
     busy:()=>busy||closed||runtime.running,snapshot:()=>coder.snapshot(),handover:makeHandover})
   for(const step of steps)step.onchange=recovery.sync
   integrations=createIntegrations(el,{origin,headers,memory,designer,locked:()=>busy||closed})
-  if(await ask({action:"session"})&&!studio.hidden)void memory.recentProjects()
+  if(await ask({action:"session"})&&!studio.hidden){invited=true;connections.refresh();void memory.recentProjects()}else provider_token=""
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
 })()

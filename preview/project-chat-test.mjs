@@ -7,7 +7,7 @@ const base="https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/"
 try{
   for(const width of [360,1280]){
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
-    const errors=[],external=[]
+    const errors=[],external=[],lists=[]
     page.on("dialog",d=>d.accept())
     page.setDefaultTimeout(7000)
     page.on("pageerror",e=>errors.push(e.message))
@@ -16,7 +16,17 @@ try{
       const req=route.request(),url=new URL(req.url())
       if(url.href.startsWith(base))return route.fulfill({path:"preview/"+(url.pathname.split("/").pop()||"index.html")})
       if(url.hostname==="api.github.com"){
+        if(url.pathname==="/user/repos"){
+          const n=Number(url.searchParams.get("page"))
+          lists.push(n)
+          if(req.method()!=="GET"||req.headers().authorization!=="Bearer fictional-github"||req.headers().apikey||req.headers().cookie||req.headers().referer||url.searchParams.get("visibility")!=="public"||url.searchParams.get("affiliation")!=="owner")external.push("wrong list request")
+          if(lists.length===5)return route.fulfill({status:401,json:{},headers:{"Access-Control-Allow-Origin":"*"}})
+          const json=Array.from({length:n===1?30:2},(_,i)=>({full_name:i?"example/demo"+n+i:"example/kit",private:false,visibility:"public"}))
+          json[1]={full_name:"example/hidden",private:true,visibility:"private"}
+          return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
+        }
         for(const name of ["authorization","apikey","cookie","referer"])if(req.headers()[name])external.push(name)
+        if(url.pathname==="/repos/example/service/git/trees/HEAD")return route.fulfill({json:{truncated:true,tree:["src/main.rs","db/schema.sql","tests/main.rs"].map(path=>({path,type:"blob",mode:"100644"}))},headers:{"Access-Control-Allow-Origin":"*"}})
         const data=Buffer.from('<h1>Catalog</h1><h2>Orders</h2><script>fixtureSecret</script><style>body{color:#5038ad}</style>')
         const sha="a".repeat(40)
         const json=url.pathname==="/repos/example/kit/git/trees/HEAD"?{tree:[{type:"blob",sha,mode:"100644",size:data.length,path:"src/home.html"}]}:
@@ -25,7 +35,7 @@ try{
         return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
       }
       const data=req.postDataJSON()
-      if(url.pathname.endsWith("/token"))return route.fulfill({json:{access_token:"fictional"}})
+      if(url.pathname.endsWith("/token"))return route.fulfill({json:{access_token:"fictional",provider_token:width===360?"fictional-github":null}})
       if(data.action==="session")return route.fulfill({json:{message:"",catalog:[]}})
       if(data.cmd==="list")return route.fulfill({json:{status:"ok",projects:[],items:[]}})
       external.push(url.pathname)
@@ -41,15 +51,51 @@ try{
     await page.click("#projectToggle")
     assert.match(await page.textContent("#projectReport"),/Tasks · 0\/\d+ recorded/)
     await page.click("#linksToggle")
-    await page.fill("#repoName","https://github.com/example/kit")
+    assert.deepEqual(lists,[])
+    if(width===360){
+      await page.click("#mine")
+      await page.waitForSelector("#owned")
+      assert.equal(await page.locator("#owned option").count(),30)
+      assert(!/example\/hidden|fictional-github/.test(await page.content()))
+      await page.click("#olderRepos")
+      await page.waitForFunction(()=>document.querySelector("#providerResult").textContent.includes("Page 2"))
+      assert(await page.isDisabled("#olderRepos"))
+      await page.click("#newerRepos")
+      await page.waitForFunction(()=>document.querySelector("#providerResult").textContent.includes("Page 1"))
+      assert.deepEqual(lists,[1,2,1])
+      await page.selectOption("#owned","example/kit")
+      assert.equal(await page.inputValue("#repoName"),"example/kit")
+      await page.click("#removeProvider")
+      assert.equal(await page.locator("#owned option").count(),0)
+      assert.equal(await page.inputValue("#repoName"),"")
+      await page.click("#mine")
+      await page.selectOption("#owned","example/kit")
+    }else{
+      assert(await page.isDisabled("#mine"))
+      await page.fill("#repoName","example/service")
+      await page.click("#repoBrowse")
+      await page.waitForSelector("#repoReport")
+      assert.match(await page.textContent("#repoReport"),/Partial repository scan.*2 Rust · 1 SQL · 1 possible test files/s)
+      assert(await page.isHidden("#repoFetch"))
+      await page.fill("#repoName","https://github.com/example/kit")
+      assert(await page.isHidden("#repoReport"))
+    }
     await page.click("#repoBrowse")
     await page.waitForSelector("#repoFetch")
+    assert.match(await page.textContent("#repoReport"),/1 UI candidates/)
+    assert(!/Repository scan|example\/kit|fictional-github/.test(await page.textContent("#review")))
     await page.click("#repoFetch")
     await page.waitForSelector("#applyReference")
     assert.match(await page.textContent("#providerResult"),/indigo/)
     assert.equal(await page.locator("#providerResult script").count(),0)
     assert(!/fixtureSecret/.test(await page.textContent("#providerResult")))
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if(width===360){
+      await page.click("#mine")
+      await page.waitForFunction(()=>document.querySelector("#accountHint").textContent.includes("unavailable"))
+      assert(await page.isDisabled("#mine"))
+      assert(await page.isEnabled("#repoBrowse"))
+    }
     await page.click("#applyReference")
     await page.waitForSelector("#canvas")
     assert.equal(await page.inputValue("#dAccent"),"indigo")

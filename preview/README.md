@@ -644,3 +644,11 @@ Use only material you have permission to reuse. Never enter credentials. Imports
 The dashboard links open separately. These imports grant no account access and perform no migrations, pushes or deployments.
 
 Run `node preview/project-chat-test.mjs` and `node preview/interface-test.mjs` from the repository root with Playwright and CHROMIUM set to a Chromium executable. The tests use fictional projects and simulated services.
+
+### Find my public GitHub repositories
+
+After invitation verification, open Chat → Connections → GitHub. **List my public repositories** requests a page of 30 public repositories owned by the signed-in account, ordered by update time. Selecting a repository only fills the input. Review the branch or commit before scanning. The scan counts file names, including possible tests and SQL files, even in projects with no importable UI. A partial tree cannot provide complete counts. UI and JS/TS categories overlap.
+
+The picker uses the GitHub provider token returned with sign-in, held in memory and sent only to GitHub's fixed repository list endpoint. Sign-in scopes are unchanged. Disconnect clears the list and selected reference. It does not revoke the GitHub sign-in. Page exit or sign-out discards the in-memory provider token. If the token is missing or expires, enter a public repository URL directly. Tree and file reads remain anonymous. No private access, repository writes or automatic model requests are included.
+
+The project chat test simulates the provider response and checks filtering, pagination, missing or expired authorization, disconnect, anonymous reads, and analysis of a partial tree. It never authenticates a real account.
