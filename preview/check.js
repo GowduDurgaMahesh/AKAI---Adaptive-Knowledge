@@ -47,6 +47,7 @@
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
   let workflow
   const tracker=createTracker(el)
+  const logic=createLogicPanel(el)
   const lookupOptions={
     busy:()=>busy||closed,refresh:()=>{gaps.render();solo.sync()},
     async load(ids,signal){
@@ -273,6 +274,8 @@
     for(const {box} of facts)box.disabled=busy
     for(const item of steps)item.disabled=busy
     for(const field of [file,el("research"),el("suggest"),el("drop")])field.disabled=busy
+    el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
+    el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
     el("localGame").disabled=busy||closed||workflow.active
     el("newChat").disabled=busy||closed||workflow.active||runtime.running
@@ -361,16 +364,17 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
+    logic.reset()
     reviewBrief.clear();acquisition.clear()
     coordination.receipt("",[]);discard();notes.value="";messages=[];historyBox.replaceChildren();source=source?"changed":"";planSource=planSource?"changed":""
     changed()
   }
   el("forget").onclick=()=>{
-    if(messages.length&&!confirm("Clear notes and conversation? Generated drafts may still contain information from them."))return
+    if((messages.length||logic.dirty)&&!confirm("Clear notes, local rule drafts and conversation? Generated drafts may still contain information from them."))return
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>Boolean(logic.dirty||tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
@@ -401,6 +405,14 @@
     userMessage.textContent="BookNest loaded locally. Start the local workflow and review the six sample drafts."
   }
   // Only fixed UI copy and validated counts enter the design. Keep brief text out of exports.
+  el("localRules").onclick=()=>{
+    if(busy||closed||workflow.active||!goal.value.trim())return
+    const loaded=logic.fromChat(goal.value)
+    switchView("code")
+    el("logicPanel").open=true
+    el("logicPanel").scrollIntoView?.({block:"start"})
+    userMessage.textContent=loaded?"Local build only. Review checks in Code.":"Existing local draft kept. Clear it before using a different brief."
+  }
   el("localGame").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||! /\bludo\b/i.test(goal.value))return
     const design={brand:"Ludo",accent:"indigo",direction:goal.value,screens:[
@@ -417,8 +429,8 @@
   }
   el("newChat").onclick=()=>{
     if(busy||closed||workflow.active||runtime.running)return
-    if((messages.length||turn.value||goal.value||notes.value||facts.length)&&
-      !confirm("Start a new chat? This clears the conversation, public brief, temporary notes and sources. Project files and saved copies stay in place."))return
+    if((logic.dirty||messages.length||turn.value||goal.value||notes.value||facts.length)&&
+      !confirm("Start a new chat? This clears the conversation, public brief, temporary notes, local rule drafts and sources. Project files and saved copies stay in place."))return
     turn.value="";goal.value=""
     forget()
     goal.oninput()

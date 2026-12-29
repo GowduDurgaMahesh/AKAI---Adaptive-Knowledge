@@ -1,0 +1,7 @@
+[
+{"goal":"Parcel counter","requirements":"Compute cartons rounded up and empty slots using the supplied packing capacity.","guide":"capacity = 12\nunused = 915","holdout":[[[0],[0,0]],[[11],[1,1]],[[37],[4,11]],[[120],[10,0]]]},
+{"goal":"Workshop quote","requirements":"Price by duration times rate with a minimum charge, then apply percent discount.","guide":"minimum = 60","holdout":[[[1,30,25],[45]],[[3,25,0],[75]],[[0,0,100],[0]],[[6,11,50],[33]]]},
+{"goal":"Event admissions","requirements":"Count people entering or leaving without exceeding capacity or going below zero. Show remaining slots.","guide":"limit = 3","holdout":[["leave",[0,3]],["enter enter enter enter",[3,0]],["enter enter leave",[1,2]],["enter leave leave enter",[1,2]]]},
+{"goal":"Temperature log","requirements":"Infer a linear conversion from examples.","holdout":[[[-40],[-40]],[[100],[212]],[[5],[41]],[[37],[98.6]]]},
+{"goal":"Alternating scoreboard","requirements":"Give each of two competitors separate add and undo buttons. No negative scores. Display the lead as a signed difference.","holdout":[["red red blue",[2,1,1]],["blue undoRed",[0,1,-1]],["red blue undoBlue undoBlue",[1,0,1]],["red undoRed",[0,0,0]]]}
+]

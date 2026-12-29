@@ -516,3 +516,15 @@ For a local game, enter “Build a two-player Ludo game with four pieces per pla
 The local generator selects bounded behavior from the design. Ludo supports a fixed two to four people sharing a device, one to four pieces each, exact finishes, safe stars, captures, extra rolls and a three-sixes limit. It excludes bots, online play and blockades. The screen editor illustrates states only. The exported game applies the actual rules. Only the validated counts cross into the game test, alongside synthetic screen labels. Edited game files require separate testing. The unchecked source ZIP is not evidence of a working app.
 
 Run CHROMIUM=/path/to/chromium node preview/game-test.mjs from the repository root with Playwright installed. This tests the generator directly, includes negative cases and plays deterministic matches through the isolated browser runner. No live backend or model is needed. A passing flow only covers the interactions tested. Natural language matching is limited and cannot verify arbitrary product requirements.
+
+## Build a local app from rules and examples
+
+In chat, enter “Build an app called Area. Ask for width and height. Infer area from examples. For 2,3 expect 6. For 3,5 expect 15. For 4,2 expect 8.” Choose **Build from examples · Local**. The same editor is under **Code → Build from rules and examples**. A separate button sends a request to the configured provider. The local build does not use that provider.
+
+The compiler accepts a short title, numeric inputs, named outputs, initial state, individual button updates and examples. It sorts dependencies, rejects cycles and refuses unsupported expressions. A question mark fits a straight line for one input or selects a single matching arithmetic operation for two. Only explicitly recognized sentences work. It does not interpret arbitrary product descriptions.
+
+A local text guide can define numeric values such as “rate = 5”. Matching names and source lines appear in the plan. A duplicate definition blocks compilation. Only used values are exported. Source text and test cases stay out of downloads. The editor is separate from project saves. New chat, clearing the draft, leaving the page or 15 minutes of inactivity clears this editor. An original brief typed in chat remains subject to the chat controls.
+
+Testing replays the same examples through a fresh rules engine and detached form controls. A unique single-operator correction may be proposed. Applying it changes the reviewed draft only. Rebuilding uses the original text. Changing any input rule or reference invalidates export approval. Examples can miss bugs, so review the plan and try other inputs before downloading. State resets on reload.
+
+To repeat the fictional benchmark with Playwright installed, set CHROMIUM to your browser executable and run node preview/logic-test.mjs and node preview/logic-ui-test.mjs. The five task descriptions and 20 evaluation cases were recorded separately from the structured build instructions. These are developer-authored scenarios, not independent customer trials. The web client never loads the evaluation file.
