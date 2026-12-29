@@ -98,6 +98,7 @@ function inspectProject(files,design){
       }
     }
   }
+  if(!game)rows.push(...projectLinks(files,design).findings)
   return rows
 }
 
@@ -243,4 +244,154 @@ function createTester(el,designer,coder,busy,open){
   }
   return {sync,run:el("testStart").onclick,
     get currentChecks(){return !reason()&&current?.version===coder.version?current?.rows||[]:[]}}
+}
+
+// Compare only the generated integration points. Keep source text and edit
+// offsets out of the public diagnostic rows and downloadable reports.
+function projectLinks(files,design){
+  const findings=[],patches=new Map()
+  const expected=projectSource(design)
+  if(behaviorPlan(design).kind==="race")return {findings,patches}
+  const source=file=>typeof files[file]==="string"&&files[file].length<=100000?files[file]:""
+  const html=source("index.html"),js=source("app.js"),rules=source("rules.js")
+  const css=source("style.css")
+  if(!html)return {findings,patches}
+  const mask=s=>s.replace(/[^\r\n]/g," ")
+  const markup=html.replace(/<!--[\s\S]*?-->/g,mask).replace(/(<script\b[^>]*>)([\s\S]*?)<\/script>/gi,(_,tag,body)=>tag+mask(body)+"</script>")
+  const ids=new Map()
+  const lineAt=(text,i)=>text.slice(0,i).split("\n").length
+  const add=(file,name,line,hint,soft=false)=>{
+    if(!findings.some(f=>f.file===file&&f.name===name))
+      findings.push({file,name,line,hint,state:soft?"Review":"Fail"})
+  }
+  for(const tag of markup.matchAll(/<[a-z][^<>]*>/gi)){
+    const m=tag[0].match(/\sid\s*=\s*(["'])([^"']+)\1/i)
+    if(!m)continue
+    if(ids.has(m[2])){
+      add("index.html","Duplicate page ID",lineAt(markup,tag.index),"Use a unique ID for each element. Check the matching selectors in app.js and style.css.")
+      return {findings,patches}
+    }
+    ids.set(m[2],tag.index)
+  }
+  const lineFor=id=>lineAt(markup,ids.get(id))
+  const edits=new Map()
+  function fix(file,start,end,value){
+    if(!edits.has(file))edits.set(file,[])
+    edits.get(file).push({start,end,value})
+  }
+  // A full template line with one differing identifier is a narrow repair.
+  // No global substitutions across comments, user content or unrelated lines.
+  function anchor(file,text,start,end,want){
+    const a=text.lastIndexOf("\n",start-1)+1,b=text.indexOf("\n",end)
+    const restored=(text.slice(a,start)+want+text.slice(end,b<0?text.length:b)).trim()
+    return expected[file].split("\n").some(s=>s.trim()===restored)
+  }
+  function tree(text){
+    try{return acorn.parse(text,{ecmaVersion:2023,locations:true})}catch{return null}
+  }
+  const controller=js&&tree(js),policy=rules&&tree(rules)
+  const entry=policy&&policy.body.find(n=>n.type==="FunctionDeclaration"&&n.id.name==="decide")
+  if(controller){
+    const stack=[controller]
+    let calls=0,custom=false,visited=0
+    const nodes=[]
+    while(stack.length){
+      const n=stack.pop()
+      if(++visited>50000){add("app.js","Link check limit",1,"Simplify app.js and check its connections manually.",true);return {findings,patches}}
+      if(n.type==="FunctionDeclaration"&&n.id?.name==="decide")custom=true
+      if(n.type==="CallExpression"&&n.callee?.name==="decide")calls++
+      if(["CallExpression","MemberExpression"].includes(n.type))nodes.push(n)
+      for(const v of Object.values(n)){
+        if(Array.isArray(v)){for(const x of v)if(x?.type)stack.push(x)}
+        else if(v?.type)stack.push(v)
+      }
+    }
+    let checked=0
+    for(const n of nodes.reverse()){
+      if(n.type==="CallExpression"&&n.callee.object?.name==="document"&&n.callee.property?.name==="getElementById"){
+        const arg=n.arguments[0]
+        if(arg?.type!=="Literal"||typeof arg.value!=="string")continue
+        if(++checked>100)break
+        let known=false
+        for(const id of ["app","status","design-data"]){
+          if(!ids.has(id)||id===arg.value)continue
+          const replacement=JSON.stringify(id)
+          if(!anchor("app.js",js,arg.start,arg.end,replacement))continue
+          add("app.js","Page lookup · "+id,n.loc.start.line,"This generated lookup should read "+id+" from index.html line "+lineFor(id)+".")
+          fix("app.js",arg.start,arg.end,replacement)
+          known=true
+        }
+        if(!known&&!ids.has(arg.value))add("app.js","Unmatched element lookup",n.loc.start.line,"No matching static ID in index.html. Verify dynamically created elements before changing this lookup.",true)
+      }
+      if(!entry||custom)continue
+      const rulesHint=" Check decide in rules.js line "+entry.loc.start.line+"."
+      if(n.type==="CallExpression"&&n.callee.type==="Identifier"&&n.callee.name!=="decide"&&n.arguments[0]?.type==="ObjectExpression"){
+        if(++checked>100)break
+        if(anchor("app.js",js,n.callee.start,n.callee.end,"decide")){
+          add("app.js","Decision function link",n.loc.start.line,"The generated controller calls a different function."+rulesHint)
+          fix("app.js",n.callee.start,n.callee.end,"decide")
+        }
+      }
+      if(n.type==="CallExpression"&&n.callee.name==="decide"&&calls===1){
+        const obj=n.arguments[0]
+        if(!obj||obj.type!=="ObjectExpression"||obj.properties.some(p=>p.computed||p.type==="SpreadElement"))continue
+        for(const key of ["action","active"]){
+          if(obj.properties.some(p=>(p.key?.name??p.key?.value)===key))continue
+          add("app.js","Decision input · "+key,n.loc.start.line,"The call does not supply "+key+"."+rulesHint)
+          for(const prop of obj.properties.slice(0,8))if(prop.shorthand&&anchor("app.js",js,prop.start,prop.end,key))
+            fix("app.js",prop.start,prop.end,key)
+        }
+      }
+      if(n.type==="MemberExpression"&&n.object.name==="result"&&!n.computed&&calls===1){
+        if(++checked>100)break
+        for(const key of ["allowed","message"]){
+          if(n.property.name!==key&&anchor("app.js",js,n.property.start,n.property.end,key)){
+            add("app.js","Decision result · "+key,n.loc.start.line,"The generated controller should read "+key+"."+rulesHint)
+            fix("app.js",n.property.start,n.property.end,key)
+          }
+        }
+      }
+    }
+    if(checked>100)add("app.js","Link check limit",1,"Review additional references manually.",true)
+    if(calls===1&&!custom&&entry&&entry.body.body.length<=12){
+      // Match only direct returns from the generated policy or its simple guards.
+      for(const statement of entry.body.body){
+        const body=statement.type==="IfStatement"?statement.consequent:statement
+        const ret=body.type==="BlockStatement"&&body.body.length===1?body.body[0]:body
+        if(ret.type!=="ReturnStatement"||ret.argument?.type!=="ObjectExpression")continue
+        const props=ret.argument.properties
+        if(props.length!==2||props.some(p=>p.computed||p.shorthand||p.key?.type!=="Identifier"))continue
+        for(const prop of props)for(const key of ["allowed","message"]){
+          if(props.some(p=>p.key.name===key))continue
+          if(!anchor("rules.js",rules,prop.key.start,prop.key.end,key))continue
+          add("rules.js","Returned decision · "+key,prop.loc.start.line,"app.js expects decide to return "+key+". Restore the generated return field.")
+          fix("rules.js",prop.key.start,prop.key.end,key)
+        }
+      }
+    }
+    if(calls&&!custom&&policy&&!entry&&policy.body.length===1){
+      const fn=policy.body[0]
+      if(fn.type==="FunctionDeclaration"&&fn.id&&rules.slice(0,fn.id.start)+"decide"+rules.slice(fn.id.end)===expected["rules.js"]){
+        add("rules.js","Controller entry mismatch",fn.loc.start.line,"app.js calls decide. Restore the generated function name in rules.js.")
+        fix("rules.js",fn.id.start,fn.id.end,"decide")
+      }
+    }
+  }
+  if(ids.has("status")&&css){
+    const clean=css.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,mask)
+    let count=0
+    for(const m of clean.matchAll(/#[a-zA-Z_][\w-]*(?=\s*\{)/g)){
+      if(++count>100){add("style.css","Selector check limit",1,"Review additional selectors manually.",true);break}
+      if(m[0]==="#status"||!anchor("style.css",css,m.index,m.index+m[0].length,"#status"))continue
+      add("style.css","Status selector",lineAt(css,m.index),"This generated rule should target #status in index.html line "+lineFor("status")+".",true)
+      fix("style.css",m.index,m.index+m[0].length,"#status")
+    }
+  }
+  for(const [file,changes] of edits){
+    let value=files[file]
+    for(const {start,end,value:replacement} of changes.sort((a,b)=>b.start-a.start))
+      value=value.slice(0,start)+replacement+value.slice(end)
+    patches.set(file,value)
+  }
+  return {findings,patches}
 }

@@ -131,6 +131,8 @@ function createRepair(el,designer,coder,busy,requirements,open,recheck){
     reviewVersion=coder.version
     box.replaceChildren()
     summary.textContent=note+result.passed+"/"+result.total+" static checks passed · "+result.blocks+" blocking · "+(result.issues.length-result.blocks)+" to review"
+    const links=projectLinks(files,designer.value)
+    const version=coder.version,offered=new Set()
     for(const row of result.issues){
       const card=document.createElement("div"),title=document.createElement("strong"),hint=document.createElement("p")
       card.className="finding"+(row.block?" failed":"")
@@ -140,6 +142,16 @@ function createRepair(el,designer,coder,busy,requirements,open,recheck){
       go.textContent="Inspect "+row.file+" · line "+row.line
       go.onclick=()=>{if(!locked()&&reviewVersion===coder.version)coder.jump(row.file,row.line)}
       card.append(title,hint,go)
+      if(links.patches.has(row.file)&&!offered.has(row.file)&&links.findings.some(f=>f.file===row.file&&f.name===row.title)){
+        offered.add(row.file)
+        const fix=document.createElement("button")
+        fix.textContent="Preview link fixes in "+row.file
+        fix.onclick=()=>{
+          if(!locked()&&version===coder.version&&reviewVersion===version)
+            coder.preview(row.file,links.patches.get(row.file))
+        }
+        card.append(fix)
+      }
       if(row.title==="Memory-only requirement"&&row.file==="app.js"&&coder.storageMode()==="device"){
         const fix=document.createElement("button")
         fix.textContent="Preview memory-only fix"

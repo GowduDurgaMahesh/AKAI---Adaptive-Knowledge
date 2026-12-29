@@ -1,3 +1,55 @@
+// The fixed prompt is the only task text sent. Examples stay in the browser.
+// First draft only. Ignore the worker's optional repair and retest results.
+const evaluationTasks=[
+  {title:"Batch count",task:"Count integers from 3 through 9 inclusive in an array, including duplicates. Ignore other values. Return 0 for non-arrays. Use Array.isArray, filter, Number.isInteger and length.",
+   tests:[[[3,9],2],[[2,10],0],[[3,3,3],3],[[4.5,9.1,3.01],0],[["4",true,null,5],1],[[],0],[null,0],[7,0],[[0,3,6,9,12],3],[[6,7,8,9],4]]},
+  {title:"Parcel band",task:"For a positive integer mass in grams, return 'small' up to and including 250, 'medium' through 900, otherwise 'large'. Return 'invalid' for everything else. Use Number.isInteger and conditional expressions.",
+   tests:[[1,"small"],[250,"small"],[251,"medium"],[900,"medium"],[901,"large"],[0,"invalid"],[-1,"invalid"],[20.5,"invalid"],["100","invalid"],[null,"invalid"]]},
+  {title:"Studio invoice",task:"For nonnegative integer hours, return the charge as a number. The first two hours cost 7 each, then each additional hour costs 4. Return -1 for invalid inputs. Use Number.isInteger and conditional expressions.",
+   tests:[[0,0],[1,7],[2,14],[3,18],[8,38],[24,102],[-1,-1],[0.5,-1],[false,-1],["2",-1]]}
+]
+function evaluationPrompt(task){
+  return "Return only function solve(data) in JavaScript. "+task.task+" Use one return expression. No imports or helper functions."
+}
+function draftEvaluation(el){
+  const choice=el("evalTask"),load=el("evalLoad"),status=el("evalStatus")
+  let active=null,timer
+  function clear(){
+    clearTimeout(timer)
+    active?.terminate()
+    active=null
+    status.textContent=""
+  }
+  function identify(path,message){
+    return path==="solution.js"?evaluationTasks.find(t=>evaluationPrompt(t)===message):null
+  }
+  function score(task,source,route){
+    clear()
+    if(!task)return
+    const finish=text=>{clear();status.textContent=task.title+" · "+route+" · "+text}
+    try{
+      const worker=active=new Worker("./solve-worker.js?v=2")
+      status.textContent="Checking the original draft locally…"
+      timer=setTimeout(()=>{if(active===worker)finish("Timed out. No score.")},5000)
+      worker.onerror=()=>{if(active===worker)finish("Checker unavailable. No score.")}
+      worker.onmessage=({data})=>{
+        if(active!==worker)return
+        if(data.error||!Array.isArray(data.rows)||data.rows.length!==task.tests.length)
+          return finish("Unsupported draft. No score.")
+        const missed=[]
+        task.tests.forEach(([input,expected],i)=>{
+          const row=data.rows[i]
+          if(!row||row.error||row.actual!==expected)missed.push(JSON.stringify(input)+" expected "+JSON.stringify(expected))
+        })
+        finish("Original draft · "+(task.tests.length-missed.length)+"/"+task.tests.length+" passed."+
+          (missed.length?" Missed "+missed.join(" · "):""))
+      }
+      worker.postMessage({source,cases:JSON.stringify(task.tests.map(([input,expected])=>({input,expected})))})
+    }catch{finish("Checker unavailable. No score.")}
+  }
+  return {choice,load,clear,score,identify}
+}
+
 // Reviewed summaries keyed to an unexpired guide. Never send fetched text.
 const draftNotes=new Map(Object.entries({
   isolation:"For competing reservations, check availability and update stock in one serialized transaction. A pure decision cannot lock a database.",
@@ -46,6 +98,7 @@ function checkStandalone(path,source,instruction=""){
 function createFunctionDraft(el,{ask,model,busy,passages}){
   const path=el("soloPath"),goal=el("soloGoal"),guide=el("soloGuide"),consent=el("soloConsent")
   const send=el("soloSend"),result=el("soloResult"),repair=el("soloRepair"),review=el("soloReview")
+  const evaluation=draftEvaluation(el)
   let lastPath="",signature="",approved="",issues=[],previous="",generation=0
   function sync(){
     const available=passages().filter(p=>p.expires>Date.now()&&draftNotes.has(p.id.split("-")[0]))
@@ -63,7 +116,7 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     review.textContent=text
     el("soloRecipient").textContent=model()
     el("soloCount").textContent=text.length+" / 1500 characters · "+available.length+" eligible guides"
-    for(const field of [path,goal,guide,consent,el("soloClear")])field.disabled=busy()
+    for(const field of [evaluation.load,evaluation.choice,path,goal,guide,consent,el("soloClear")])field.disabled=busy()
     guide.disabled=busy()||!available.length
     send.disabled=busy()||!consent.checked||!goal.value.trim()||text.length>1500||!["solution.js","solution.py"].includes(path.value)
     repair.disabled=busy()||!issues.length||path.value!==lastPath
@@ -71,19 +124,37 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
   }
   function invalidate(){approved="";sync()}
   function reset(){
-    generation++;issues=[];previous="";goal.value=guide.value=result.value="";path.value="solution.js"
+    evaluation.clear();generation++;issues=[];previous="";goal.value=guide.value=result.value="";path.value="solution.js"
     el("soloOutput").hidden=true;el("soloFindings").textContent="";invalidate()
   }
   consent.onchange=()=>{const checked=consent.checked,prior=review.textContent,recipient=el("soloRecipient").textContent;const token=sync();consent.checked=checked&&prior===review.textContent&&recipient===model();approved=consent.checked?token:"";sync()}
-  goal.oninput=guide.onchange=invalidate
-  path.onchange=invalidate
+  evaluation.choice.onchange=()=>{evaluation.clear();invalidate()}
+  evaluation.load.onclick=()=>{
+    if(busy())return
+    const task=evaluationTasks[Number(evaluation.choice.value)]
+    if(!task||((goal.value||result.value)&&!confirm("Replace this function draft and its results with the selected public task?")))return
+    reset()
+    goal.value=evaluationPrompt(task)
+    invalidate()
+    el("evalStatus").textContent="Prompt ready. Review it below. Loading a task sends nothing."
+  }
+  goal.oninput=guide.onchange=()=>{evaluation.clear();invalidate()}
+  path.onchange=goal.oninput
   el("soloClear").onclick=reset
   send.onclick=async()=>{
     sync()
     if(send.disabled)return
     const id=generation,body={action:"code",path:path.value,goal:review.textContent,publicConsent:true}
     approved="";consent.checked=false
+    const task=evaluation.identify(body.path,body.goal),route=model()
+    evaluation.clear()
+    if(task)el("evalStatus").textContent="Waiting for a draft. No score yet."
     const response=await ask(body,true)
+    if(id===generation&&task){
+      if(response?.path===body.path&&typeof response.content==="string")
+        evaluation.score(task,response.content,route)
+      else el("evalStatus").textContent="No draft received. No score."
+    }
     if(id!==generation||!response||response.path!==body.path||typeof response.content!=="string")return
     lastPath=body.path;previous=goal.value.trim()
     result.value=response.content
@@ -97,7 +168,7 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     const next=previous+"\nRevision request · "+issues.join(" ")
     if(next.length>1500){el("soloFindings").textContent="Shorten the instruction and describe the fix manually.";return}
     if(goal.value.trim()!==previous&&!confirm("Replace your edited instruction with the correction request?"))return
-    goal.value=next;invalidate();goal.focus()
+    goal.value=next;evaluation.clear();invalidate();goal.focus()
   }
   return {sync,reset,invalidate,get dirty(){return !!(goal.value||result.value)}}
 }
