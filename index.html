@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; frame-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; frame-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https://api.github.com https://gogrmssfeppezytujztb.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#fcfcfb">
 <link rel="manifest" href="./akai.webmanifest">
 <link rel="icon" href="./akai.svg" type="image/svg+xml">
@@ -372,6 +372,17 @@ body{--title:var(--ink)}
  #intro .access{padding:22px}
 }
 @media(max-width:520px){#theme{font-size:12px;padding:5px 6px}header .brand{font-size:14px}}
+#chatPane .projectBar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:14px 0 6px}
+#chatPane .projectBar button,.bubble .copyText{border:1px solid var(--line);border-radius:22px;padding:7px 12px;font-size:13px;background:var(--panel);color:var(--ink)}
+#chatPane .projectBar button[aria-expanded=true]{background:var(--ink);color:var(--panel)}
+#chatPane .projectCard{padding:16px;border-radius:20px;background:var(--soft);border:1px solid var(--line);margin:6px 0;min-width:0;gap:10px;overflow-wrap:anywhere}
+.projectCard .output{white-space:pre-wrap;max-height:32vh;overflow:auto;line-height:1.55;font-size:14px}
+.projectCard :is(input,select,textarea,.stack,label){min-width:0;max-width:100%;width:100%}
+.projectCard a{color:var(--ink);text-decoration:underline}
+.projectCard button{white-space:normal}
+.bubble .copyText{margin:5px 0;display:block}
+#chatPane:has(.projectCard:not([hidden])) #welcome{display:none}
+@media(max-width:450px){#chatPane .projectBar button{padding:7px 9px;min-height:40px}#chatPane .projectCard{padding:12px}}
 </style><style id="trackerStyles">
 .tracker{display:grid;gap:15px;min-width:0;padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:26px;background:var(--panel);color:var(--ink);overflow-wrap:anywhere}
 .tracker :is(small,label,span){color:var(--muted);font-size:14px}
@@ -711,7 +722,45 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="taskHits" class="stack"></div>
 </section>
 <div id="chatPane" class="stack">
+<div class="row projectBar">
+<button id="projectToggle" aria-expanded="false" aria-controls="projectBox">Project status</button>
+<button id="linksToggle" aria-expanded="false" aria-controls="linksBox">Connections</button>
+<button id="findToggle" aria-expanded="false" aria-controls="findBox">Find</button>
+</div>
+<section class="projectCard stack" hidden id="projectBox" aria-label="Project status">
+<strong id="projectName"></strong>
+<div id="projectReport" class="output"></div>
+<label>Ask locally about progress or a planning document<input id="projectQuestion" maxlength="240" placeholder="What is left? How is the database planned?" autocomplete="off"></label>
+<div class="row"><button id="askLocal">Ask locally</button><button id="projectNext" class="primary">Continue</button><button id="projectCheck">Check files</button><button id="projectResearch">Prepare research</button><button id="projectData">Database</button><button id="projectFunctions">Test function</button><button id="projectRun">Test app</button><button id="projectFlow">Guided workflow</button></div>
+<label>Read project material locally<select id="projectRead"><option value="overview">Overview</option><option value="roadmap">Roadmap</option><option value="0">Requirements</option><option value="1">Technical plan</option><option value="2">App flow</option><option value="3">UI design</option><option value="4">Database schema</option><option value="5">Implementation plan</option></select></label>
+<div id="projectExcerpt" class="output"></div>
+<small>Project files and documents stay local. You can prepare an editable excerpt for one chat request. Remove private details before approving.</small>
+<button id="prepareExcerpt">Prepare chat context</button>
+</section>
+<section class="projectCard stack" id="linksBox" hidden aria-label="Connections">
+<strong>Connections</strong>
+<small>Read-only references for this project. Import approved files without passwords or API keys. Dashboard links open separately and do not authorize AKAI.</small>
+<label>Provider<select id="provider"><option>GitHub</option><option>Figma</option><option>Supabase</option><option>Cloudflare</option><option>AWS</option></select></label>
+<div id="repoFields" class="stack">
+<label>Public GitHub repository<input id="repoName" autocomplete="off" placeholder="owner/repository or GitHub URL" maxlength="200"></label>
+<label>Branch or commit<input id="repoRef" placeholder="HEAD" autocomplete="off" maxlength="100"></label>
+<button id="repoBrowse">List UI files</button>
+<small>GitHub receives the repository and revision when you list files. Select a file to fetch its contents. No sign-in token or project data is sent.</small>
+<div id="repoChoice" hidden class="stack"><label>UI file<select id="repoPath"></select></label><button id="repoFetch">Read selected file</button></div>
+</div>
+<label><span id="providerHint"></span><input id="providerFile" type="file"></label>
+<div class="row"><a id="providerLink" target="_blank" rel="noopener noreferrer">Open dashboard ↗</a><button id="removeProvider">Disconnect</button></div>
+<div id="providerResult" class="output" role="status"></div>
+<button id="applyReference" hidden>Use as design draft</button>
+<button id="inspectReference" hidden>Open workspace</button>
+<small id="linkedList"></small>
+</section>
+<div class="projectCard stack" id="findBox" hidden><label>Search this conversation<input type="search" id="historyQuery" autocomplete="off"></label><small id="matchCount" role="status"></small></div>
+<label id="shareRow" hidden><input id="shareProgress" type="checkbox" autocomplete="off"> Include progress, ready tasks and next step in this chat request</label>
+<div id="contextBox" hidden class="projectCard stack"><label>Context for the next chat request (cleared if the brief changes)<textarea maxlength="3000" rows="5" id="chatContext" autocomplete="off"></textarea></label><button id="removeContext">Remove context</button></div>
+
 <div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
+<button id="localProgress" hidden>Answer from project · Local</button>
 <button id="localRules" hidden>Build from examples · Local</button>
 <button id="localGame" hidden>Build local Ludo · No AI request</button>
 <div id="history" role="log" aria-label="Conversation"></div>
@@ -772,7 +821,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="taskList" class="stack"></div>
 <h2>Six-part AI roadmap</h2><p class="sub">Plan requirements, design, coding, testing, security and deployment.</p>
 <div class="output" id="answer" hidden></div></div>
-<div id="documentsPane" class="stack" hidden>
+<div id="documentsPane" class="stack" hidden><div id="dbReference" class="output" hidden></div>
 <h2>Project documents</h2><p class="sub">Draft all six together, then edit each section. Edits stay local unless you save privately. They are excluded from AI requests.</p>
 <div id="editor" class="stack" hidden><label>Select document<select id="doc"></select></label>
 <strong id="reviewCount" role="status"></strong>
@@ -818,7 +867,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
 </div></div>
-<section id="deliveryPane" class="stack" hidden>
+<section id="deliveryPane" class="stack" hidden><div id="deployReference" class="output" hidden></div>
 <div class="row"><h2>Deployment and delivery</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Prepare a static site for GitHub Pages. AKAI does not run the site, upload files or publish it for you.</p>
 <div class="stack testSummary">
@@ -1210,4 +1259,4 @@ Test 3 -> 2</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=9"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=5"></script><script src="./check.js?v=42"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=9"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=2"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=43"></script><script src="./chat-shell.js?v=4"></script></body></html>

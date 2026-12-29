@@ -747,5 +747,8 @@ function createLogicPanel(el){
     run.onclick()
     return true
   }
-  return {fromChat,reset,get dirty(){return !!(brief.value||guide.value||query.value)}}
+  return {fromChat,reset,get progress(){
+    if(expired())return ""
+    return ready?ready.checks.length+" examples passed · "+(accept.checked?"review accepted":"review pending"):proposal?"correction pending":brief.value?"draft · not verified":""
+  },get dirty(){return !!(brief.value||guide.value||query.value)}}
 }
