@@ -405,7 +405,21 @@ function createConnections(el,api){
   const fnSelect=el("repoFunction"),examples=el("repoCases"),outcome=el("repoTestResult")
   const linked=el("repoLinked")
   let baseline=[],functions=[],originals=[],probe=null,deadline
+  let checkedEdits=null
+  function clearDiagnosis(){
+    if(!checkedEdits)return
+    checkedEdits=null
+    proposals=proposals.filter(e=>!e.trial)
+    showEdits("Linked check cleared.")
+  }
+  function evidenceFor(edit){
+    const linkedResult=checkedEdits?.get(edit)
+    const basic=edit.trial?{ok:true,text:"Numeric boundary · inferred from your examples."}:correctionCheck(edit,paths,partial)
+    if(!linked.checked)return basic
+    return {ok:basic.ok&&!!linkedResult?.ok,text:basic.text+"\n"+(linkedResult?.text||"Run linked cases before approving.")}
+  }
   function stopProbe(message=""){
+    clearDiagnosis()
     clearTimeout(deadline)
     probe?.terminate();probe=null
     el("repoTestStop").hidden=true
@@ -487,7 +501,7 @@ function createConnections(el,api){
     el("repoTests").hidden=!functions.length
     stopProbe(!initial&&examples.value?"Source changed. Check cases again.":"")
   }
-  linked.onchange=()=>stopProbe()
+  linked.onchange=()=>{stopProbe();previewEdit()}
   examples.oninput=()=>stopProbe()
   fnSelect.onchange=el("repoTestClear").onclick=()=>{examples.value="";stopProbe()}
   el("repoTestStop").onclick=()=>stopProbe("Stopped. No verified result.")
@@ -495,7 +509,8 @@ function createConnections(el,api){
     const index=fnSelect.selectedIndex,current=functions[index],original=originals[index]
     if(!current||current.label!==original?.label||!examples.value.trim()||waiting||api.locked()||probe)return
     try{
-      const worker=probe=new Worker("./solve-worker.js?v=3")
+      clearDiagnosis()
+      const worker=probe=new Worker("./solve-worker.js?v=4")
       el("repoTestRun").disabled=true;el("repoTestStop").hidden=false
       outcome.textContent="Checking locally…"
       deadline=setTimeout(()=>{if(probe===worker)stopProbe("Timed out. Reduce the input or function size.")},5000)
@@ -512,11 +527,32 @@ function createConnections(el,api){
           return (i+1)+". "+label+" · expected "+JSON.stringify(row.expected)+" · "+(prior?actual(prior)+" → ":"")+actual(row)
         })
         const header=data.trace?["Linked review · "+data.modules+" module(s)","Functions · "+data.trace.join(" → ")]:[]
+        const diagnosis=data.diagnosis
+        if(diagnosis){
+          for(const i of diagnosis.failures.slice(0,3)){
+            const route=data.calls[i].map(key=>JSON.parse(key).join(" · "))
+            header.push("Case "+(i+1)+" reached · "+route.join(" → "))
+          }
+          if(diagnosis.limited)header.push("Only 20 candidates checked. Narrow the selection.")
+          if(diagnosis.failures.length&&!diagnosis.tests.some(t=>t.ok))header.push("No unique correction passed with a control. Review failing cases.")
+        }
         if(data.baselineError)header.push("Original unavailable. No regression comparison.")
         stopProbe([...header,before?"Original "+score(before)+" · Local copy "+score(rows):"Selected function · "+score(rows)+" passed",...lines,"Only these cases were checked. The app was not run."].join("\n"))
+        if(diagnosis){
+          checkedEdits=new Map()
+          const count=proposals.length
+          for(const test of diagnosis.tests){
+            const edit=test.index<count?proposals[test.index]:{...test.edit,trial:true}
+            if(test.index>=count)proposals.push(edit)
+            checkedEdits.set(edit,test)
+          }
+          showEdits("Linked checks complete.")
+          const best=proposals.findIndex(e=>evidenceFor(e).ok)
+          if(best>=0){choice.selectedIndex=best;previewEdit()}
+        }
       }
       if(linked.checked){
-        worker.postMessage({mode:"modules",entry:{path:current.path,name:current.name},files:working,baseline:undo.length?baseline:null,cases:examples.value})
+        worker.postMessage({mode:"modules",edits:proposals,entry:{path:current.path,name:current.name},files:working,baseline:undo.length?baseline:null,cases:examples.value})
       }else worker.postMessage({mode:"repository",source:current.source,original:original.source,cases:examples.value})
     }catch{stopProbe("Local checks unavailable.")}
   }
@@ -534,7 +570,7 @@ function createConnections(el,api){
     el("fixReview").hidden=!edit
     for(const id of ["fixReason","fixBefore","fixAfter","fixEvidence"])el(id).textContent=""
     if(!edit)return
-    const result=correctionCheck(edit,paths,partial)
+    const result=evidenceFor(edit)
     el("fixEvidence").textContent=result.text
     approval.disabled=!result.ok
     const text=working.find(f=>f.path===edit.path).text
@@ -562,7 +598,7 @@ function createConnections(el,api){
     if(waiting||api.locked()||(!revert&&!approval.checked))return
     const edit=revert?undo.at(-1):proposals[choice.selectedIndex]
     if(!edit)return
-    const evidence=revert?null:correctionCheck(edit,paths,partial)
+    const evidence=revert?null:evidenceFor(edit)
     if(!revert&&!evidence.ok){previewEdit();return}
     const file=working.find(f=>f.path===edit.path)
     const [from,to]=revert?[edit.after,edit.before]:[edit.before,edit.after]
@@ -574,10 +610,11 @@ function createConnections(el,api){
       const summary=reviewSources(next,paths,partial,updates)
       if(!revert&&updates.some(e=>e.path===edit.path&&e.start===edit.start))throw Error()
       if(revert)undo.pop();else undo.push({...edit,evidence:evidence.text})
-      working=next;proposals=updates;refreshFunctions(false)
+      checkedEdits=null;working=next;proposals=updates;refreshFunctions(false)
       analysis.textContent=(undo.length?"Local copy · "+undo.length+" edits · targeted checks passed · app untested\n":"")+summary
       showEdits((revert?"Undone":"Applied locally")+" · "+edit.path+" · syntax checked.")
       api.changed()
+      if(linked.checked&&examples.value.trim())el("repoTestRun").click()
     }catch{previewEdit();el("fixStatus").textContent="Validation failed. Local copy unchanged."}
   }
   el("fixApply").onclick=()=>revise(false)

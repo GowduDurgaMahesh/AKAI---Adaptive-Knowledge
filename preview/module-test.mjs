@@ -38,3 +38,26 @@ for(const [text,pattern] of [
 ])assert.match(test([...files.slice(0,2),{path:"math.mjs",text}]).error,pattern)
 assert.equal(context.unwanted,undefined)
 console.log("Three-file entry, named/default aliases, nested paths, helper regression and unsupported imports passed")
+
+function debug(source,cases){
+  const selected=structuredClone(files)
+  selected[2].text=source
+  context.self.onmessage({data:{mode:"modules",files:selected,edits:[],entry:{path:"src/main.js",name:"price"},cases:JSON.stringify(cases)}})
+  assert(!result.error,result.error)
+  return result
+}
+const boundary='export default function adjust(n){return n>10}'
+const cases=[{input:5,expected:true},{input:4,expected:false},{input:6,expected:true}]
+const diagnosis=debug(boundary,cases)
+assert.equal(diagnosis.calls[0].length,3)
+assert.equal(diagnosis.diagnosis.tests[0].edit.path,"math.mjs")
+assert.equal(diagnosis.diagnosis.tests[0].edit.after,">=")
+assert(diagnosis.diagnosis.tests[0].ok)
+assert(!debug(boundary,cases.slice(0,1)).diagnosis.tests[0].ok)
+const ambiguous=debug('export default function adjust(n){return n>10||n>10}',cases)
+assert.equal(ambiguous.diagnosis.tests.length,2)
+assert(ambiguous.diagnosis.tests.every(t=>!t.ok))
+const loss=debug(boundary,[...cases,{input:5,expected:false}])
+assert.match(loss.diagnosis.tests[0].text,/Regression in 4/)
+assert(!loss.diagnosis.tests[0].ok)
+console.log("Cross-file boundary candidate, actual call path, ambiguity, missing controls and regression gate passed")

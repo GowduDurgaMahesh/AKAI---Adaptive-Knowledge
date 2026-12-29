@@ -743,3 +743,11 @@ A successful bundle means the static imports resolved and esbuild transpiled the
 Import the AKAI-result JSON into the same selection. The browser compares a digest of the exact export, including the commit, selected files and entry. The report is user-supplied and unauthenticated. It cannot authorize delivery. No source, console logs or test names are embedded in the result. Changing the entry, files or edits clears the result.
 
 For maintainers, set AKAI_TOOLS to a dedicated tools folder initialized as above and run node preview/offline-build-test.mjs. Keep the tools directory separate from projects. The suite copies the runner there and tests fictional snapshots.
+
+### Diagnose a failing linked case
+
+Enable **Follow imports in selected files**. Include at least two distinct inputs with a passing control and a failure. Check cases to see which interpreted functions each of the first three failures reached. For example, a function that should accept 10 or higher can be checked with 9, 10 and 11. Confirm your expected results against the requirements.
+
+AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
+
+These are checks against the chosen function and examples. Other callers, untested inputs and the full application still need independent testing. Single-function mode and standalone static suggestions do not establish linked regression coverage.
