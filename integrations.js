@@ -359,6 +359,38 @@ function reviewSources(selected,paths,partial,edits){
   return output.join("\n").slice(0,6000)
 }
 
+function ciState(item){
+  if(item?.status!=="completed")return ["queued","in_progress","waiting","pending","requested"].includes(item?.status)?item.status.replace("_"," "):"unknown"
+  return ["success","failure","cancelled","timed_out","action_required","skipped","neutral","stale","startup_failure"].includes(item.conclusion)?item.conclusion.replace("_"," "):"unknown"
+}
+function ciLabel(value){
+  return String(value||"Unnamed").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").slice(0,140)
+}
+async function readPublicRuns(snapshot,signal){
+  const {sha,root,repo}=snapshot
+  const data=await publicGitJSON(root+"actions/runs?head_sha="+sha+"&per_page=30",2500000,signal)
+  if(!Array.isArray(data.workflow_runs))throw Error()
+  const valid=n=>Number.isSafeInteger(n)&&n>0
+  const runs=data.workflow_runs.filter(r=>r.head_sha===sha&&r.repository?.full_name?.toLowerCase()===repo.toLowerCase()&&valid(r.id)&&valid(r.run_attempt)).slice(0,30)
+  return {runs,partial:data.total_count!==runs.length}
+}
+async function readPublicJobs(snapshot,run,signal){
+  const data=await publicGitJSON(snapshot.root+"actions/runs/"+run.id+"/attempts/"+run.run_attempt+"/jobs?per_page=50",2500000,signal)
+  if(!Array.isArray(data.jobs)||data.jobs.some(j=>j.run_id!==run.id||j.run_attempt!==run.run_attempt||j.head_sha!==snapshot.sha))throw Error()
+  const lines=[]
+  for(const job of data.jobs.slice(0,50)){
+    lines.push(ciState(job)+" · "+ciLabel(job.name))
+    const steps=Array.isArray(job.steps)?job.steps:[]
+    const ordered=steps.slice().sort((a,b)=>Number(ciState(a)==="success")-Number(ciState(b)==="success"))
+    for(const step of ordered.slice(0,25))lines.push("  "+step.number+" · "+ciState(step)+" · "+ciLabel(step.name))
+    if(steps.length>25)lines.push("  More steps on GitHub")
+  }
+  if(!lines.length)return "No job details available for this attempt."
+  if(data.total_count!==data.jobs.length||data.jobs.length>50)lines.unshift("Partial job list")
+  const text=lines.join("\n")
+  return text.length>12000?text.slice(0,12000)+"\nMore on GitHub":text
+}
+
 function createConnections(el,api){
   const select=el("provider"),file=el("providerFile"),repo=el("repoName"),ref=el("repoRef"),path=el("repoPath"),result=el("providerResult")
   const refs=new Map()
@@ -530,7 +562,31 @@ function createConnections(el,api){
     el("sourceRun").textContent="Analyze selected files ("+checked.size+"/6)"
   }
   filter.oninput=paintSources
-  function clearScan(){clearSources();report.textContent="";report.hidden=true;tree=[];path.replaceChildren()}
+  const runList=el("ciRuns"),ciSummary=el("ciSummary"),jobs=el("ciJobs")
+  let snapshot=null,runs=[]
+  function clearRuns(){
+    runs=[];runList.replaceChildren();ciSummary.textContent=jobs.textContent=""
+    el("ciDetails").hidden=true;el("ciLink").removeAttribute("href")
+  }
+  function selectRun(){
+    jobs.textContent=""
+    const run=runs[runList.selectedIndex]
+    if(!run||!snapshot)return
+    el("ciLink").href="https://github.com/"+snapshot.repo+"/actions/runs/"+run.id+"/attempts/"+run.run_attempt
+  }
+  runList.onchange=selectRun
+  el("ciLoad").onclick=()=>load(async signal=>{
+    clearRuns()
+    ciSummary.textContent="Looking up public workflows…"
+    return {ci:await readPublicRuns(snapshot,signal)}
+  },false,"ci")
+  el("ciInspect").onclick=()=>load(async signal=>{
+    jobs.textContent="Reading job steps…"
+    return {jobs:await readPublicJobs(snapshot,runs[runList.selectedIndex],signal)}
+  },false,"jobs")
+  function clearScan(){
+    clearRuns();snapshot=null;el("ciBox").hidden=true;el("ciRevision").textContent=""
+    clearSources();report.textContent="";report.hidden=true;tree=[];path.replaceChildren()}
   let epoch=0,controller,tree=[],waiting=false
   const provider=()=>select.value||"GitHub"
   function cancel(){
@@ -546,6 +602,8 @@ function createConnections(el,api){
     if(!el("fixPanel").hidden)previewEdit()
     const unavailable=!api.canList(),busy=waiting||api.locked()
     el("accountHint").textContent=unavailable?"GitHub list unavailable. Sign in again or enter a public URL below.":hint
+    el("ciLoad").disabled=busy||!snapshot
+    runList.disabled=el("ciInspect").disabled=busy||!runs.length
     el("mine").disabled=busy||unavailable
     el("mineBox").hidden=!page
     owned.disabled=busy
@@ -597,7 +655,7 @@ function createConnections(el,api){
   el("removeProvider").onclick=()=>{
     refs.delete(provider());clearList();repo.value=ref.value=file.value="";invalidate();api.changed()
   }
-  async function load(work,listing=false){
+  async function load(work,listing=false,kind=""){
     if(waiting||api.locked())return
     cancel()
     const id=epoch,key=provider()
@@ -606,7 +664,18 @@ function createConnections(el,api){
       controller=new AbortController()
       const data=await work(AbortSignal.any([controller.signal,AbortSignal.timeout(18000)]))
       if(epoch!==id)return
-      if(data.options){
+      if(data.ci){
+        runs=data.ci.runs
+        const count=state=>runs.filter(r=>ciState(r)===state).length
+        const ok=count("success"),failed=count("failure")+count("timed out")+count("startup failure")
+        ciSummary.textContent="GitHub Actions · "+snapshot.sha.slice(0,12)+" · "+(runs.length?
+          ok+" successful · "+failed+" failed · "+(runs.length-ok-failed)+" other or pending · local edits untested":
+          "No matching public runs. Build and tests unverified.")+(data.ci.partial?" · partial results":"")
+        runs.forEach((run,i)=>runList.add(new Option(ciState(run)+" · "+ciLabel(run.name)+" · attempt "+run.run_attempt,String(i))))
+        el("ciDetails").hidden=!runs.length;selectRun();sync("Public workflow lookup complete.")
+      }else if(data.jobs){
+        jobs.textContent=data.jobs;sync("Job lookup complete.")
+      }else if(data.options){
         page=data.n;more=data.more
         owned.replaceChildren(new Option("Select a repository",""))
         for(const name of data.options)owned.add(new Option(name,name))
@@ -615,6 +684,8 @@ function createConnections(el,api){
         resetEdits();working=data.selected;proposals=data.edits;refreshFunctions(true);showEdits("")
         analysis.textContent=data.analysis;sync("Local review ready.");api.changed()
       }else if(data.tree){
+        clearRuns();snapshot=data.snapshot
+        el("ciBox").hidden=false;el("ciRevision").textContent=snapshot.repo+" · "+snapshot.sha.slice(0,12)+" · review again for a newer revision"
         clearSources()
         inventory=data.inventory;paths=data.paths;partial=data.partial;panel.hidden=!inventory.length
         report.textContent=data.report;report.hidden=false
@@ -628,18 +699,28 @@ function createConnections(el,api){
         sync("Reference loaded locally.");api.changed()
       }
     }catch{
-      if(epoch===id)sync(listing?"GitHub list unavailable. Try signing in again or use a public URL.":"Could not load this reference. Check the format, size, public access and revision. Any previous reference is unchanged.")
+      if(epoch===id&&kind){
+        const message="GitHub Actions unavailable. Check public access or retry later. Results unverified."
+        if(kind==="jobs")jobs.textContent=message
+        else ciSummary.textContent=message
+        sync(message)
+      }else if(epoch===id)sync(listing?"GitHub list unavailable. Try signing in again or use a public URL.":"Could not load this reference. Check the format, size, public access and revision. Any previous reference is unchanged.")
     }finally{
       if(epoch===id){waiting=false;controller=null;sync(result.textContent.split("\n")[0])}
     }
   }
   el("repoBrowse").onclick=()=>load(async signal=>{
-    const {base,revision}=publicRepo(repo.value,ref.value)
-    const data=await publicGitJSON(base+"trees/"+encodeURIComponent(revision)+"?recursive=1",4000000,signal)
+    const {base,revision,repo:name}=publicRepo(repo.value,ref.value)
+    const root="https://api.github.com/repos/"+name+"/"
+    const [commit]=await publicGitJSON(root+"commits?sha="+encodeURIComponent(revision)+"&per_page=1",1000000,signal)
+    const treeId=commit?.commit?.tree?.sha,sha=commit?.sha
+    if(!/^[0-9a-f]{40}$/.test(sha)||!/^[0-9a-f]{40}$/.test(treeId))throw Error()
+    const data=await publicGitJSON(base+"trees/"+treeId+"?recursive=1",4000000,signal)
+    if(data.sha!==treeId)throw Error()
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
     const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
     const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
-    return {inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
+    return {snapshot:{repo:name,root,sha},inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
   async function readBlob(item,signal){
     const {base,repo:name}=publicRepo(repo.value,ref.value)
@@ -681,5 +762,5 @@ function createConnections(el,api){
   }
   el("inspectReference").onclick=()=>{if(!api.locked())api.open(referenceProviders[provider()][3])}
   sync()
-  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting||page)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [analysis.textContent,report.textContent,...[...refs].map(([k,v])=>k+" · "+v.summary)].filter(Boolean).join("\n")}}
+  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting||page)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [ciSummary.textContent,analysis.textContent,report.textContent,...[...refs].map(([k,v])=>k+" · "+v.summary)].filter(Boolean).join("\n")}}
 }

@@ -753,6 +753,18 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <button id="repoBrowse">Review repository and list UI files</button>
 <div id="repoReport" class="output" hidden></div>
 <small>GitHub receives the repository and revision when you list files. Select a file to fetch its contents. These file requests use no sign-in token. Code stays in this tab.</small>
+<section class="stack" id="ciBox" hidden>
+<strong>GitHub Actions</strong>
+<small id="ciRevision"></small>
+<small>Existing public runs only. No workflow starts here. Results cover the selected commit, not your local edits. A successful deployment alone does not verify app tests.</small>
+<button id="ciLoad">Check public runs</button>
+<div id="ciSummary" role="status"></div>
+<div id="ciDetails" hidden class="stack">
+<label>Workflow and attempt<select id="ciRuns"></select></label>
+<div class="row"><button id="ciInspect">Show jobs and steps</button><a id="ciLink" target="_blank" rel="noopener noreferrer">View attempt on GitHub ↗</a></div>
+<div class="output" id="ciJobs" style="max-height:22rem;overflow:auto;overflow-wrap:anywhere" role="status"></div>
+</div>
+</section>
 <details id="sourcePanel" hidden>
 <summary>Review source and dependencies</summary>
 <div class="stack">
@@ -1307,4 +1319,4 @@ Test 3 -> 2</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=8"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=45"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=9"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=46"></script><script src="./chat-shell.js?v=4"></script></body></html>
