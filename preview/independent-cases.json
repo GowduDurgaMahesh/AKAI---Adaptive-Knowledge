@@ -1,0 +1,43 @@
+[
+  {
+    "task":"Sensor calibration",
+    "brief":"Build an app called Sensor. Ask for raw. Infer reading from examples. For 0 expect -3. For 2 expect 2. For 6 expect 12.",
+    "checks":[[[-2],[-8]],[[1],[ -0.5]],[[12],[27]],[[100],[247]]]
+  },
+  {
+    "task":"Split a budget",
+    "brief":"Make a tool called Split. Ask for budget and people. Infer share from examples. For 42,7 expect 6. For 25,2 expect 12.5. For 9,3 expect 3.",
+    "checks":[[[0,3],[0]],[[1,4],[0.25]],[[90,10],[9]],[[5,1],[5]]]
+  },
+  {
+    "task":"Smallest shipment",
+    "brief":"Create an app called Loads. Ask for ordered and available. Infer dispatch from examples. For 9,4 expect 4. For 6,8 expect 6. For 1,5 expect 1.",
+    "checks":[[[0,8],[0]],[[11,11],[11]],[[81,77],[77]],[[10,100],[10]]]
+  },
+  {
+    "task":"Two-stage production",
+    "brief":"Assembly\nInputs: pieces\nStart queued = 0\nStart packed = 0\nOn queue: queued = queued + pieces\nOn pack if queued > 0: packed = packed + queued, queued = 0\nShow waiting = queued\nShow ready = packed\nTest 3 | queue pack -> 0,3\nTest 5 | !pack -> 0,0",
+    "checks":[[[2],[2,0],["queue"]],[[4],[0,8],["queue","queue","pack"]],[[7],[0,7],["queue","pack","pack"]],[[3],[3,3],["queue","pack","queue"]]]
+  },
+  {
+    "task":"Guide-based label rolls",
+    "brief":"Label desk\nUse section Reel B\nInputs: labels\nShow needed = reels\nTest 7 -> 1\nTest 8 -> 2",
+    "guide":"# Reel A\nusable = 5\n# Reel B\nwidth = 9\nreserve = 2\nFormula usable = width - reserve\nFormula reels = ceil(labels / usable)",
+    "checks":[[[0],[0]],[[14],[2]],[[15],[3]],[[100],[15]]]
+  },
+  {
+    "task":"Tiered usage charge",
+    "brief":"Studio cost\nInputs: hours\nShow cost = min(hours,4)*12 + max(0,hours-4)*8\nTest 1 -> 12\nTest 6 -> 64",
+    "checks":[[[0],[0]],[[3.5],[42]],[[4],[48]],[[10],[96]]]
+  },
+  {
+    "task":"Quadratic area inference",
+    "brief":"Build an app called Square area. Ask for side. Infer area from examples. For 1 expect 1. For 2 expect 4. For 3 expect 9. For 4 expect 16.",
+    "checks":[[[0],[0]],[[5],[25]],[[10],[100]],[[2.5],[6.25]]]
+  },
+  {
+    "task":"Text cleanup",
+    "brief":"Create an app called Badge. Ask for name. Trim surrounding spaces and show the name in uppercase. For maya expect MAYA. For Avi expect AVI.",
+    "checks":[[[" Jo "],["JO"]],[["Lee"],["LEE"]],[["Dev"],["DEV"]],[["a B"],["A B"]]]
+  }
+]

@@ -577,7 +577,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="briefSlot"><label id="briefField"><span>Public project brief</span><textarea aria-label="Public project brief" id="goal" rows="3" maxlength="2000" placeholder="Message AKAI…"></textarea></label></div><details class="panel"><summary>Project tools</summary><div class="stack">
 <details><summary>Import a handover</summary>
 <small>Restore a standard handover up to 512 KiB or a private project with source up to 3 MiB. Nothing in the file is sent to AI. Write a separate public brief to continue.</small>
-<label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,text/plain"></label>
+<label>Choose AKAI handover (.txt)<input type="file" id="handover" accept=".txt,.md,text/plain,text/markdown"></label>
 <button id="restore" disabled>Restore in this tab</button></details>
 
 <details><summary>Temporary reference notes</summary>
@@ -981,8 +981,27 @@ Test 8 | sell !sell(4) -> 2,8</pre>
 </details>
 <label>App rules<textarea id="logicBrief" maxlength="4000" rows="8" autocomplete="off" spellcheck="false" placeholder="Name your app, then add inputs, rules and tests"></textarea></label>
 <label>Optional task reference · plain text<input type="file" id="logicFile" accept=".txt,text/plain"></label>
-<label>Reference values<textarea id="logicGuide" maxlength="20000" rows="3" autocomplete="off" placeholder="One per line, e.g. coverage = 10"></textarea></label>
-<small>Only matching named numbers enter your app. Inspect these values before downloading. Local drafts clear after 15 minutes of inactivity, on New chat or when you leave the page.</small>
+<label>Technical guide · text or Markdown<textarea id="logicGuide" maxlength="20000" rows="3" autocomplete="off" placeholder="One per line, e.g. coverage = 10"></textarea></label>
+<small>Only referenced values and formula logic enter the app. Review the source lines and test with independent examples. Local drafts clear after 15 minutes of inactivity, on New chat or when you leave the page.</small>
+<details><summary>Find a passage or use a guide formula</summary>
+<div class="stack">
+<label>Search this guide<input type="search" id="logicQuery" maxlength="200" autocomplete="off" placeholder="e.g. frame overhead"></label>
+<button id="logicFind" type="button">Find passages</button>
+<div class="output" id="logicHits" role="status"></div>
+<small>Up to five matching lines. Search results are unverified text. Add Use section followed by an exact Markdown heading in your app rules to restrict search and formulas to that section, ending at the next heading.</small>
+<strong>Example guide</strong>
+<pre># Beacon V2
+overhead = 6
+Formula frame = payload + overhead
+Formula blocks = ceil(frame / 8)</pre>
+<strong>App rules</strong>
+<pre>Packet planner
+Use section Beacon V2
+Inputs: payload
+Show count = blocks
+Test 2 -> 1
+Test 3 -> 2</pre>
+</div></details>
 <p>Plan from explicit rules before adding tests. Inferred formulas still need examples.</p>
 <div class="row"><button id="logicOutline">Plan app</button><button class="primary" id="logicRun">Build and test</button><button id="logicClear">Clear local draft</button></div>
 <strong id="logicStatus" role="status"></strong>
@@ -1078,6 +1097,10 @@ Test 8 | sell !sell(4) -> 2,8</pre>
 <summary>Draft a standalone Python or JavaScript function</summary>
 <div class="stack">
 <small>For one calculation with a single input named data. This tab keeps the draft separate from your project and handover. To use a guide, open Code from a researched task. Only its reviewed summary can be attached.</small>
+<strong>Evaluate a JavaScript draft</strong>
+<div class="row"><select id="evalTask" aria-label="Evaluation task"><option value="0">Batch count</option><option value="1">Parcel band</option><option value="2">Studio invoice</option></select><button id="evalLoad" type="button">Load evaluation prompt</button></div>
+<small>Review the prompt and consent below to request one draft. The original response is checked locally against 10 fixed cases omitted from the prompt. Cases are public. Editing the prompt or adding a guide takes it outside this evaluation. Only supported JavaScript can be scored.</small>
+<div id="evalStatus" role="status" class="output"></div>
 <label>Function language<select id="soloPath"><option value="solution.js">JavaScript</option><option value="solution.py">Python</option></select></label>
 <label>Public function instruction<textarea id="soloGoal" autocomplete="off" maxlength="1500" rows="4" placeholder="Given a list of book records, return the titles with available copies."></textarea></label>
 <label>Optional public guide summary<select id="soloGuide"></select></label>
@@ -1111,7 +1134,7 @@ Test 8 | sell !sell(4) -> 2,8</pre>
 <p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
 <div class="stack testSummary">
 <div class="row"><h3>Review and repair</h3><button id="repairRun">Check requirements</button></div>
-<small>Compare screen count, library checkout, storage, offline requirements and filenames with the brief and drafts. Pattern checks can miss issues. No source is sent or executed.</small>
+<small>Compare screen count, library checkout, storage, offline requirements and filenames with the brief and drafts. Check page IDs, status styling and rules calls across files. Preview matching template repairs one file at a time. Custom code needs manual review. No source is sent or executed.</small>
 <strong id="repairSummary" role="status"></strong>
 <button id="repairUndo" hidden>Undo last proposal</button>
 <div class="stack" id="repairFindings"></div>
@@ -1180,4 +1203,4 @@ Test 8 | sell !sell(4) -> 2,8</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=8"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=5"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=3"></script><script src="./runtime.js?v=8"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=3"></script><script src="./check.js?v=42"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=8"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=8"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=4"></script><script src="./check.js?v=42"></script><script src="./chat-shell.js?v=4"></script></body></html>

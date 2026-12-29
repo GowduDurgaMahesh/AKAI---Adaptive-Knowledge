@@ -126,6 +126,54 @@ const linked=architecture("Inputs: qty\nStart a = 0\nStart b = 0\nStart c = 0\nO
 assert.equal(linked.issues.length,0)
 assert.match(linked.text,/forward → finish/)
 console.log("Architecture, dependencies, missing coverage and scope checks passed")
+const guide=`# Beacon V1
+overhead = 17
+Formula frame = payload + overhead
+Formula blocks = ceil(frame / 8)
+# Beacon V2
+The frame overhead is fixed.
+overhead = 6
+Formula frame = payload + overhead
+Formula blocks = ceil(frame / 8)
+unused = 314159
+Formula unusedCode = window.alert(1)
+# Appendix
+other = 19`
+const packet=`Packet planner
+Use section Beacon V2
+Inputs: payload
+Show count = blocks
+Test 2 -> 1
+Test 3 -> 2`
+const packetBuild=compileLogic(packet,guide)
+assert(logicTrials(packetBuild).every(t=>t.pass))
+assert.equal(ctx.logicEngine(packetBuild.plan)([43])[0],7)
+assert.deepEqual(Array.from(packetBuild.sources,([,s])=>s.line),[7,8,9])
+assert.match(ctx.describeLogic(packetBuild),/Reference line 9 · Beacon V2/)
+assert.doesNotMatch(logicHTML(packetBuild.plan),/314159|Beacon V2|unusedCode|frame overhead/)
+assert.equal(ctx.searchLocalGuide(guide,"frame overhead","Beacon V2")[0].line,8)
+assert.equal(ctx.searchLocalGuide(guide,"unrelated xyz","Beacon V2").length,0)
+assert.equal(ctx.searchLocalGuide(guide,"overhead","Beacon V2").some(x=>x.line<6),false)
+assert.throws(()=>compileLogic(packet.replace("V2","V3"),guide),/Missing guide heading/)
+assert.throws(()=>compileLogic(packet,guide+"\n# Beacon V2"),/Ambiguous guide heading/)
+assert.throws(()=>compileLogic(packet.replace("Use section Beacon V2\n",""),guide),/Ambiguous reference/)
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","overhead = 6\noverhead = 9")),/Ambiguous reference/)
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","")),e=>e.message.includes("Missing value for overhead")&&e.message.includes("Line 6 · The frame overhead")&&!e.message.includes("overhead = 17"))
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","Formula overhead = blocks")),/Circular guide/)
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","Formula overhead = window.value")),/Unsupported/)
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","Formula overhead = other")),/Missing value for other/)
+assert.throws(()=>compileLogic(packet,guide.replace("overhead = 6","overhead = 6\npayload = 9")),/Conflicting field/)
+assert(!logicRepair(compileLogic(packet,guide.replace("overhead = 6","overhead = 9"))).proposal)
+const metric=compileLogic("Signal\nInputs: raw\nShow reading = calibrated\nTest 3 -> 5\nTest 6 -> 11",
+  "Formula calibrated = raw * gain - offset\n- gain = 2\noffset is 1")
+assert(logicTrials(metric).every(t=>t.pass))
+assert.equal(ctx.logicEngine(metric.plan)([17])[0],33)
+const transfer=compileLogic("Transfer\nInputs: units\nStart balance = 12\nOn pay if enough: balance = balance - fee\nShow left = balance\nTest 2 | pay -> 6\nTest 5 | !pay -> 12",
+  "Formula enough = fee <= balance\nFormula fee = units * rate\nrate = 3")
+assert(logicTrials(transfer).every(t=>t.pass))
+assert.equal(ctx.logicArchitecture(transfer).issues.length,0)
+assert.throws(()=>compileLogic(packet),/Missing guide heading/)
+console.log("Guide search, version scope, provenance, conditional actions, isolated exports and rejection cases passed")
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 let checked=0
 try{

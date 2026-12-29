@@ -552,3 +552,52 @@ Comparisons return 0 or 1, so multiplying them requires both to pass. An overrid
 In Code, open Build from rules and examples and choose Plan app. Explicit formulas can be planned without tests. Inferred formulas require examples. Planning never enables export. The planner traces numeric inputs, button conditions and writes through dependent formulas and subsequent clicks. It identifies disconnected state and inputs, which must be fixed before export. It suggests tests for linked button pairs, including repeated clicks. Pair suggestions use the written examples and do not establish runtime reachability or correctness.
 
 The local generator supports numeric calculations and session state. It recognizes some requests for online services and saved history and explains those limits. It does not design servers or persistent data stores. Build and test still requires examples, control replay and user review before download.
+
+### Learn from an unfamiliar local guide
+
+In Code → Build from rules and examples, paste plain text or import one UTF-8 .txt or .md guide up to 20,000 bytes. Find passages searches the local guide for significant words on the same line or its heading. It returns up to five matches, with line numbers. Prose is evidence for manual review. Missing names trigger a local search for possible passages and halt the build. No external lookup, model training or document upload is involved.
+
+Example fictional guide
+
+```text
+# Beacon V2
+overhead = 6
+Formula frame = payload + overhead
+Formula blocks = ceil(frame / 8)
+```
+
+App rules
+
+```text
+Packet planner
+Use section Beacon V2
+Inputs: payload
+Show count = blocks
+Test 2 -> 1
+Test 3 -> 2
+```
+
+Use section selects one exact, case-sensitive heading up to the next Markdown heading of any level. Without it the entire guide is searched. Choose the intended version explicitly. A missing or repeated selected heading blocks compilation. Review the lines for referenced constants and formulas, then check the outputs against independent examples. Only used formulas and numeric values become app logic. Used names and values are visible in the exported file. The source document, headings, search terms and test cases are excluded.
+
+Use explicit Formula declarations with the same numeric operations as app rules. The compiler follows up to 24 referenced formulas, rejects cyclic or ambiguous dependencies, and never runs supplied scripts. Automatic repair cannot edit guide formulas. Local search does not establish that a source is accurate or that its units match the task.
+
+### Debugging links between generated files
+
+Open Code → Review and repair → Check requirements. For a generated screen project, AKAI compares static page IDs, controller lookups, generated status selectors and the decision function shared by app.js and rules.js. Findings point to a file and line. Unmatched custom lookups may refer to dynamic elements and require review. Duplicate page IDs stop automatic link proposals.
+
+Preview link fixes shows the proposed source for one file. Recognized identifier changes are grouped within that file. Review and accept it, recheck the remaining files and run the interaction test. Undo is available for the last applied proposal until the next edit. Local checks do not execute drafts or send their contents to a service.
+
+The checks rely on specific generated lines, literal lookups and simple decision functions. They cannot prove arbitrary CSS selectors, dynamic IDs or custom code correct. Race projects retain their own checks. The browser regression uses only a fixed fictional library and intercepts its four file requests locally.
+
+### Evaluation and limitations
+
+Code → Draft a standalone Python or JavaScript function → Load evaluation prompt prepares one of three public JavaScript tasks. Loading sends nothing. Review the exact prompt and recipient. Each draft request needs separate consent. For an unchanged evaluation prompt, the local worker checks the original response against ten cases omitted from the request. The score ignores suggested repairs. Unsupported syntax or an unavailable response gets no score. Repeated attempts are separate trials. Record failed or unsupported attempts too. The task description and tests are public, so this measures behavior on a known suite, not blind generalization. The recorded route is the requested model.
+
+For the separate offline application benchmark, run from the repository root with Playwright and Chromium installed.
+
+```sh
+CHROMIUM=/path/to/chromium AKAI_EVAL_REPORT=report.json node preview/independent-test.mjs
+CHROMIUM=/path/to/chromium node preview/evaluation-ui-test.mjs
+```
+
+The first command supplies only fictional briefs and optional guides to a fresh local compiler. It checks the exported controls against four additional cases per task. Unbuilt tasks receive zero credit. The initial result was 6 of 8 tasks and 24 of 32 checks. Square-area inference and text cleanup were unsupported. A passing regression run means the baseline was maintained. The second command uses mocked model responses to test scoring, including an intentionally wrong numeric guard. Neither command measures live model quality or sends prompts to a provider.

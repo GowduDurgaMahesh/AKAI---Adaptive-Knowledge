@@ -38,3 +38,40 @@ const documented={brief:"BookNest",docs:["Memory-only. No external services."]}
 assert(ctx.deliveryChecks(device,design,documented).issues.some(i=>i.block&&i.title==="Memory-only requirement"))
 const online={...memory,"app.js":memory["app.js"]+"\nfetch('https://example.invalid/')"}
 assert(ctx.deliveryChecks(online,design,documented).issues.some(i=>i.block&&i.title==="Offline requirement"))
+
+// Break three connections while preserving valid syntax in all four files.
+const customJS=memory["app.js"]+'\n// custom note kept locally\n'
+const customCSS=memory["style.css"]+'\n/* keep #stats { } */\n'
+const badJS=customJS.replace('getElementById("status")','getElementById("stats")').replace("result.allowed","result.allow")
+const badCSS=memory["style.css"].replaceAll("#status","#stats")+'\n/* keep #stats { } */\n'
+const crossed={...memory,"app.js":badJS,"style.css":badCSS}
+const links=ctx.projectLinks(crossed,design)
+assert.equal(links.patches.get("app.js"),customJS)
+assert.equal(links.patches.get("style.css"),customCSS)
+assert.equal(links.findings.length,3)
+assert(!JSON.stringify(links.findings).includes("stats"))
+assert(links.findings.some(f=>f.line===badJS.split("getElementById(\"stats\")")[0].split("\n").length&&f.hint.includes("index.html line")))
+assert.equal(ctx.deliveryChecks(crossed,design,req).blocks,2)
+assert(ctx.compareRepair(crossed,design,req,"app.js",customJS).allowed)
+assert(!ctx.compareRepair(crossed,design,req,"app.js",badJS.replace("result.allow","result.allowed")).allowed)
+assert(!ctx.deliveryChecks({...crossed,...Object.fromEntries(links.patches)},design,req).blocks)
+for(const [from,to] of [["decide({","decides({"],["action, active, item","action, acitve, item"],["result?.message","result?.mesage"],['getElementById("app")','getElementById("status")']]){
+  const code=customJS.replace(from,to)
+  assert.notEqual(code,customJS)
+  assert.equal(ctx.projectLinks({...memory,"app.js":code},design).patches.get("app.js"),customJS,from)
+}
+const rename={...memory,"rules.js":memory["rules.js"].replace("function decide","function decides")}
+assert.equal(ctx.projectLinks(rename,design).patches.get("rules.js"),memory["rules.js"])
+const duplicate={...crossed,"index.html":memory["index.html"].replace("<body>",'<body><div id="app"></div>')}
+assert.equal(ctx.projectLinks(duplicate,design).patches.size,0)
+assert(ctx.deliveryChecks(duplicate,design,req).issues.some(r=>r.title==="Duplicate page ID"&&r.block))
+const manual=ctx.projectLinks({...memory,"app.js":'// document.getElementById("ignored")\ndocument.getElementById("private_custom")'},design)
+assert.equal(manual.findings.length,1)
+assert.equal(manual.findings[0].state,"Review")
+assert(!JSON.stringify(manual.findings).includes("private_custom")&&!manual.patches.size)
+assert.equal(ctx.projectLinks({...memory,"app.js":"/* document.getElementById('dummy') */"},design).findings.length,0)
+assert(!ctx.unexpected)
+console.log("Linked HTML, CSS, controller and rules diagnoses, targeted previews and manual fallback passed")
+const returned={...memory,"rules.js":memory["rules.js"].replaceAll("allowed:","allow:")}
+assert.equal(ctx.projectLinks(returned,design).patches.get("rules.js"),memory["rules.js"])
+assert(ctx.deliveryChecks(returned,design,req).issues.some(r=>r.title==="Returned decision · allowed"&&r.block))

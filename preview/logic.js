@@ -17,6 +17,41 @@ function normalizeLogic(text){
     return line
   }).join("\n")
 }
+// A guide is local data. Headings delimit independent, exact-match sections.
+// Prose is for inspection only. Only explicit definitions enter compilation.
+function localGuideRows(text,section=""){
+  if(text.length>20000||text.includes("\0"))throw Error("Use a plain text guide up to 20,000 characters.")
+  let heading="",count=0
+  const rows=[]
+  for(const [i,raw] of text.split(/\r\n?|\n/).entries()){
+    const line=raw.trim(),header=line.match(/^#{1,6}\s+(.+)$/)
+    if(header){
+      heading=header[1]
+      if(heading===section)count++
+    }else if(line&&(!section||heading===section))rows.push({line:i+1,text:line,heading})
+  }
+  if(section&&count!==1)throw Error((count?"Ambiguous":"Missing")+" guide heading “"+section+"”. Use one exact heading.")
+  return rows
+}
+function searchLocalGuide(text,query,section=""){
+  const words=s=>new Set(s.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().match(/[\p{L}\p{N}]+/gu)||[])
+  const terms=[...words(query.slice(0,200))].filter(w=>!["what","how","why","when","is","of","the","and","in","a","to","do","does","for","are"].includes(w))
+  if(!terms.length)return []
+  const hits=[]
+  for(const row of localGuideRows(text,section)){
+    const body=words(row.text),title=words(row.heading)
+    const matched=terms.filter(w=>body.has(w))
+    if(!matched.length||!terms.every(w=>body.has(w)||title.has(w)))continue
+    const score=matched.length+matched.length/body.size
+    hits.push({...row,score})
+  }
+  return hits.sort((a,b)=>b.score-a.score||a.line-b.line).slice(0,5)
+}
+function localGuideSection(lines){
+  const selectors=lines.filter(s=>/^use section\s+/i.test(s))
+  if(selectors.length>1)throw Error("Choose exactly one guide section per build.")
+  return selectors[0]?.replace(/^use section\s+/i,"")||""
+}
 // Local compiler. The brief becomes data and bounded instructions, never executable text.
 function compileLogic(brief,guide="",planning=false){
   if(brief.length>4000||guide.length>20000)throw Error("Shorten the brief or reference.")
@@ -33,12 +68,19 @@ function compileLogic(brief,guide="",planning=false){
     names.add(s)
     return s
   }
-  for(const [i,line] of guide.split(/\r?\n/).entries()){
-    const m=line.trim().match(/^([A-Za-z]\w{0,31})\s*(?:=|:| is )\s*([-+]?\d+(?:\.\d+)?)\s*\.?$/)
-    if(m)facts.set(m[1],[...(facts.get(m[1])||[]),{value:m[2],line:i+1}])
+  const section=localGuideSection(lines)
+  for(const row of localGuideRows(guide,section)){
+    const text=row.text.replace(/^[-*]\s+/,"").replace(/^`([^`]+)`$/,"$1")
+    const formula=text.match(/^Formula\s+([A-Za-z]\w{0,31})\s*=\s*(.*)$/i)
+    const match=formula||text.match(/^([A-Za-z]\w{0,31})\s*(?:=|:| is )\s*([-+]?\d+(?:\.\d+)?)\s*\.?$/)
+    if(!match)continue
+    const [,key,value]=match
+    if(!facts.has(key))facts.set(key,[])
+    facts.get(key).push({line:row.line,heading:row.heading,value,formula:!!formula})
   }
   const raw=[]
   for(const line of lines){
+    if(/^use section\s+/i.test(line))continue
     let m
     if(/^(?:require|requires|need|needs|support|add|enable|with|use|include|save|sync|store|persist|allow)\b/i.test(line)&&!/^[a-zA-Z]\w*\s*=/.test(line)){
       if(/\b(?:login|accounts?|sign[ -]?in|shared|multi[ -]?user|server|sync|database|cloud|api|online)\b/i.test(line))
@@ -94,6 +136,31 @@ function compileLogic(brief,guide="",planning=false){
     ordered.set(k,expr)
     visiting.delete(k)
   }
+  function resolveFact(k){
+    if(used.has(k))return
+    const matches=facts.get(k)
+    if(!matches){
+      const hints=searchLocalGuide(guide,k,section).slice(0,3)
+      const note=hints.length?" Possible passages for review only. No value assumed.\n"+hints.map(r=>"Line "+r.line+" · "+r.text.slice(0,150)).join("\n"):""
+      throw Error("Missing value for "+k+". Supply an input or a guide definition in the selected scope."+note)
+    }
+    if(matches.length!==1)throw Error("Ambiguous reference for "+k+" on lines "+matches.slice(0,6).map(f=>f.line).join(", ")+". Choose one section or keep one definition.")
+    const fact=matches[0]
+    if(!fact.formula){
+      used.set(k,{...fact,value:number(fact.value)})
+      return
+    }
+    if(visiting.has(k))throw Error("Circular guide dependency at "+k+" on line "+fact.line+".")
+    if(++formulaCount>24)throw Error("Use at most 24 referenced formulas.")
+    visiting.add(k)
+    let expr
+    try{expr=parse(fact.value)}
+    catch(e){throw Error("Guide line "+fact.line+" ("+k+") · "+e.message)}
+    visiting.delete(k)
+    ordered.set(k,expr)
+    used.set(k,fact)
+  }
+  let formulaCount=0
   function parse(source){
     if(source.length>240||!/^[a-zA-Z0-9_.,+*/%()?:<>=! -]+$/.test(source)||/\/[*\/]/.test(source))throw Error("Use only numbers, named values, arithmetic and comparisons.")
     let ast
@@ -105,13 +172,13 @@ function compileLogic(brief,guide="",planning=false){
       if(x.type==="Literal"&&typeof x.value==="number")return number(x.raw)
       if(x.type==="Identifier"){
         const k=x.name
-        if(defs.has(k))output(k)
-        else if(!fields.has(k)){
-          const matches=facts.get(k)
-          if(!matches)throw Error("Missing value for "+k+". Add an input, formula or reference line.")
-          if(matches.length!==1)throw Error("Ambiguous reference for "+k+". Keep one definition.")
-          used.set(k,{value:number(matches[0].value),line:matches[0].line})
+        if(defs.has(k)){
+          if(facts.has(k)&&[...visiting].some(n=>!defs.has(n)))throw Error("Conflicting output and guide definition for "+k+". Rename one.")
+          output(k)
         }
+        else if(!fields.has(k))resolveFact(k)
+        else if(visiting.size&&facts.has(k)&&[...visiting].some(n=>!defs.has(n)))
+          throw Error("Conflicting field and guide definition for "+k+". Rename one.")
         return k
       }
       if(x.type==="UnaryExpression"&&x.operator==="-")return ["-",0,read(x.argument)]
@@ -139,7 +206,7 @@ function compileLogic(brief,guide="",planning=false){
     })
     return [k,guard?parse(guard):null,writes]
   })
-  const plan={title,inputs,initial,events,steps:[...ordered],outputs:[...defs.keys()],constants:[...used].map(([k,f])=>[k,f.value])}
+  const plan={title,inputs,initial,events,steps:[...ordered],outputs:[...defs.keys()],constants:[...used].filter(([,f])=>!f.formula).map(([k,f])=>[k,f.value])}
   return {plan,checks,sources:[...used],inferred:[...defs.values()].includes("?")}
 }
 
@@ -260,7 +327,8 @@ function logicRepair(build){
     }
     for(const child of node.slice(1))visit(child,label)
   }
-  for(const [k,expr] of plan.steps)visit(expr,k)
+  const locked=new Set(build.sources.filter(([,f])=>f.formula).map(([n])=>n))
+  for(const [k,expr] of plan.steps)if(!locked.has(k))visit(expr,k)
   for(const [k,,writes] of plan.events)for(const [field,expr] of writes)visit(expr,k+" → "+field)
   if(tried>=160)return {results,reason:"Repair search limit reached. Split the rules into smaller steps."}
   if(hits.length!==1)return {results,reason:hits.length?"Multiple fixes fit. Add a distinguishing example.":"No single operator correction passed every example."}
@@ -283,7 +351,7 @@ function logicArchitecture({plan,checks}){
   for(const [key,expr] of steps){
     const deps=reads(expr)
     sources.set(key,deps)
-    for(const field of deps)live.add(field)
+    if(plan.outputs.includes(key))for(const field of deps)live.add(field)
   }
   const actions=events.map(([key,guard,writes])=>{
     const needs=reads(guard)
@@ -321,7 +389,7 @@ function logicArchitecture({plan,checks}){
   const missing=[]
   for(const {key,needs,changes,conditional} of actions){
     const fields=changes.map(c=>c.target)
-    const affected=[...sources].filter(([,deps])=>fields.some(k=>deps.has(k))).map(([k])=>k)
+    const affected=[...sources].filter(([out,deps])=>plan.outputs.includes(out)&&fields.some(k=>deps.has(k))).map(([k])=>k)
     const linked=actions.filter(a=>fields.some(k=>a.needs.has(k)))
     lines.push(key+" reads "+list(needs)+" · updates "+list(fields)+" · affects outputs "+list(affected)+
       (linked.length?" · feeds "+list(linked.map(a=>a.key)):""))
@@ -347,7 +415,7 @@ function describeLogic(build){
   }
   const p=build.plan
   return [p.title,"Inputs: "+(p.inputs.join(", ")||"none"),
-    ...build.sources.map(([n,f])=>"Reference line "+f.line+" · "+n+" = "+f.value),
+    ...build.sources.map(([n,f])=>"Reference line "+f.line+(f.heading?" · "+f.heading:"")+" · "+n+" = "+f.value),
     ...p.initial.map(([n,v])=>"Start "+n+" = "+v),
     ...p.steps.map(([n,e])=>n+" = "+fmt(e)),
     ...p.events.map(([a,g,w])=>a+(g===null?"":" if "+fmt(g))+" → "+w.map(([n,e])=>n+" = "+fmt(e)).join(", ")) ,
@@ -461,12 +529,14 @@ function replayLogic(build){
 
 function createLogicPanel(el){
   const brief=el("logicBrief"),guide=el("logicGuide"),file=el("logicFile")
+  const query=el("logicQuery"),hits=el("logicHits")
   const preview=el("logicPreview"),status=el("logicStatus"),accept=el("logicAccept")
   const apply=el("logicApply"),save=el("logicSave"),run=el("logicRun")
   let revision=0,timer,expires=0,ready=null,proposal=null
   function invalidate(){
     revision++
     ready=proposal=null
+    hits.textContent=""
     preview.replaceChildren()
     el("logicArchitecture").textContent=status.textContent=el("logicPlan").textContent=el("logicTests").textContent=""
     el("logicReview").hidden=preview.hidden=apply.hidden=el("logicAcceptRow").hidden=true
@@ -474,7 +544,7 @@ function createLogicPanel(el){
   }
   function reset(){
     clearTimeout(timer);expires=0
-    brief.value=guide.value=file.value=""
+    query.value=brief.value=guide.value=file.value=""
     invalidate()
   }
   function expired(){
@@ -488,6 +558,17 @@ function createLogicPanel(el){
   }
   function edit(){invalidate();touch()}
   brief.oninput=guide.oninput=edit
+  query.oninput=()=>{hits.textContent="";touch()}
+  el("logicFind").onclick=()=>{
+    if(expired()||run.disabled)return
+    touch()
+    try{
+      const scope=localGuideSection(normalizeLogic(brief.value).split("\n").slice(1))
+      const rows=searchLocalGuide(guide.value,query.value,scope)
+      hits.textContent=rows.length?rows.map(r=>"Line "+r.line+(r.heading?" · "+r.heading:"")+"\n"+r.text.slice(0,400)+(r.text.length>400?"…":"")).join("\n\n"):
+        "No matching passage. Check the section or try fewer terms."
+    }catch(e){hits.textContent=e.message}
+  }
   file.onchange=async()=>{
     const input=file.files?.[0]
     if(!input)return
@@ -495,7 +576,7 @@ function createLogicPanel(el){
     const token=revision
     file.value=""
     guide.value=""
-    if(input.size>20000||!input.name.toLowerCase().endsWith(".txt")){status.textContent="Choose a .txt file up to 20,000 bytes.";return}
+    if(input.size>20000||!/\.(txt|md)$/i.test(input.name)){status.textContent="Choose a .txt or .md file up to 20,000 bytes.";return}
     run.disabled=el("logicOutline").disabled=true
     try{
       const text=await input.text()
@@ -581,5 +662,5 @@ function createLogicPanel(el){
     run.onclick()
     return true
   }
-  return {fromChat,reset,get dirty(){return !!(brief.value||guide.value)}}
+  return {fromChat,reset,get dirty(){return !!(brief.value||guide.value||query.value)}}
 }
