@@ -255,7 +255,7 @@
     if(busy||closed)return
     const question=el("projectQuestion").value.trim(),state=projectSnapshot()
     const idx=/database|schema|tables?/i.test(question)?4:/implement|build plan/i.test(question)?5:/requirement|scope/i.test(question)?0:/design|layout/i.test(question)?3:/technical/i.test(question)?1:/app flow/i.test(question)?2:-1
-    const info=idx>=0?documents[idx]:/roadmap/i.test(question)?answer.textContent:/connection|provider|github|figma|supabase|cloudflare|aws/i.test(question)?connections.summary:/code|debug|bug|test|fail/i.test(question)?
+    const info=idx>=0?documents[idx]:/roadmap/i.test(question)?answer.textContent:/connection|provider|github|figma|supabase|cloudflare|aws|repository|dependencies|architecture|imports/i.test(question)?connections.summary:/code|debug|bug|test|fail/i.test(question)?
       tester.currentChecks.filter(c=>c.state!=="Pass").map(c=>c.file+" line "+c.line+" · "+c.name+" · "+c.hint).join("\n"):documents[5]||documents[0]||""
     const detail=(info||"")+(idx===4&&connections.forProvider("Supabase")?"\n"+connections.forProvider("Supabase"):"")
     bubble("You",question||"Where are we in this project?")

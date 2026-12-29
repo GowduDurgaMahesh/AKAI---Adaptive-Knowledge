@@ -7,7 +7,16 @@ const base="https://gowdudurgamahesh.github.io/AKAI---Adaptive-Knowledge/"
 try{
   for(const width of [360,1280]){
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
-    const errors=[],external=[],lists=[]
+    const errors=[],external=[],lists=[],reads=[]
+    const files=[
+      ["src/main.js",'import {go} from "./helper"; import "missing-lib"; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
+      ["package.json",'{"dependencies":{"demo":"1.0"},"scripts":{"start":"fixtureSecret"}}'],
+      ["src/main.rs","mod auth; fn main(){todo!()}"],
+      ["Cargo.toml","[dependencies]\nserde = '1'"],
+      ["src/ui.tsx",'import React from "react"; const a: number=1'],
+      ["src/helper.js","export function go(){}"],
+      ["src/auth.rs","// not selected"]
+    ].map(([path,body],i)=>({path,body:Buffer.from(body),sha:String(i+1).repeat(40)}))
     page.on("dialog",d=>d.accept())
     page.setDefaultTimeout(7000)
     page.on("pageerror",e=>errors.push(e.message))
@@ -27,9 +36,14 @@ try{
         }
         for(const name of ["authorization","apikey","cookie","referer"])if(req.headers()[name])external.push(name)
         if(url.pathname==="/repos/example/service/git/trees/HEAD")return route.fulfill({json:{truncated:true,tree:["src/main.rs","db/schema.sql","tests/main.rs"].map(path=>({path,type:"blob",mode:"100644"}))},headers:{"Access-Control-Allow-Origin":"*"}})
+        const blob=files.find(f=>url.pathname==="/repos/example/kit/git/blobs/"+f.sha)
+        if(blob){
+          reads.push(blob.path)
+          return route.fulfill({json:{sha:blob.sha,size:blob.body.length,encoding:"base64",content:blob.body.toString("base64")},headers:{"Access-Control-Allow-Origin":"*"}})
+        }
         const data=Buffer.from('<h1>Catalog</h1><h2>Orders</h2><script>fixtureSecret</script><style>body{color:#5038ad}</style>')
         const sha="a".repeat(40)
-        const json=url.pathname==="/repos/example/kit/git/trees/HEAD"?{tree:[{type:"blob",sha,mode:"100644",size:data.length,path:"src/home.html"}]}:
+        const json=url.pathname==="/repos/example/kit/git/trees/HEAD"?{tree:[{type:"blob",sha,mode:"100644",size:data.length,path:"src/home.html"},...files.map(f=>({type:"blob",mode:"100644",path:f.path,sha:f.sha,size:f.body.length}))]}:
           url.pathname==="/repos/example/kit/git/blobs/"+sha?{sha,size:data.length,encoding:"base64",content:data.toString("base64")}:null
         if(!json)external.push(url.pathname)
         return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
@@ -82,8 +96,32 @@ try{
     }
     await page.click("#repoBrowse")
     await page.waitForSelector("#repoFetch")
-    assert.match(await page.textContent("#repoReport"),/1 UI candidates/)
+    assert.match(await page.textContent("#repoReport"),/2 UI candidates/)
     assert(!/Repository scan|example\/kit|fictional-github/.test(await page.textContent("#review")))
+    await page.click("#sourcePanel summary")
+    assert.deepEqual(reads,[])
+    await page.fill("#sourceFilter","main.js")
+    assert.equal(await page.locator("#sourceChoices input").count(),1)
+    await page.locator("#sourceChoices input").first().check()
+    await page.fill("#sourceFilter","")
+    for(let i=1;i<6;i++)await page.locator("#sourceChoices input").nth(i).check()
+    assert(await page.locator("#sourceChoices input").nth(6).isDisabled())
+    await page.click("#sourceRun")
+    await page.waitForFunction(()=>document.querySelector("#sourceResult").textContent.includes("Selected source review"))
+    const report=await page.textContent("#sourceResult")
+    for(const expected of ["network client","Uses → src/helper.js","absent from selected manifest","missing-lib","placeholder error","src/auth.rs","unfinished Rust","serde","Import hints only","react"])assert(report.includes(expected),report)
+    assert(!report.includes("fixtureSecret"))
+    assert.deepEqual(reads,files.slice(0,6).map(f=>f.path))
+    assert.equal(await page.evaluate(()=>window.unwanted),undefined)
+    assert(!/missing-lib/.test(await page.textContent("#review")))
+    await page.click("#projectToggle")
+    await page.fill("#projectQuestion","Explain the repository dependencies")
+    await page.click("#askLocal")
+    assert.match(await page.textContent("#history"),/missing-lib/)
+    assert(!/missing-lib/.test(await page.textContent("#review")))
+    await page.click("#linksToggle")
+    await page.locator("#sourceChoices input").first().uncheck()
+    assert.equal(await page.textContent("#sourceResult"),"")
     await page.click("#repoFetch")
     await page.waitForSelector("#applyReference")
     assert.match(await page.textContent("#providerResult"),/indigo/)

@@ -652,3 +652,11 @@ After invitation verification, open Chat → Connections → GitHub. **List my p
 The picker uses the GitHub provider token returned with sign-in, held in memory and sent only to GitHub's fixed repository list endpoint. Sign-in scopes are unchanged. Disconnect clears the list and selected reference. It does not revoke the GitHub sign-in. Page exit or sign-out discards the in-memory provider token. If the token is missing or expires, enter a public repository URL directly. Tree and file reads remain anonymous. No private access, repository writes or automatic model requests are included.
 
 The project chat test simulates the provider response and checks filtering, pagination, missing or expired authorization, disconnect, anonymous reads, and analysis of a partial tree. It never authenticates a real account.
+
+### Review source and dependencies
+
+In Connections → GitHub, review a public repository and expand **Review source and dependencies**. Filter the file list, select up to six files across filters, then choose **Analyze selected files**. The first 80 matches are displayed. Each file is limited to 250,000 bytes. Only checked blobs are fetched for analysis, using their tree hashes. A referenced file can appear in the report from its path alone.
+
+Include the nearest package.json alongside JS files to compare package imports with declarations. Acorn parses supported JavaScript without executing it. Selected syntax that does not parse, including many TypeScript and JSX files, gets line-based import hints only. Rust module links, placeholder markers and simple Cargo.toml sections are estimates. Aliases, generated files, conditional builds, workspaces and partial trees can all affect the results. Confirm suggestions before changing code. No tests or dependency installation run in the selected repository.
+
+Ask locally about repository dependencies in Project status. Results include paths, package names and brief observations. The output is capped at 6,000 characters and individual lists are shortened. Changing the selection clears the analysis. Review any excerpt before explicitly sharing it. Local answers may remain in chat until cleared.

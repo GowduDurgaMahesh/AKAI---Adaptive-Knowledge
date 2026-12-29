@@ -166,13 +166,143 @@ function reviewTree(data){
     "Based on file names only. Execution and deployment unverified.",
     "Suggested review · "+[ui?"Check a UI file before adapting the design.":"Identify the entry screen.",sql?"Compare schema with the database plan.":"",tests?"Run relevant tests before changes.":"Look for missing test coverage."].filter(Boolean).join(" ")].join("\n")
 }
+// Summarize selected blobs without evaluating them or retaining their bodies.
+function reviewSources(selected,paths,partial){
+  const results=[],packages=new Map(),extensions=["",".js",".jsx",".ts",".tsx",".mjs",".cjs",".json","/index.js","/index.ts","/index.tsx","/index.jsx"]
+  for(const {path,text} of selected){
+    if(text.includes("\0"))throw Error()
+    const deps=new Set(),links=new Set(),roles=new Set(),notes=new Set()
+    const dir=path.slice(0,path.lastIndexOf("/")+1)
+    const add=name=>{if(typeof name==="string"&&/^(@?[\w.-]+)(\/[\w.-]+)*$/.test(name)&&name.length<=120)deps.add(name)}
+    function edge(spec,line){
+      if(typeof spec!=="string"||spec.length>180)return
+      if(/^\.\.?\//.test(spec)){
+        const stack=dir.split("/").filter(Boolean)
+        for(const part of spec.split("/")){
+          if(part===".."){if(!stack.length)return;stack.pop()}
+          else if(part&&part!==".")stack.push(part)
+        }
+        const target=extensions.map(ext=>stack.join("/")+ext).find(p=>paths.has(p))
+        if(target)links.add(target)
+        else notes.add("L"+line+" · Check relative import against build settings")
+      }else if(!spec.startsWith("node:"))add(spec.split("/").slice(0,spec.startsWith("@")?2:1).join("/"))
+    }
+    if(/(^|\/)package\.json$/.test(path)){
+      const pkg=JSON.parse(text)
+      if(!pkg||Array.isArray(pkg)||typeof pkg!=="object")throw Error()
+      for(const section of ["dependencies","devDependencies","optionalDependencies","peerDependencies"]){
+        const group=pkg[section]
+        if(group&&typeof group==="object"&&!Array.isArray(group))Object.keys(group).forEach(add)
+      }
+      packages.set(dir,deps);roles.add("Node manifest")
+      if(typeof pkg.scripts?.test!=="string"||!pkg.scripts.test.trim()||pkg.scripts.test.includes("no test specified"))notes.add("Check test setup · no usable test script detected")
+    }else if(/(^|\/)Cargo\.toml$/.test(path)){
+      roles.add("Rust manifest · simple sections")
+      let section=false
+      for(const line of text.split("\n")){
+        if(/^\s*\[/.test(line))section=/^\s*\[(?:workspace\.|dev-|build-)?dependencies\]/.test(line)
+        else if(section)add(line.match(/^\s*([\w-]+)\s*=/)?.[1])
+      }
+    }else if(path.endsWith(".rs")){
+      roles.add("Rust · line hints")
+      text.split("\n").forEach((line,i)=>{
+        if(/^\s*\/\//.test(line))return
+        const mod=line.match(/^\s*(?:pub\s+)?mod\s+(\w+)\s*;/)?.[1]
+        if(mod){
+          const root=/\/(main|lib|mod)\.rs$/.test("/"+path)?dir:path.slice(0,-3)+"/"
+          const hit=[root+mod+".rs",root+mod+"/mod.rs"].find(p=>paths.has(p))
+          if(hit)links.add(hit)
+          else notes.add("L"+(i+1)+" · Check module location")
+        }
+        if(/\bfn\s+main\s*\(/.test(line))roles.add("entry point")
+        if(/\b(todo|unimplemented)!\s*\(/.test(line))notes.add("L"+(i+1)+" · Review unfinished Rust implementation")
+      })
+    }else{
+      let ast
+      try{ast=acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",locations:true,allowHashBang:true})}catch{}
+      if(ast){
+        roles.add("JavaScript")
+        const queue=[ast]
+        while(queue.length){
+          const n=queue.pop()
+          if(!n||typeof n.type!=="string")continue
+          if(n.source)edge(n.source.value,n.loc.start.line)
+          if(n.type==="CallExpression"){
+            const call=n.callee
+            if(call.name==="require")edge(n.arguments[0]?.value,n.loc.start.line)
+            if(call.name==="fetch")roles.add("network client")
+            if(["get","post","put","patch","delete"].includes(call.property?.name)&&["app","router"].includes(call.object?.name))roles.add("HTTP routes")
+            if(["document","ReactDOM"].includes(call.object?.name))roles.add("UI")
+            if(["describe","it","test"].includes(call.name))roles.add("tests")
+          }
+          if(n.type==="ThrowStatement"&&/not implemented|TODO/i.test(n.argument.arguments?.[0]?.value||""))notes.add("L"+n.loc.start.line+" · Review placeholder error")
+          for(const value of Object.values(n)){
+            if(Array.isArray(value)){for(const child of value)if(child?.type)queue.push(child)}
+            else if(value?.type)queue.push(value)
+          }
+        }
+      }else{
+        roles.add("Import hints only · syntax unverified")
+        text.split("\n").forEach((line,i)=>{
+          const spec=line.match(/^\s*(?:import|export)\s+(?:.{0,300}?\bfrom\s*)?["']([^"']+)["']/)?.[1]
+          if(spec)edge(spec,i+1)
+        })
+      }
+    }
+    results.push({path,dir,roles,links,deps,notes})
+  }
+  const list=set=>[...set].slice(0,8).join(", ")+(set.size>8?" …":"")
+  const output=["Selected source review · "+results.length+" files"+(partial?" · partial tree":""),"Static evidence only. Verify findings before editing."]
+  for(const {path,dir,roles,links,deps,notes} of results){
+    if(/\.[cm]?[jt]sx?$/.test(path)){
+      let parent=dir
+      while(parent&&!paths.has(parent+"package.json"))parent=parent.slice(0,parent.lastIndexOf("/",parent.length-2)+1)
+      const declared=packages.get(parent)
+      if(declared){
+        const uncertain=new Set([...deps].filter(d=>!declared.has(d)))
+        if(uncertain.size)notes.add("Check imports absent from selected manifest (may be built-ins or aliases) · "+list(uncertain))
+      }else if(deps.size)notes.add("Include the nearest package.json to compare imports")
+    }
+    output.push("",path+" · "+list(roles))
+    if(links.size)output.push("Uses → "+list(links))
+    if(deps.size)output.push("Packages · "+list(deps))
+    if(notes.size)output.push(...[...notes].slice(0,5))
+  }
+  return output.join("\n").slice(0,6000)
+}
+
 function createConnections(el,api){
   const select=el("provider"),file=el("providerFile"),repo=el("repoName"),ref=el("repoRef"),path=el("repoPath"),result=el("providerResult")
   const refs=new Map()
   const owned=el("owned"),report=el("repoReport"),hint=el("accountHint").textContent
   let page=0,more=false
   function clearList(){page=0;more=false;owned.replaceChildren()}
-  function clearScan(){report.textContent="";report.hidden=true;tree=[];path.replaceChildren()}
+  const panel=el("sourcePanel"),choices=el("sourceChoices"),filter=el("sourceFilter"),analysis=el("sourceResult")
+  let inventory=[],paths=new Set(),partial=false
+  const checked=new Set()
+  function clearSources(){
+    checked.clear();choices.replaceChildren();filter.value=analysis.textContent=""
+    inventory=[];paths.clear();panel.open=false;panel.hidden=true
+  }
+  function paintSources(){
+    const matches=inventory.filter(item=>item.path.toLowerCase().includes(filter.value.toLowerCase()))
+    choices.replaceChildren()
+    for(const item of matches.slice(0,80)){
+      const label=document.createElement("label"),box=document.createElement("input")
+      box.type="checkbox";box.checked=checked.has(item);box.disabled=waiting||(!box.checked&&checked.size>=6)
+      box.onchange=()=>{
+        if(box.checked)checked.add(item);else checked.delete(item)
+        if(analysis.textContent){analysis.textContent="";api.changed()}
+        paintSources()
+      }
+      label.append(box," "+item.path);choices.append(label)
+    }
+    choices.append(matches.length>80?"Showing 80 of "+matches.length+" · filter to narrow results":matches.length?"":"No matching files")
+    el("sourceRun").disabled=waiting||api.locked()||!checked.size
+    el("sourceRun").textContent="Analyze selected files ("+checked.size+"/6)"
+  }
+  filter.oninput=paintSources
+  function clearScan(){clearSources();report.textContent="";report.hidden=true;tree=[];path.replaceChildren()}
   let epoch=0,controller,tree=[],waiting=false
   const provider=()=>select.value||"GitHub"
   function cancel(){
@@ -184,6 +314,7 @@ function createConnections(el,api){
     el("providerLink").href=spec[0];file.accept=spec[2]
     el("repoFields").hidden=key!=="GitHub"
     el("repoChoice").hidden=!tree.length
+    if(!panel.hidden)paintSources()
     const unavailable=!api.canList(),busy=waiting||api.locked()
     el("accountHint").textContent=unavailable?"GitHub list unavailable. Sign in again or enter a public URL below.":hint
     el("mine").disabled=busy||unavailable
@@ -251,7 +382,11 @@ function createConnections(el,api){
         owned.replaceChildren(new Option("Select a repository",""))
         for(const name of data.options)owned.add(new Option(name,name))
         sync("Page "+page+" · "+data.options.length+" public repositories")
+      }else if(data.analysis){
+        analysis.textContent=data.analysis;sync("Local review ready.");api.changed()
       }else if(data.tree){
+        clearSources()
+        inventory=data.inventory;paths=data.paths;partial=data.partial;panel.hidden=!inventory.length
         report.textContent=data.report;report.hidden=false
         tree=data.tree
         path.replaceChildren()
@@ -272,15 +407,27 @@ function createConnections(el,api){
     const {base,revision}=publicRepo(repo.value,ref.value)
     const data=await publicGitJSON(base+"trees/"+encodeURIComponent(revision)+"?recursive=1",4000000,signal)
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
-    return {tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
+    const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
+    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
+    return {inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
-  el("repoFetch").onclick=()=>load(async signal=>{
-    const {base,repo:name}=publicRepo(repo.value,ref.value),item=tree[Number(path.value)]
+  async function readBlob(item,signal){
+    const {base,repo:name}=publicRepo(repo.value,ref.value)
     const data=await publicGitJSON(base+"blobs/"+item.sha,450000,signal)
     if(data.sha!==item.sha||data.encoding!=="base64"||data.size!==item.size)throw Error()
     const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0))
     if(bytes.length!==item.size)throw Error()
     return {remote:true,text:new TextDecoder("utf-8",{fatal:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
+  }
+  el("repoFetch").onclick=()=>load(signal=>readBlob(tree[Number(path.value)],signal))
+  el("sourceRun").onclick=()=>load(async signal=>{
+    if(!checked.size||checked.size>6)throw Error()
+    const selected=[]
+    for(const item of [...checked]){
+      const {text}=await readBlob(item,signal)
+      selected.push({path:item.path,text})
+    }
+    return {analysis:reviewSources(selected,paths,partial)}
   })
   file.onchange=()=>{
     const input=file.files?.[0];file.value=""
@@ -303,5 +450,5 @@ function createConnections(el,api){
   }
   el("inspectReference").onclick=()=>{if(!api.locked())api.open(referenceProviders[provider()][3])}
   sync()
-  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting||page)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [report.textContent,...[...refs].map(([k,v])=>k+" · "+v.summary)].filter(Boolean).join("\n")}}
+  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting||page)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [analysis.textContent,report.textContent,...[...refs].map(([k,v])=>k+" · "+v.summary)].filter(Boolean).join("\n")}}
 }
