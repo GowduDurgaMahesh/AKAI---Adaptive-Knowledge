@@ -693,7 +693,7 @@ In Connections → GitHub, analyze selected files and choose a named, top-level 
 [{"input":2,"expected":4},{"input":0,"expected":0},{"input":-3,"expected":-6}]
 ```
 
-A disposable worker interprets a restricted set of expressions, array filters and counting loops. The module is never loaded. Outside dependencies, arbitrary calls, classes and asynchronous functions are unsupported. The worker uses built-in Array and Number semantics. A result covers only the interpreted function and supplied cases. The app and its imports remain unverified.
+A disposable worker interprets a restricted set of expressions, array filters and counting loops. The module is never loaded natively. Single-function mode excludes outside dependencies. Linked mode supports selected local functions only. Arbitrary calls, classes and asynchronous functions are unsupported. The worker uses built-in Array and Number semantics. A result covers only the interpreted function and supplied cases. The app and its imports remain unverified.
 
 An applied edit clears stale results. Check again to compare original and local outputs per case. A regression means a previously passing case failed, even when totals match. Changing functions clears examples. The input and results stay outside chat context and project saves.
 
@@ -706,3 +706,14 @@ This checklist groups open capabilities. It is not a schedule or an estimate of 
 - [ ] Connect external services with scoped permissions and revocation. Verify GitHub account access and move beyond local exports for Figma, Supabase, Cloudflare and AWS.
 - [ ] Verify a complete approved database and deployment workflow, including recovery from a failed release.
 - [ ] Evaluate the full coordinator workflow on unfamiliar fictional briefs with a live free model when authorized. Keep offline results separate.
+
+
+### Check a function across files
+
+Select the entry module and its local dependencies together in Connections → GitHub. Analyze up to six selected files, enable **Follow imports in selected files**, choose the entry function and check fictional examples. After an approved change to a helper, check again to compare original and edited outcomes. If the original could not be resolved, AKAI reports that comparison is unavailable.
+
+The local worker resolves named, aliased and default imports of named functions in relative .js and .mjs files. Extensionless paths and index files must have a unique match in the selection. The function list in the result describes linked definitions. A conditional branch may skip some definitions for a given input. The interpreter supports the same one-argument expression subset as the single-function check. A call budget and a worker timeout limit each run.
+
+Missing modules, ambiguous paths, cycles, package imports, unsupported exports and top-level application logic block linked checks. No packages are installed. This is progress on the first checklist item. Full builds, framework startup and repository-native test suites remain unverified.
+
+Run node preview/module-test.mjs for three-file linking and failure cases. The project chat browser suite checks cross-file corrections, undo, privacy and selection changes at both screen widths.

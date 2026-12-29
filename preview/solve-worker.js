@@ -2,7 +2,7 @@
 importScripts("./acorn.min.js?v=1")
 const scalar=x=>x===null||typeof x==="boolean"||Number.isFinite(x)||typeof x==="string"&&x.length<=256
 function requireForm(ok){if(!ok)throw Error("Unsupported syntax. Use a pure solve(data) with simple expressions, an array filter or a single counting loop.")}
-function buildSolve(source,repository=false){
+function buildSolve(source,repository=false,link=null){
   requireForm(typeof source==="string"&&source.length<=12000)
   const body=acorn.parse(source,{ecmaVersion:2023}).body,fn=body[0],guards=[]
   requireForm(body.length===1&&fn.type==="FunctionDeclaration"&&fn.id&&!fn.async&&!fn.generator&&fn.params.length===1&&fn.params[0].type==="Identifier")
@@ -42,6 +42,10 @@ function buildSolve(source,repository=false){
     }
     if(n.type==="CallExpression"&&n.arguments.length===1){
       const c=n.callee,arg=sub(n.arguments[0])
+      if(link&&c.type==="Identifier"&&!names.has(c.name)){
+        const invoke=link(c.name)
+        return env=>invoke(arg(env))
+      }
       if(member(c,"isArray")&&id(c.object,"Array"))return env=>Array.isArray(arg(env))
       if(id(c.object,"Number"))for(const k of ["isFinite","isInteger","isSafeInteger"])
         if(member(c,k))return env=>Number[k](arg(env))
@@ -111,26 +115,26 @@ function buildSolve(source,repository=false){
     return output(env)
   }}
 }
-function compareSolve(source,cases,repository=false){
+function scoreCases(program,cases){
   if(!Array.isArray(cases)||!cases.length||cases.length>32||cases.some(c=>!c||!scalar(c.expected)||!(scalar(c.input)||Array.isArray(c.input)&&c.input.length<=128&&c.input.every(scalar))))
     throw Error("Use 1–32 cases. Inputs must be scalars or flat arrays of up to 128 scalars. Expected results must be scalars. Strings may contain up to 256 characters.")
-  function test(program){
-    return cases.map(({input,expected})=>{
+  return cases.map(({input,expected})=>{
       try{
         const actual=program.run(input)
         if(!scalar(actual))throw Error()
         return {actual,expected,ok:actual===expected}
       }catch{return {error:true,expected,ok:false}}
     })
-  }
-  const program=buildSolve(source,repository),rows=test(program)
+}
+function compareSolve(source,cases,repository=false){
+  const program=buildSolve(source,repository),rows=scoreCases(program,cases)
   if(repository)return {rows}
   const result={rows}
   const fractional=rows.some((r,i)=>!r.ok&&Array.isArray(cases[i].input)&&cases[i].input.some(v=>Number.isFinite(v)&&!Number.isInteger(v)))
   if(fractional&&program.guards.length===1){
     const g=program.guards[0]
     const fixed=source.slice(0,g.start)+"Number.isInteger("+g.key+")"+source.slice(g.end)
-    const after=test(buildSolve(fixed))
+    const after=scoreCases(buildSolve(fixed),cases)
     if(after.every(r=>r.ok))Object.assign(result,{fixed,after})
   }
   return result
@@ -174,8 +178,110 @@ function auditFetchDrafts(inputs){
   const winner=scores.find(s=>s.passed===checks.length)
   return {scores,winner:winner?.name||"",total:checks.length}
 }
+// Parse selected ES modules as data. No native imports, filesystem or network.
+function checkModules(files,entry,cases){
+  if(!Array.isArray(files)||files.length>6)throw Error("Select at most six files.")
+  const sources=new Map(),modules=new Map(),loading=new Set(),compiled=new Map(),building=new Set()
+  for(const {path,text} of files){
+    if(typeof text!=="string"||text.length>250000||sources.has(path))throw Error("Invalid file selection.")
+    sources.set(path,text)
+  }
+  function resolve(path,spec){
+    if(!/^\.{1,2}\//.test(spec)||/[\\?#%]/.test(spec))throw Error(path+" · Only relative JavaScript imports are supported.")
+    const parts=path.split("/").slice(0,-1)
+    for(const part of spec.split("/")){
+      if(part===".."){
+        if(!parts.length)throw Error("Import leaves the repository.")
+        parts.pop()
+      }else if(part&&part!==".")parts.push(part)
+    }
+    const base=parts.join("/")
+    const matches=["",".js",".mjs","/index.js","/index.mjs"].map(s=>base+s).filter(p=>sources.has(p))
+    if(!matches.length)throw Error(path+" · Select the dependency "+spec+" and analyze again.")
+    if(matches.length!==1)throw Error(path+" · Ambiguous import "+spec+". Select only its intended target.")
+    return matches[0]
+  }
+  function load(path){
+    if(loading.has(path))throw Error(path+" · Circular import. Check modules separately.")
+    if(modules.has(path))return modules.get(path)
+    if(!sources.has(path)||!(/\.m?js$/.test(path)))throw Error("Select JavaScript ES modules (.js or .mjs).")
+    loading.add(path)
+    const source=sources.get(path),defs=new Map(),imports=new Map(),exports=new Map()
+    const mod={path,defs,imports,exports}
+    let body
+    try{body=acorn.parse(source,{sourceType:"module",ecmaVersion:2023,allowHashBang:true}).body}
+    catch{throw Error(path+" · Cannot parse module. Check syntax.")}
+    for(const stmt of body){
+      if(stmt.type==="EmptyStatement"||stmt.directive)continue
+      if(stmt.type==="ImportDeclaration"){
+        if(!stmt.specifiers.length)throw Error(path+" · Side-effect imports are unsupported.")
+        const target=load(resolve(path,stmt.source.value))
+        for(const binding of stmt.specifiers){
+          const key=binding.type==="ImportDefaultSpecifier"?"default":binding.imported?.name
+          if(!key||!target.exports.has(key))throw Error(target.path+" · Missing or unsupported export "+(key||"namespace")+".")
+          imports.set(binding.local.name,{mod:target,name:target.exports.get(key)})
+        }
+        continue
+      }
+      if(stmt.type==="ExportNamedDeclaration"&&!stmt.source&&!stmt.declaration){
+        for(const item of stmt.specifiers)exports.set(item.exported.name,item.local.name)
+        continue
+      }
+      const fn=stmt.type.startsWith("Export")?stmt.declaration:stmt
+      if(fn?.type!=="FunctionDeclaration"||!fn.id)throw Error(path+" · Use only imports and named function declarations. Top-level logic is unsupported.")
+      const name=fn.id.name
+      defs.set(name,source.slice(fn.start,fn.end))
+      if(stmt!==fn)exports.set(stmt.type==="ExportDefaultDeclaration"?"default":name,name)
+    }
+    for(const key of ["Array","Number"])if(imports.has(key)||defs.has(key))throw Error(path+" · Shadowed built-in is unsupported.")
+    loading.delete(path);modules.set(path,mod)
+    return mod
+  }
+  let budget=0
+  const trace=[]
+  function compile(mod,name){
+    const key=JSON.stringify([mod.path,name])
+    if(compiled.has(key))return compiled.get(key)
+    if(building.has(key)||building.size>=24)throw Error(mod.path+" · Recursive or deep calls are unsupported.")
+    building.add(key)
+    const ref=mod.imports.get(name)
+    let invoke
+    if(ref)invoke=compile(ref.mod,ref.name)
+    else{
+      if(!mod.defs.has(name))throw Error(mod.path+" · Unresolved function "+name+".")
+      trace.push(mod.path+" · "+name)
+      let program
+      try{program=buildSolve(mod.defs.get(name),true,other=>compile(mod,other))}
+      catch(e){
+        if(e.message.startsWith("Unsupported syntax"))throw Error(mod.path+" · Unsupported function "+name+".")
+        throw e
+      }
+      invoke=value=>{
+        if(--budget<0)throw Error("Call limit")
+        const result=program.run(value)
+        if(!scalar(result))throw Error("Expected scalar")
+        return result
+      }
+    }
+    building.delete(key);compiled.set(key,invoke)
+    return invoke
+  }
+  const run=compile(load(entry.path),entry.name)
+  const rows=scoreCases({run(input){budget=1024;return run(input)}},cases)
+  return {rows,trace,modules:modules.size}
+}
+
 self.onmessage=({data})=>{
   try{
+    if(data.mode==="modules"){
+      const cases=JSON.parse(data.cases)
+      const result=checkModules(data.files,data.entry,cases)
+      if(data.baseline){
+        try{result.before=checkModules(data.baseline,data.entry,cases).rows}
+        catch{result.baselineError=true}
+      }
+      return self.postMessage(result)
+    }
     if(data.mode==="repository"){
       const cases=JSON.parse(data.cases)
       const {rows}=compareSolve(data.source,cases,true)

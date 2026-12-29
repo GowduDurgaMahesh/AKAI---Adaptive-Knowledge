@@ -15,7 +15,8 @@ try{
       ["Cargo.toml","[dependencies]\nserde = '1'"],
       ["src/ui.tsx",'import React from "react"; const a: number=1'],
       ["src/helper.js",'export function go(value){return typeof value==="Number"} export function remote(x){return fetch(x)}' ],
-      ["src/auth.rs","// not selected"]
+      ["src/auth.rs","// not selected"],
+      ["src/entry.js",'import {go as check} from "./helper.js"; export function classify(input){return check(input)}']
     ].map(([path,body],i)=>({path,body:Buffer.from(body),sha:String(i+1).repeat(40)}))
     page.on("dialog",d=>d.accept())
     page.setDefaultTimeout(7000)
@@ -183,6 +184,24 @@ try{
     await page.locator("#sourceChoices input").first().uncheck()
     assert.equal(await page.textContent("#sourceResult"),"")
     assert(await page.isHidden("#fixPanel"))
+    await page.locator("#sourceChoices input").nth(7).check()
+    await page.click("#sourceRun")
+    await page.waitForFunction(()=>document.querySelector("#repoFunction").options.length===3)
+    await page.selectOption("#repoFunction","2")
+    await page.check("#repoLinked")
+    await page.fill("#repoCases",cases)
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("2 module(s)"))
+    assert.match(await page.textContent("#repoTestResult"),/helper.js · go/)
+    await page.check("#fixApproval")
+    await page.click("#fixApply")
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("Regression"))
+    assert.match(await page.textContent("#repoTestResult"),/1. Fixed/)
+    assert(!/privateFixture/.test(await page.textContent("#review")))
+    await page.click("#fixUndo")
+    await page.locator("#sourceChoices input").nth(7).uncheck()
+    assert(!await page.isChecked("#repoLinked"))
     assert.equal(await page.textContent("#fixBefore"),"")
     assert.equal(await page.textContent("#fixEvidence"),"")
     await page.click("#repoFetch")
