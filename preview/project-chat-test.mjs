@@ -8,6 +8,7 @@ try{
   for(const width of [360,1280]){
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
     const errors=[],external=[],lists=[],reads=[]
+    let attempts=0
     const files=[
       ["src/main.js",'import {go} from "./helper"; import "missing-lib"; import "./HELPER.js"; if(typeof go==="function")go(); [1,2].lenght; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
       ["package.json",'{"dependencies":{"demo":"1.0"},"scripts":{"start":"fixtureSecret"}}'],
@@ -36,7 +37,20 @@ try{
           return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
         }
         for(const name of ["authorization","apikey","cookie","referer"])if(req.headers()[name])external.push(name)
-        if(url.pathname==="/repos/example/service/git/trees/HEAD")return route.fulfill({json:{truncated:true,tree:["src/main.rs","db/schema.sql","tests/main.rs"].map(path=>({path,type:"blob",mode:"100644"}))},headers:{"Access-Control-Allow-Origin":"*"}})
+        const head="c".repeat(40),treeHash="b".repeat(40)
+        const reply=json=>route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
+        if(req.method()!=="GET")external.push("write")
+        if(url.pathname.endsWith("/commits")&&url.searchParams.get("sha")==="HEAD")return reply([{sha:head,commit:{tree:{sha:treeHash}}}])
+        if(url.pathname.endsWith("/actions/runs")&&url.searchParams.get("head_sha")===head){
+          const run={id:31,name:"Fixture build",repository:{full_name:"example/kit"},head_sha:head,run_attempt:2,status:"completed",conclusion:"failure"}
+          if(++attempts===2)return reply({total_count:0,workflow_runs:[]})
+          if(attempts===3)return route.fulfill({status:403,body:"",headers:{"Access-Control-Allow-Origin":"*"}})
+          return reply({total_count:4,workflow_runs:[run,{...run,id:32,status:"in_progress"},{...run,id:33,conclusion:"success"},{...run,id:34,head_sha:"x".repeat(40)}]})
+        }
+        if(url.pathname.endsWith("/actions/runs/31/attempts/2/jobs"))return reply({total_count:1,jobs:[{
+          run_id:31,run_attempt:2,head_sha:head,name:"Build",status:"completed",conclusion:"failure",steps:[{name:"Test fixture <em>opaque</em>",number:2,status:"completed",conclusion:"failure"}]}]})
+        if(url.pathname.endsWith("/actions/runs/32/attempts/2/jobs"))return reply({total_count:1,jobs:[{run_id:32,run_attempt:1,head_sha:head,name:"Old result"}]})
+        if(url.pathname==="/repos/example/service/git/trees/"+treeHash)return route.fulfill({json:{sha:treeHash,truncated:true,tree:["src/main.rs","db/schema.sql","tests/main.rs"].map(path=>({path,type:"blob",mode:"100644"}))},headers:{"Access-Control-Allow-Origin":"*"}})
         const blob=files.find(f=>url.pathname==="/repos/example/kit/git/blobs/"+f.sha)
         if(blob){
           reads.push(blob.path)
@@ -44,7 +58,7 @@ try{
         }
         const data=Buffer.from('<h1>Catalog</h1><h2>Orders</h2><script>fixtureSecret</script><style>body{color:#5038ad}</style>')
         const sha="a".repeat(40)
-        const json=url.pathname==="/repos/example/kit/git/trees/HEAD"?{tree:[{type:"blob",sha,mode:"100644",size:data.length,path:"src/home.html"},...files.map(f=>({type:"blob",mode:"100644",path:f.path,sha:f.sha,size:f.body.length}))]}:
+        const json=url.pathname==="/repos/example/kit/git/trees/"+treeHash?{sha:treeHash,tree:[{type:"blob",sha,mode:"100644",size:data.length,path:"src/home.html"},...files.map(f=>({type:"blob",mode:"100644",path:f.path,sha:f.sha,size:f.body.length}))]}:
           url.pathname==="/repos/example/kit/git/blobs/"+sha?{sha,size:data.length,encoding:"base64",content:data.toString("base64")}:null
         if(!json)external.push(url.pathname)
         return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
@@ -99,6 +113,25 @@ try{
     await page.waitForSelector("#repoFetch")
     assert.match(await page.textContent("#repoReport"),/2 UI candidates/)
     assert(!/Repository scan|example\/kit|fictional-github/.test(await page.textContent("#review")))
+    assert.equal(attempts,0)
+    await page.click("#ciLoad")
+    await page.waitForSelector("#ciRuns")
+    assert.equal(await page.locator("#ciRuns option").count(),3)
+    assert.match(await page.textContent("#ciSummary"),/1 successful · 1 failed · 1 other.*partial/)
+    assert.match(await page.getAttribute("#ciLink","href"),/runs.31.attempts.2$/)
+    await page.click("#ciInspect")
+    await page.waitForFunction(()=>document.querySelector("#ciJobs").textContent.includes("Test fixture"))
+    assert.equal(await page.locator("#ciJobs em").count(),0)
+    assert(!/Test fixture|Fixture build/.test(await page.textContent("#review")))
+    await page.selectOption("#ciRuns","1")
+    assert.equal(await page.textContent("#ciJobs"),"")
+    await page.click("#ciInspect")
+    await page.waitForFunction(()=>document.querySelector("#ciJobs").textContent.includes("unavailable"))
+    await page.click("#ciLoad")
+    await page.waitForFunction(()=>document.querySelector("#ciSummary").textContent.includes("No matching"))
+    assert(await page.isHidden("#ciDetails"))
+    await page.click("#ciLoad")
+    await page.waitForFunction(()=>document.querySelector("#ciSummary").textContent.includes("unavailable"))
     await page.click("#sourcePanel summary")
     assert.deepEqual(reads,[])
     await page.fill("#sourceFilter","main.js")

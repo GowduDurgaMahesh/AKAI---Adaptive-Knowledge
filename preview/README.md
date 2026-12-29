@@ -717,3 +717,11 @@ The local worker resolves named, aliased and default imports of named functions 
 Missing modules, ambiguous paths, cycles, package imports, unsupported exports and top-level application logic block linked checks. No packages are installed. This is progress on the first checklist item. Full builds, framework startup and repository-native test suites remain unverified.
 
 Run node preview/module-test.mjs for three-file linking and failure cases. The project chat browser suite checks cross-file corrections, undo, privacy and selection changes at both screen widths.
+
+### Review existing GitHub Actions results
+
+Open Connections → GitHub, review a public repository, then select **Check public runs**. AKAI resolves the revision once and reads that commit's tree. It checks the repository identity and commit on returned workflow runs. Choose a run and **Show jobs and steps** to inspect its selected attempt. Run the repository review again to follow a moving branch. Checking runs refreshes the existing snapshot.
+
+These are anonymous read-only GitHub API requests. AKAI never starts workflows or retrieves logs. Job names and step labels stay in the viewer. Ask locally about build status to see counts. No matching runs, rate limits, inaccessible details and incomplete results cannot establish a passing test. The viewer shows at most 30 runs, 50 jobs per attempt and 25 steps per job, with a 12,000-character detail limit. Use the GitHub link for full results.
+
+A workflow result describes the remote commit. Review its steps to establish whether a build, tests or deployment actually ran. Local edits are separate. Arbitrary project builds and framework startup inside AKAI remain open on the checklist.
