@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import {createRequire} from "node:module"
 import {readFile} from "node:fs/promises"
 import assert from "node:assert/strict"
@@ -148,6 +149,21 @@ try{
     assert.deepEqual(reads,files.slice(0,6).map(f=>f.path))
     assert.equal(await page.evaluate(()=>window.unwanted),undefined)
     assert(!/missing-lib/.test(await page.textContent("#review")))
+    await page.click("#offlineBox summary")
+    const exporting=page.waitForEvent("download")
+    await page.click("#offlineExport")
+    const packet=await readFile(await (await exporting).path())
+    const selection=JSON.parse(packet)
+    assert.equal(selection.entry,"src/main.js")
+    assert.deepEqual(selection.files.map(f=>f.path),["src/main.js","src/helper.js"])
+    const upload=async digest=>page.setInputFiles("#offlineInput",{name:"result.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"akai-result-1",digest,build:"passed",startup:"passed",tests:"skipped",count:0}))})
+    await upload(createHash("sha256").update(packet).digest("hex"))
+    await page.waitForFunction(()=>document.querySelector("#offlineReport").textContent.includes("matching snapshot"))
+    await page.selectOption("#offlineEntry","src/helper.js")
+    assert.equal(await page.textContent("#offlineReport"),"")
+    await upload(createHash("sha256").update(packet).digest("hex"))
+    await page.waitForFunction(()=>document.querySelector("#offlineReport").textContent.includes("mismatched"))
+    await page.click("#offlineBox summary")
     assert.equal(await page.locator("#repoFunction option").count(),2)
     const cases=JSON.stringify([{input:4,expected:true},{input:"privateFixture",expected:false},{input:0,expected:false}])
     await page.fill("#repoCases",cases)

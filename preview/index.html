@@ -773,6 +773,21 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="sourceChoices" style="max-height:14rem;overflow:auto;overflow-wrap:anywhere"></div>
 <button id="sourceRun">Analyze selected files</button>
 <div id="sourceResult" class="output" aria-live="polite"></div>
+<details id="offlineBox" hidden>
+<summary>Build and run tests offline</summary>
+<div class="stack">
+<small>Computer required. Only run trusted code you have reviewed. This runs real JavaScript with restricted Deno permissions. It is not a virtual machine. Use a disposable environment for unfamiliar code.</small>
+<label>Entry module<select id="offlineEntry"></select></label>
+<small id="offlineScope"></small>
+<div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs" download="akai-runner.mjs">Download local runner</a></div>
+<small>Put both downloads in a new empty tools folder outside the repository. With Node.js 22+ and npm, run these commands there. The first two are one-time setup and require internet.</small>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm init -y
+npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10
+node akai-runner.mjs --run AKAI-project.json</pre>
+<small>The entry must finish within 15 seconds. Select .test.ts, .test.js or _test.ts files using Deno.test. No framework server or package dependencies. Import the resulting AKAI-result JSON below.</small>
+<label>Read local result<input type="file" id="offlineInput" accept=".json"></label>
+<div id="offlineReport" class="output" role="status"></div>
+</div></details>
 <section id="repoTests" class="stack" hidden>
 <strong>Check a function locally</strong>
 <small>Choose a one-argument JavaScript declaration. AKAI interprets supported expressions only. No native module execution or external calls. Use fictional cases.</small>
@@ -1319,4 +1334,4 @@ Test 3 -> 2</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=9"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=46"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=10"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=46"></script><script src="./chat-shell.js?v=4"></script></body></html>

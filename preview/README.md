@@ -725,3 +725,21 @@ Open Connections → GitHub, review a public repository, then select **Check pub
 These are anonymous read-only GitHub API requests. AKAI never starts workflows or retrieves logs. Job names and step labels stay in the viewer. Ask locally about build status to see counts. No matching runs, rate limits, inaccessible details and incomplete results cannot establish a passing test. The viewer shows at most 30 runs, 50 jobs per attempt and 25 steps per job, with a 12,000-character detail limit. Use the GitHub link for full results.
 
 A workflow result describes the remote commit. Review its steps to establish whether a build, tests or deployment actually ran. Local edits are separate. Arbitrary project builds and framework startup inside AKAI remain open on the checklist.
+
+### Offline build, entry and native Deno tests
+
+For trusted, reviewed, dependency-free .js, .mjs and .ts modules, choose the entry and test files in the existing public repository analysis. Expand **Build and run tests offline**. Select an entry that exits on its own, export the selected code and download akai-runner.mjs. The JSON includes any approved local edits. Put the two downloads alone in a new, empty folder outside any repository. Use Node.js 22+ with npm. Set up the two pinned tools once with internet access.
+
+```sh
+npm init -y
+npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10
+node akai-runner.mjs --run AKAI-project.json
+```
+
+Subsequent runs need just the last command. Choose the correct input name if the browser renamed it. Only run the official runner with reviewed snapshots. The runner is a local Node process. The generated bundles run in separate Deno processes with restricted permissions, empty temporary working storage and a 15-second limit each. This is not OS isolation. Do not run untrusted projects on a personal machine.
+
+A successful bundle means the static imports resolved and esbuild transpiled the selection. It does not type-check TypeScript. Startup means the entry process exited successfully. Deno.test files such as math.test.ts or math_test.js run separately from the startup check. Missing, skipped and failed tests cannot produce an all-pass result. The runner does not install project dependencies or run package scripts. Servers, browser UI and external services need other verification. The runner was exercised on Linux x64 with fictional fixtures.
+
+Import the AKAI-result JSON into the same selection. The browser compares a digest of the exact export, including the commit, selected files and entry. The report is user-supplied and unauthenticated. It cannot authorize delivery. No source, console logs or test names are embedded in the result. Changing the entry, files or edits clears the result.
+
+For maintainers, set AKAI_TOOLS to a dedicated tools folder initialized as above and run node preview/offline-build-test.mjs. Keep the tools directory separate from projects. The suite copies the runner there and tests fictional snapshots.

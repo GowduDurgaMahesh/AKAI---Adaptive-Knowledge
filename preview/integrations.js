@@ -427,7 +427,57 @@ function createConnections(el,api){
     }
     return list
   }
+  const offline=el("offlineBox"),entry=el("offlineEntry"),localResult=el("offlineReport"),inputReport=el("offlineInput")
+  let serial=0
+  const sourceFiles=()=>working.filter(f=>/\.(m?js|ts)$/.test(f.path))
+  const testFile=p=>/(?:^|[._/-])test\.(m?js|ts)$/.test(p)
+  function resetReport(){
+    serial++;inputReport.value=localResult.textContent=""
+  }
+  function refreshOffline(initial){
+    resetReport()
+    if(initial){
+      entry.replaceChildren()
+      const files=sourceFiles()
+      for(const f of files)if(!testFile(f.path))entry.add(new Option(f.path,f.path))
+      offline.hidden=!entry.options?.length
+      el("offlineScope").textContent=files.length+" selected JS/TS files · "+files.filter(f=>testFile(f.path)).length+" test files · other formats excluded"
+    }
+  }
+  function payload(){
+    return JSON.stringify({format:"akai-build-1",repo:snapshot.repo,commit:snapshot.sha,entry:entry.value,files:sourceFiles()})
+  }
+  entry.onchange=resetReport
+  el("offlineExport").onclick=()=>{
+    if(!snapshot||!entry.value||api.locked()||waiting)return
+    const a=document.createElement("a")
+    a.download="AKAI-project.json"
+    a.href=URL.createObjectURL(new Blob([payload()],{type:"application/json"}))
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  inputReport.onchange=async()=>{
+    const file=inputReport.files?.[0]
+    resetReport()
+    if(!file||!entry.value||!snapshot)return
+    const current=serial
+    try{
+      if(file.size>4096)throw Error()
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload()))
+      const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")
+      const r=JSON.parse(await file.text())
+      if(serial!==current)return
+      if(r.format!=="akai-result-1"||r.digest!==digest)throw Error()
+      const states=["failed","passed","timeout"]
+      const built=r.build==="passed",hasTests=sourceFiles().some(f=>testFile(f.path))
+      if(!["passed","failed"].includes(r.build)||!Number.isSafeInteger(r.count)||r.count<0||
+        !(built?states.includes(r.startup):r.startup==="skipped")||
+        !(built&&hasTests?[...states,"unverified"].includes(r.tests):r.tests==="skipped")||
+        (r.tests==="passed"&&!r.count)||(r.tests==="skipped"&&r.count))throw Error()
+      localResult.textContent="Imported report · matching snapshot · self-reported, not release approval\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
+    }catch{if(serial===current)localResult.textContent="Invalid or mismatched report. Export this selection and run it again."}
+  }
   function refreshFunctions(initial){
+    refreshOffline(initial)
     const index=fnSelect.selectedIndex
     functions=listFunctions(working)
     if(initial){originals=functions;baseline=working}
@@ -471,6 +521,7 @@ function createConnections(el,api){
     }catch{stopProbe("Local checks unavailable.")}
   }
   function resetEdits(){
+    resetReport();offline.hidden=true;offline.open=false;entry.replaceChildren();el("offlineScope").textContent=""
     linked.checked=false;baseline=[];functions=[];originals=[];examples.value="";fnSelect.replaceChildren();el("repoTests").hidden=true;stopProbe()
     working=[];proposals=[];undo=[]
     choice.replaceChildren();changedFile.replaceChildren()
