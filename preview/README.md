@@ -601,3 +601,25 @@ CHROMIUM=/path/to/chromium node preview/evaluation-ui-test.mjs
 ```
 
 The first command supplies only fictional briefs and optional guides to a fresh local compiler. It checks the exported controls against four additional cases per task. Unbuilt tasks receive zero credit. The initial result was 6 of 8 tasks and 24 of 32 checks. Square-area inference and text cleanup were unsupported. A passing regression run means the baseline was maintained. The second command uses mocked model responses to test scoring, including an intentionally wrong numeric guard. Neither command measures live model quality or sends prompts to a provider.
+
+### Quadratic and text rules
+
+The same eight-task offline evaluation now passes 32 of 32 checks, up from 24. These are known regression cases. They do not measure a live model or new tasks independently.
+
+For a numeric output marked with ?, AKAI tries a one-input linear rule first. If that fails, at least four distinct input values are required for a quadratic. Three separated points determine the candidate and the exported arithmetic engine checks every supplied example with numeric tolerance. Review the inferred rule and try other inputs. Finitely many examples cannot determine the intended formula uniquely.
+
+For a single text input use one explicit pipeline with up to four operations and two to 24 distinct test inputs. For example
+
+```
+Badge
+Inputs: name
+Text label = name | collapse | uppercase
+Test " Ana    Lee " -> "ANA LEE"
+Test " Jo " -> "JO"
+```
+
+Text supports trim, collapse, uppercase and lowercase, with JavaScript default Unicode casing. Collapse also trims surrounding whitespace. The input is limited to one line of 512 UTF-16 code units. Quoted examples use JSON strings, including empty strings. Comparisons are exact. The pipeline is separate from numeric rules, actions and guide formulas.
+
+### Local Ludo turn display
+
+The current player is highlighted above the controls. The die and last-roll message identify the previous roll even after the turn passes. Occupied safe squares keep their star and the piece label identifies the safe position. A new game clears the previous roll. The local rules, player limits and exact finish remain unchanged.
