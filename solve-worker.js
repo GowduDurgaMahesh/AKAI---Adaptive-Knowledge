@@ -238,7 +238,7 @@ function checkModules(files,entry,cases){
     return mod
   }
   let budget=0
-  const trace=[]
+  const trace=[],calls=[]
   function compile(mod,name){
     const key=JSON.stringify([mod.path,name])
     if(compiled.has(key))return compiled.get(key)
@@ -257,6 +257,7 @@ function checkModules(files,entry,cases){
         throw e
       }
       invoke=value=>{
+        calls.at(-1).add(key)
         if(--budget<0)throw Error("Call limit")
         const result=program.run(value)
         if(!scalar(result))throw Error("Expected scalar")
@@ -267,8 +268,66 @@ function checkModules(files,entry,cases){
     return invoke
   }
   const run=compile(load(entry.path),entry.name)
-  const rows=scoreCases({run(input){budget=1024;return run(input)}},cases)
-  return {rows,trace,modules:modules.size}
+  const rows=scoreCases({run(input){budget=1024;calls.push(new Set());return run(input)}},cases)
+  return {rows,trace,modules:modules.size,calls:calls.map(set=>[...set])}
+}
+
+// Mutate only numeric comparisons in functions reached by a failed case.
+// Reinterpret each candidate against the entire original input set.
+function diagnoseModules(data,cases,result){
+  const failures=result.rows.flatMap((row,i)=>row.ok?[]:[i])
+  const reached=new Set(failures.flatMap(i=>result.calls[i]))
+  const changed=[]
+  if(failures.length){
+    for(const file of data.files){
+      if(!/\.m?js$/.test(file.path))continue
+      if(![...reached].some(key=>JSON.parse(key)[0]===file.path))continue
+      const body=acorn.parse(file.text,{ecmaVersion:2023,sourceType:"module",locations:true,allowHashBang:true}).body
+      for(const stmt of body){
+        const fn=stmt.declaration||stmt
+        if(fn.type!=="FunctionDeclaration"||!reached.has(JSON.stringify([file.path,fn.id.name])))continue
+        const queue=[fn.body]
+        while(queue.length){
+          const n=queue.pop()
+          if(n.type==="BinaryExpression"&&["<","<=",">",">="].includes(n.operator)&&
+             (Number.isFinite(n.left.value)||Number.isFinite(n.right.value))){
+            const mid=file.text.slice(n.left.end,n.right.start)
+            if(/^\s*[<>]=?\s*$/.test(mid)){
+              const start=n.left.end+mid.indexOf(n.operator)
+              changed.push({path:file.path,start,end:start+n.operator.length,line:n.left.loc.end.line+(mid.slice(0,mid.indexOf(n.operator)).match(/\n/g)||[]).length,
+                before:n.operator,after:n.operator.length===1?n.operator+"=":n.operator[0],why:"Check whether this numeric boundary should include equality."})
+            }
+          }
+          for(const child of Object.values(n)){
+            if(Array.isArray(child)){for(const item of child)if(item?.type)queue.push(item)}
+            else if(child?.type)queue.push(child)
+          }
+        }
+      }
+    }
+  }
+  const tests=[]
+  const candidates=[...data.edits,...changed]
+  for(const [i,edit] of candidates.slice(0,20).entries()){
+    const file=data.files.find(f=>f.path===edit.path)
+    if(!file||file.text.slice(edit.start,edit.end)!==edit.before)continue
+    const next=data.files.map(f=>f!==file?f:{...f,text:f.text.slice(0,edit.start)+edit.after+f.text.slice(edit.end)})
+    let rows
+    try{rows=checkModules(next,data.entry,cases).rows}catch{continue}
+    const fixed=failures.filter(k=>rows[k].ok).map(k=>k+1)
+    const lost=rows.flatMap((r,k)=>!r.ok&&result.rows[k].ok?[k+1]:[])
+    const enough=new Set(cases.map(c=>JSON.stringify(c.input))).size>=2&&result.rows.some(r=>r.ok)
+    const ok=enough&&fixed.length>0&&rows.every(r=>r.ok)
+    const text="Linked cases · "+result.rows.filter(r=>r.ok).length+"/"+cases.length+" → "+rows.filter(r=>r.ok).length+"/"+cases.length+
+      (fixed.length?" · fixed "+fixed.join(", "):"")+(lost.length?" · Regression in "+lost.join(", "):"")+
+      (!enough?" · Include two distinct inputs with a passing control.":"")
+    if(i<data.edits.length||fixed.length)tests.push({index:i,edit,ok,text})
+  }
+  const winners=tests.filter(t=>t.ok)
+  if(winners.length>1||candidates.length>20){
+    for(const t of winners){t.ok=false;t.text+=winners.length>1?" · Multiple fixes fit. Add distinguishing cases.":" · Too many candidates. Narrow the selection."}
+  }
+  return {tests,limited:candidates.length>20,failures}
 }
 
 self.onmessage=({data})=>{
@@ -276,6 +335,7 @@ self.onmessage=({data})=>{
     if(data.mode==="modules"){
       const cases=JSON.parse(data.cases)
       const result=checkModules(data.files,data.entry,cases)
+      if(data.edits)result.diagnosis=diagnoseModules(data,cases,result)
       if(data.baseline){
         try{result.before=checkModules(data.baseline,data.entry,cases).rows}
         catch{result.baselineError=true}
