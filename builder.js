@@ -219,7 +219,7 @@ function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
   const root=document.getElementById("app"),status=document.getElementById("status")
   const names=["Red","Green","Blue","Gold"]
   const player=i=>names[engine.seats[i]]
-  let state=engine.start(),started=false
+  let state=engine.start(),started=false,lastRoll=null
   function add(parent,tag,text,cls=""){
     const node=document.createElement(tag)
     node.textContent=text;node.className=cls;parent.append(node)
@@ -240,7 +240,7 @@ function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
       add(root,"p",won?player(state.winner)+" wins!":screen.description)
       add(root,"p",state.positions.length+" local players · "+state.positions[0].length+" pieces each")
       add(root,"button",screen.action,"primary").onclick=()=>{
-        state=engine.start();started=!won;render()
+        state=engine.start();lastRoll=null;started=!won;render()
       }
       return
     }
@@ -265,7 +265,9 @@ function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
     add(board,"div","★","center")
     const choices=engine.options(state)
     function act(action,value){
+      const seat=state.seat
       if(engine.dispatch(state,action,value)){
+        if(action==="roll")lastRoll={seat,value}
         render()
         root.querySelector(".controls button:enabled,.primary")?.focus({preventScroll:true})
       }
@@ -273,12 +275,14 @@ function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
     const scores=add(root,"div","","scores")
     state.positions.forEach((tokens,i)=>{
       const k=engine.seats[i]
-      add(scores,"span",player(i)+" "+tokens.filter(p=>p===57).length+"/"+tokens.length,"team"+k)
+      const score=add(scores,"span",player(i)+" "+tokens.filter(p=>p===57).length+"/"+tokens.length,"team"+k)
+      if(i===state.seat)score.setAttribute("aria-current","true")
       tokens.forEach((p,j)=>{
         if(p===57)return
         const box=p<0?yards[k]:p<52?cells[engine.cell(i,p)]:lanes[k][p-52]
         const b=add(box,"button",String(j+1),"piece team"+k)
-        b.setAttribute("aria-label",player(i)+" piece "+(j+1))
+        const safe=p>=0&&p<52&&engine.safe(engine.cell(i,p))
+        b.setAttribute("aria-label",player(i)+" piece "+(j+1)+(safe?" on safe square":""))
         b.disabled=i!==state.seat||!choices.includes(j)
         b.onclick=()=>act("move",j)
         if(box.children.length>1)box.classList.add("stacked")
@@ -290,9 +294,23 @@ function playRace(design,engine,die=()=>1+Math.floor(Math.random()*6)){
       box.replaceChildren(...all.sort((a,b)=>Number(a.disabled)-Number(b.disabled)).slice(0,3))
       add(box,"small","+"+(all.length-3))
     }
-    const msg=player(state.seat)+" · "+state.notice
-    add(root,"p",msg,"turn")
-    status.textContent=msg
+    const turn=add(root,"div","","turn")
+    const panel=add(turn,"div","","turnText")
+    const who=player(state.seat)
+    add(panel,"strong",who+(state.roll?" · Choose a piece":" · Roll the die"))
+    let detail=state.notice
+    if(lastRoll){
+      const face=add(turn,"span","","die")
+      face.setAttribute("aria-hidden","true")
+      for(const dot of [[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]][lastRoll.value]){
+        const pip=add(face,"i","")
+        pip.style.gridArea=Math.ceil(dot/3)+" / "+(1+(dot-1)%3)
+      }
+      const note=state.roll?"":state.notice.startsWith("Rolled ")?"No legal move.":state.notice==="Roll the die."?"":state.notice
+      detail=player(lastRoll.seat)+" rolled "+lastRoll.value+"."+(note?" "+note:"")
+    }
+    add(panel,"small",detail)
+    status.textContent=detail+" "+who+(state.roll?", choose a piece.":", roll the die.")
     const controls=add(root,"div","","controls")
     const roll=add(controls,"button",screen.action,"primary")
     roll.disabled=!!state.roll
@@ -314,6 +332,7 @@ h1{margin:4px 0 12px;font-size:26px}.brand{letter-spacing:3px;text-transform:upp
 .team0{background:#ff7667}.team1{background:#45d4a0}.team2{background:#78baff}.team3{background:#ffcd58}
 .center{grid-area:7/7/10/10;background:conic-gradient(from 45deg,#78baff 25%,#ffcd58 0 50%,#ff7667 0 75%,#45d4a0 0);font-size:7cqw}
 .safe:empty:before{content:"★";font-size:4cqw;position:absolute}
+.safe:not(:empty):after{content:"★";position:absolute;right:-.35cqw;top:-.55cqw;z-index:1;background:#fffbea;color:#13213a;font:700 2.4cqw/1 system-ui;border-radius:50%;pointer-events:none}
 .yard{grid-template:1fr 1fr/1fr 1fr;padding:9%;box-shadow:inset 0 0 0 2cqw #0001}.unused{opacity:.38}
 button{font:inherit;font-weight:750;color:#102038;border:0;border-radius:14px;cursor:pointer;padding:12px;background:#ffda88}
 button:focus-visible{outline:3px solid #cd8aff;outline-offset:3px}
@@ -323,7 +342,14 @@ button:focus-visible{outline:3px solid #cd8aff;outline-offset:3px}
 .piece:enabled{outline:.5cqw solid #152035}.piece:disabled{cursor:default}
 .controls,.scores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
 .scores span{padding:5px 8px;border-radius:8px;color:#102038;font-size:14px;font-weight:700}
-.controls button:disabled{display:none}.turn{font-weight:bold;margin:4px}summary{cursor:pointer}
+.controls button:disabled{display:none}
+.scores span[aria-current]{outline:2px solid white;outline-offset:1px}
+.turn{display:flex;align-items:center;justify-content:center;gap:14px;min-height:52px}
+.turnText{display:grid;gap:3px;text-align:left}.turn small{color:#cdd9ef}
+.die{order:-1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:44px;height:44px;flex:none;padding:6px;border-radius:11px;background:#fffbea;box-shadow:0 3px #acb9cb;place-items:center}
+.die i{width:7px;height:7px;background:#102038;border-radius:50%}
+@media(max-height:760px) and (min-width:560px){main{width:min(95%,max(330px,calc(100vh - 290px)));margin:8px auto}.scores,.controls{margin:8px 0}}
+summary{cursor:pointer}
 #status{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
 `
 

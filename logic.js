@@ -1,7 +1,10 @@
 // Convert only complete, recognized clauses. Any unrecognized sentence remains
 // visible to the compiler and stops the build instead of being silently dropped.
 function normalizeLogic(text){
-  return text.trim().split(/\r?\n|;\s*|\.\s+(?=[A-Za-z])/).map((raw,i)=>{
+  return text.trim().split(/\r?\n/).flatMap(line=>
+    /^\s*test\s+"/i.test(line)?[line]:line.split(/;\s*|\.\s+(?=[A-Za-z])/)
+  ).map((raw,i)=>{
+    if(/^\s*test\s+"/i.test(raw))return raw.trim()
     const line=raw.trim().replace(/\.$/,"")
     if(!i)return line.replace(/^(?:build|make|create) (?:an? )?(?:offline )?(?:app|tool) (?:called|named) /i,"")
     let m
@@ -52,12 +55,55 @@ function localGuideSection(lines){
   if(selectors.length>1)throw Error("Choose exactly one guide section per build.")
   return selectors[0]?.replace(/^use section\s+/i,"")||""
 }
+// Text operations are explicit and separate from numeric expressions.
+// Quoted examples preserve leading spaces and empty strings for exact tests.
+function compileTextTool(title,lines,planning){
+  const checks=[],seen=new Set()
+  let input,output,ops
+  const read=s=>{
+    let value=s.trim()
+    if(value.includes('"')){
+      try{value=JSON.parse(value)}catch{throw Error("Quote text examples with double quotes.")}
+    }
+    if(typeof value!=="string"||value.length>512||/[\r\n\0]/.test(value))
+      throw Error("Use a single line of text up to 512 characters.")
+    return value
+  }
+  for(const line of lines){
+    let m
+    if((m=line.match(/^inputs?:\s*([a-z]\w{0,31})$/i))&&!input){
+      input=m[1]
+    }else if(!ops&&(m=line.match(/^(?:(trim surrounding spaces|collapse spaces) and )?show (?:the )?([a-z]\w{0,31}) in (uppercase|lowercase)$/i))){
+      if(input!==m[2])throw Error("Use the same input name in the text rule.")
+      output=input==="result"?"formatted":"result"
+      ops=m[1]?[m[1].toLowerCase().startsWith("trim")?"trim":"collapse"]:[]
+      ops.push(m[3].toLowerCase())
+    }else if(!ops&&(m=line.match(/^text ([a-z]\w{0,31})\s*=\s*([a-z]\w{0,31})\s*\|\s*(.+)$/i))){
+      if(input!==m[2]||input===m[1])throw Error("Use the named input and a distinct text output.")
+      output=m[1]
+      ops=m[3].toLowerCase().split("|").map(x=>x.trim())
+      if(ops.length>4||ops.some(x=>!["trim","collapse","uppercase","lowercase"].includes(x)))
+        throw Error("Use up to four operations from trim, collapse, uppercase and lowercase.")
+    }else if((m=line.match(/^test\s+("(?:\\.|[^"\\])*"|[^"].*?)\s*->\s*(.+)$/i))){
+      const value=read(m[1])
+      if(seen.has(value))throw Error("Duplicate text input. Use a different example.")
+      seen.add(value)
+      checks.push({values:[value],sequence:[],expected:[read(m[2])]})
+    }else throw Error("Use one text input, one text rule and examples.")
+  }
+  if(!input||!ops||checks.length>24||(!planning&&checks.length<2))throw Error("Supply a text rule and 2–24 distinct examples.")
+  const expr=ops.reduce((arg,op)=>[op,arg],input)
+  return {plan:{title,text:true,inputs:[input],initial:[],events:[],steps:[[output,expr]],outputs:[output],constants:[]},
+    checks,sources:[],inferred:false}
+}
 // Local compiler. The brief becomes data and bounded instructions, never executable text.
 function compileLogic(brief,guide="",planning=false){
   if(brief.length>4000||guide.length>20000)throw Error("Shorten the brief or reference.")
   const lines=normalizeLogic(brief).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
   const title=lines.shift()?.replace(/^(?:app:|build)\s+/i,"")
   if(!title||!/^[\p{L}\p{N} _()-]{1,60}$/u.test(title))throw Error("Start with a short app name on its own line.")
+  if(lines.some(line=>/^(?:text\s+\w+\s*=|(?:(?:trim surrounding spaces|collapse spaces) and )?show (?:the )?\w+ in (?:uppercase|lowercase)$)/i.test(line)))
+    return compileTextTool(title,lines,planning)
   const inputs=[],initial=[],actions=[],checks=[],defs=new Map(),names=new Set(),facts=new Map(),used=new Map()
   const number=s=>{
     if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)||Math.abs(+s)>1e12)throw Error("Use ordinary numbers up to one trillion.")
@@ -212,6 +258,23 @@ function compileLogic(brief,guide="",planning=false){
 
 // The same small instruction set runs in review, tests and the downloaded app.
 function logicEngine(plan){
+  if(plan.text){
+    function transform(expr,value){
+      if(typeof expr==="string")return value
+      const text=transform(expr[1],value)
+      switch(expr[0]){
+        case "trim":return text.trim()
+        case "collapse":return text.trim().replace(/\s+/gu," ")
+        case "uppercase":return text.toUpperCase()
+        case "lowercase":return text.toLowerCase()
+        default:throw Error("Unsupported text operation.")
+      }
+    }
+    return ([value])=>{
+      if(typeof value!=="string"||value.length>512||/[\r\n\0]/.test(value))throw Error("Enter one line of up to 512 characters.")
+      return [transform(plan.steps[0][1],value)]
+    }
+  }
   const valid=n=>{
     if(!Number.isFinite(n)||Math.abs(n)>Number.MAX_SAFE_INTEGER)throw Error("Result outside the supported range.")
     return n
@@ -268,6 +331,7 @@ function logicEngine(plan){
 }
 
 function logicEqual(a,b){
+  if(typeof a==="string"||typeof b==="string")return a===b
   return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1e-10,8*Number.EPSILON*Math.max(Math.abs(a),Math.abs(b)))
 }
 
@@ -285,11 +349,29 @@ function inferLogic(inputs,checks,index,actions){
     return matches[0]
   }
   const points=checks.map(c=>[c.values[0],c.expected[index]])
-  const [[x,y],[next,value]]=points
-  const slope=(value-y)/(next-x),constant=y-slope*x
-  if(!points.every(([n,target])=>logicEqual(n*slope+constant,target)))
-    throw Error("The examples do not agree on a linear rule. Supply the formula.")
-  return ["+",["*",inputs[0],slope],constant]
+  // Use separated points for the fit. Require a fourth distinct point to
+  // check any quadratic, then validate all examples with the export engine.
+  points.sort((a,b)=>a[0]-b[0])
+  const [x,y]=points[0],[last,end]=points.at(-1),key=inputs[0]
+  const fits=expr=>{
+    const run=logicEngine({inputs,initial:[],events:[],constants:[],steps:[["result",expr]],outputs:["result"]})
+    try{return points.every(([n,v])=>logicEqual(run([n])[0],v))}catch{return false}
+  }
+  const slope=(end-y)/(last-x)
+  const linear=["+",["*",key,slope],y-slope*x]
+  if(fits(linear))return linear
+  if(points.length<4)throw Error("No linear fit. Give at least four distinct examples for a quadratic rule.")
+  const [mid,value]=points.slice(1,-1).reduce((a,b)=>Math.abs(a[0]-(x+last)/2)<Math.abs(b[0]-(x+last)/2)?a:b)
+  const first=(value-y)/(mid-x)
+  const second=((end-value)/(last-mid)-first)/(last-x)
+  const b=first-second*(x+mid),c=y-x*(b+second*x)
+  const product=["*",key,second===1?key:["*",second,key]]
+  const sum=b===0?product:["+",product,["*",b,key]]
+  const simple=c===0?sum:["+",sum,c]
+  if(fits(simple))return simple
+  const centered=["+",y,["*",["-",key,x],["+",first,["*",second,["-",key,mid]]]]]
+  if(fits(centered))return centered
+  throw Error("No consistent linear or quadratic rule. Check the examples or supply a formula.")
 }
 function logicTrials({plan,checks}){
   return checks.map(({values,sequence,expected})=>{
@@ -307,7 +389,7 @@ function logicTrials({plan,checks}){
 }
 function logicRepair(build){
   const results=logicTrials(build)
-  if(results.every(t=>t.pass)||build.inferred)return {results}
+  if(results.every(t=>t.pass)||build.inferred||build.plan.text)return {results}
   // Keep tests, data sources and variable references immutable. Search one local operator edit.
   const groups=[["+","-","*","/","%"],["min","max"],["ceil","floor","round"],["<","<=",">",">=","===","!=="]]
   const plan=JSON.parse(JSON.stringify(build.plan)),hits=[]
@@ -371,7 +453,7 @@ function logicArchitecture({plan,checks}){
   }while(size!==live.size)
   const list=items=>[...items].join(", ")||"none"
   const state=initial.map(([k])=>k)
-  const lines=[events.length?"Session app · Reset or reload clears changes.":"Calculator · Each run uses only current inputs.",
+  const lines=[plan.text?"Text tool · One line, up to 512 characters.":events.length?"Session app · Reset or reload clears changes.":"Calculator · Each run uses only current inputs.",
     "Remember between clicks · "+list(state),
     "Calculate in order · "+steps.map(([key])=>key).join(" → ")]
   const issues=[],tips=[]
@@ -436,7 +518,9 @@ function mountLogic(root,plan,engine){
   const inputs=plan.inputs.map(key=>{
     const label=add("label",key)
     const field=document.createElement("input")
-    field.type="number";field.step="any";field.required=true;field.autocomplete="off"
+    if(plan.text){field.type="text";field.maxLength=512;field.spellcheck=false}
+    else{field.type="number";field.step="any";field.required=true}
+    field.autocomplete="off"
     label.append(field)
     return field
   })
@@ -444,6 +528,7 @@ function mountLogic(root,plan,engine){
   function show(action){
     try{
       const values=inputs.map(input=>{
+        if(plan.text)return input.value
         if(!input.value.trim()||!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>1e12)throw Error("Enter all inputs, up to one trillion.")
         return input.valueAsNumber
       })
@@ -489,7 +574,7 @@ main{max-width:580px;margin:auto;background:#fff;border:1px solid #d9dece;paddin
 h1{margin:8px 0 22px;line-height:1.16;letter-spacing:-.04em}small{font-weight:750;letter-spacing:.14em}
 label{display:block;margin:14px 0;font-weight:600}input,output,button{font:inherit;padding:12px 16px;max-width:100%;border-radius:14px}
 input,output{display:block;margin-top:5px;width:100%;border:1px solid #a9b29e;background:transparent;color:inherit}
-output{border:none;background:#eff5d8;color:#182010;font-size:22px;min-height:56px;font-variant-numeric:tabular-nums}
+output{white-space:pre-wrap;border:none;background:#eff5d8;color:#182010;font-size:22px;min-height:56px;font-variant-numeric:tabular-nums}
 button{margin:6px 6px 0 0;border:0;background:#ceee19;color:#141709;font-weight:700;cursor:pointer}
 button:last-child{background:#20241d;color:white}button:hover{filter:brightness(.92)}:focus-visible{outline:3px solid #62810d;outline-offset:2px}
 @media(prefers-color-scheme:dark){body{background:#141414;color:#eee}main{background:#222;border-color:#555}button,output{background:#eee;color:#111}button:last-child{background:#444}}
@@ -522,7 +607,7 @@ function replayLogic(build){
       buttons[index+Number(values.length>0)].click()
       if(root.dataset.step!==(op.blocked?"blocked":"ok"))return false
     }
-    if(!outputs.every((out,i)=>out.value!==""&&logicEqual(Number(out.value),expected[i])))return false
+    if(!outputs.every((out,i)=>build.plan.text?out.value===expected[i]:out.value!==""&&logicEqual(Number(out.value),expected[i])))return false
   }
   return true
 }
