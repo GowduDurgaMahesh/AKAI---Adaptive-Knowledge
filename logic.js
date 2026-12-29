@@ -1,0 +1,460 @@
+// Convert only complete, recognized clauses. Any unrecognized sentence remains
+// visible to the compiler and stops the build instead of being silently dropped.
+function normalizeLogic(text){
+  return text.trim().split(/\r?\n|;\s*|\.\s+(?=[A-Za-z])/).map((raw,i)=>{
+    const line=raw.trim().replace(/\.$/,"")
+    if(!i)return line.replace(/^(?:build|make|create) (?:an? )?(?:offline )?(?:app|tool) (?:called|named) /i,"")
+    let m
+    if((m=line.match(/^(?:ask for|take|inputs?(?: are)?)\s+(.+)$/i)))
+      return "Inputs: "+m[1].replace(/,?\s+and\s+/gi,", ")
+    if((m=line.match(/^start (\w+) (?:at|with) (\S+)$/i)))return "Start "+m[1]+" = "+m[2]
+    if((m=line.match(/^when (?:I press )?(\w+),? (increase|decrease) (\w+) by (.+)$/i)))
+      return "On "+m[1]+": "+m[3]+" = "+m[3]+(m[2].toLowerCase()==="increase"?" + ":" - ")+m[4]
+    if((m=line.match(/^(?:calculate|show) (\w+) (?:as|using) (.+)$/i)))
+      return "Show "+m[1]+" = "+m[2].replace(/\b(plus|minus|times|multiplied by|divided by)\b/gi,s=>({"plus":"+","minus":"-","times":"*","multiplied by":"*","divided by":"/"})[s.toLowerCase()])
+    if((m=line.match(/^infer (\w+) from examples$/i)))return "Show "+m[1]+" = ?"
+    if((m=line.match(/^(?:for|test) (.+?)\s*,?\s+(?:expect|gives) (.+)$/i)))return "Test "+m[1]+" -> "+m[2]
+    return line
+  }).join("\n")
+}
+// Local compiler. The brief becomes data and bounded instructions, never executable text.
+function compileLogic(brief,guide=""){
+  if(brief.length>4000||guide.length>20000)throw Error("Shorten the brief or reference.")
+  const lines=normalizeLogic(brief).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+  const title=lines.shift()?.replace(/^(?:app:|build)\s+/i,"")
+  if(!title||!/^[\p{L}\p{N} _()-]{1,60}$/u.test(title))throw Error("Start with a short app name on its own line.")
+  const inputs=[],initial=[],actions=[],checks=[],defs=new Map(),names=new Set(),facts=new Map(),used=new Map()
+  const number=s=>{
+    if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)||Math.abs(+s)>1e12)throw Error("Use ordinary numbers up to one trillion.")
+    return +s
+  }
+  function name(s){
+    if(!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(s)||Object.hasOwn(Object.prototype,s)||names.has(s))throw Error("Use unique short field names without spaces.")
+    names.add(s)
+    return s
+  }
+  for(const [i,line] of guide.split(/\r?\n/).entries()){
+    const m=line.trim().match(/^([A-Za-z]\w{0,31})\s*(?:=|:| is )\s*([-+]?\d+(?:\.\d+)?)\s*\.?$/)
+    if(m)facts.set(m[1],[...(facts.get(m[1])||[]),{value:m[2],line:i+1}])
+  }
+  const raw=[]
+  for(const line of lines){
+    let m
+    if((m=line.match(/^inputs?\s*:\s*(.+)$/i))){
+      for(const item of m[1].split(","))inputs.push(name(item.trim()))
+    }else if((m=line.match(/^start\s+(\w+)\s*=\s*(.+)$/i)))initial.push([name(m[1]),number(m[2])])
+    else if((m=line.match(/^on\s+(\w+)\s*:\s*(\w+)\s*=\s*(.+)$/i)))actions.push([name(m[1]),m[2],m[3]])
+    else if((m=line.match(/^(?:show\s+)?(\w+)\s*=\s*(.+)$/i)))defs.set(name(m[1]),m[2])
+    else if((m=line.match(/^test\s+(.+?)\s*->\s*(.+)$/i)))raw.push([m[1],m[2]])
+    else throw Error("Unrecognized line "+(lines.indexOf(line)+2)+". Use Inputs, Start, On, Show or Test.")
+  }
+  if(inputs.length>8||initial.length>8||actions.length>12||!defs.size||defs.size>12||raw.length>24||raw.length<2)
+    throw Error("Use 1–12 outputs, 2–24 tests, at most eight inputs, eight state fields and twelve actions.")
+  if(!inputs.length&&!initial.length||!!actions.length!==!!initial.length)throw Error("Provide inputs or a starting state with actions.")
+  if(actions.some(([k])=>/^(reset|calculate)$/i.test(k)))throw Error("Choose a different name. Calculate and Reset are built-in controls.")
+  const keys=new Set(),tested=new Set()
+  for(const [left,right] of raw){
+    const [v,ops="",extra]=left.split("|").map(s=>s.trim())
+    const values=v==="-"?[]:v.split(",").map(x=>number(x.trim()))
+    const sequence=ops?ops.split(/\s+/):[]
+    const expected=right.split(",").map(x=>number(x.trim()))
+    if(extra!==undefined||values.length!==inputs.length||expected.length!==defs.size||sequence.length>40||
+       sequence.some(k=>!actions.some(a=>a[0]===k)))throw Error("Check test input count, action names and output count.")
+    const key=JSON.stringify([values,sequence])
+    if(keys.has(key))throw Error("Duplicate or contradictory test. Use different inputs or actions.")
+    keys.add(key)
+    sequence.forEach(k=>tested.add(k))
+    checks.push({values,sequence,expected})
+  }
+  if(tested.size!==actions.length)throw Error("Exercise every action in at least one Test line.")
+  const fields=new Set([...inputs,...initial.map(a=>a[0])])
+  const visiting=new Set(),ordered=new Map()
+  function output(k){
+    if(ordered.has(k))return
+    if(visiting.has(k))throw Error("Circular dependency at "+k+".")
+    visiting.add(k)
+    const source=defs.get(k)
+    const expr=source==="?"?inferLogic(inputs,checks,[...defs.keys()].indexOf(k),actions.length):parse(source)
+    ordered.set(k,expr)
+    visiting.delete(k)
+  }
+  function parse(source){
+    if(source.length>240||!/^[a-zA-Z0-9_.,+*/%()?:<>=! -]+$/.test(source)||/\/[*\/]/.test(source))throw Error("Use only numbers, named values, arithmetic and comparisons.")
+    let ast
+    try{ast=acorn.parse("("+source+")",{ecmaVersion:2022}).body[0].expression}
+    catch{throw Error("Check parentheses and operators.")}
+    let nodes=0
+    function read(x){
+      if(++nodes>64)throw Error("Break long expressions into smaller outputs.")
+      if(x.type==="Literal"&&typeof x.value==="number")return number(x.raw)
+      if(x.type==="Identifier"){
+        const k=x.name
+        if(defs.has(k))output(k)
+        else if(!fields.has(k)){
+          const matches=facts.get(k)
+          if(!matches)throw Error("Missing value for "+k+". Add an input, formula or reference line.")
+          if(matches.length!==1)throw Error("Ambiguous reference for "+k+". Keep one definition.")
+          used.set(k,{value:number(matches[0].value),line:matches[0].line})
+        }
+        return k
+      }
+      if(x.type==="UnaryExpression"&&x.operator==="-")return ["-",0,read(x.argument)]
+      if(x.type==="BinaryExpression"&&["+","-","*","/","%","<","<=",">",">=","===","!=="].includes(x.operator))
+        return [x.operator,read(x.left),read(x.right)]
+      if(x.type==="ConditionalExpression")return ["if",read(x.test),read(x.consequent),read(x.alternate)]
+      if(x.type==="CallExpression"&&x.callee.type==="Identifier"){
+        const op=x.callee.name
+        if((["ceil","floor","round","abs"].includes(op)&&x.arguments.length===1)||
+           (["min","max"].includes(op)&&x.arguments.length===2))return [op,...x.arguments.map(read)]
+      }
+      throw Error("Unsupported expression. Arbitrary scripts are never run.")
+    }
+    return read(ast)
+  }
+  for(const k of defs.keys())output(k)
+  const events=actions.map(([k,target,expr])=>{
+    if(!initial.some(([n])=>n===target))throw Error("Actions can update only a Start field.")
+    return [k,target,parse(expr)]
+  })
+  const plan={title,inputs,initial,events,steps:[...ordered],outputs:[...defs.keys()],constants:[...used].map(([k,f])=>[k,f.value])}
+  return {plan,checks,sources:[...used],inferred:[...defs.values()].includes("?")}
+}
+
+// The same small instruction set runs in review, tests and the downloaded app.
+function logicEngine(plan){
+  const valid=n=>{
+    if(!Number.isFinite(n)||Math.abs(n)>Number.MAX_SAFE_INTEGER)throw Error("Result outside the supported range.")
+    return n
+  }
+  function evaluate(expr,env){
+    if(typeof expr==="string")return valid(env.get(expr))
+    if(typeof expr==="number")return valid(expr)
+    const [op,left,right,no]=expr,a=evaluate(left,env)
+    if(op==="if")return evaluate(a?right:no,env)
+    const b=right===undefined?0:evaluate(right,env)
+    if((op==="/"||op==="%")&&b===0)throw Error("Cannot divide by zero.")
+    switch(op){
+      case "+":return valid(a+b)
+      case "-":return valid(a-b)
+      case "*":return valid(a*b)
+      case "/":return valid(a/b)
+      case "%":return valid(a%b)
+      case "<":return Number(a<b)
+      case ">":return Number(a>b)
+      case "<=":return Number(a<=b)
+      case ">=":return Number(a>=b)
+      case "===":return Number(a===b)
+      case "!==":return Number(a!==b)
+      case "ceil":return Math.ceil(a)
+      case "floor":return Math.floor(a)
+      case "abs":return Math.abs(a)
+      case "round":return Math.round(a)
+      case "min":return Math.min(a,b)
+      case "max":return Math.max(a,b)
+      default:throw Error("Unsupported instruction.")
+    }
+  }
+  let memory=new Map(plan.initial)
+  return (values,action)=>{
+    const env=new Map([...plan.constants,...memory])
+    plan.inputs.forEach((k,i)=>env.set(k,valid(values[i])))
+    const calculate=()=>plan.steps.forEach(([k,expr])=>env.set(k,evaluate(expr,env)))
+    calculate()
+    if(action){
+      const event=plan.events.find(row=>row[0]===action)
+      if(!event)throw Error("Unknown action.")
+      const [,key,expression]=event
+      const value=evaluate(expression,env)
+      env.set(key,value)
+      calculate()
+      memory.set(key,value)
+    }
+    return plan.outputs.map(k=>env.get(k))
+  }
+}
+
+function logicEqual(a,b){
+  return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1e-10,8*Number.EPSILON*Math.max(Math.abs(a),Math.abs(b)))
+}
+
+// Fit from the task's examples. Never make up coefficients for a poor fit.
+function inferLogic(inputs,checks,index,actions){
+  if(actions||![1,2].includes(inputs.length)||checks.length<3)throw Error("Inference needs one or two inputs, no events and at least three examples.")
+  if(inputs.length===2){
+    const [x,y]=inputs
+    const options=[...["+","*","min","max"].map(op=>[op,x,y]),...["-","/","%"].flatMap(op=>[[op,x,y],[op,y,x]])]
+    const matches=options.filter(expr=>{
+      const machine=logicEngine({inputs,initial:[],events:[],constants:[],steps:[["result",expr]],outputs:["result"]})
+      try{return checks.every(c=>logicEqual(machine(c.values)[0],c.expected[index]))}catch{return false}
+    })
+    if(matches.length!==1)throw Error(matches.length?"Several operations fit. Add a distinguishing example.":"No supported two-input rule fits these examples.")
+    return matches[0]
+  }
+  const points=checks.map(c=>[c.values[0],c.expected[index]])
+  const [[x,y],[next,value]]=points
+  const slope=(value-y)/(next-x),constant=y-slope*x
+  if(!points.every(([n,target])=>logicEqual(n*slope+constant,target)))
+    throw Error("The examples do not agree on a linear rule. Supply the formula.")
+  return ["+",["*",inputs[0],slope],constant]
+}
+function logicTrials({plan,checks}){
+  return checks.map(({values,sequence,expected})=>{
+    const step=logicEngine(plan)
+    try{
+      let actual=step(values)
+      for(const action of sequence)actual=step(values,action)
+      return {actual,pass:expected.every((v,i)=>logicEqual(v,actual[i]))}
+    }catch(e){return {pass:false,error:e.message}}
+  })
+}
+function logicRepair(build){
+  const results=logicTrials(build)
+  if(results.every(t=>t.pass)||build.inferred)return {results}
+  // Keep tests, data sources and variable references immutable. Search one local operator edit.
+  const groups=[["+","-","*","/","%"],["min","max"],["ceil","floor","round"],["<","<=",">",">=","===","!=="]]
+  const plan=JSON.parse(JSON.stringify(build.plan)),hits=[]
+  const work=build.checks.reduce((n,c)=>n+1+c.sequence.length*2,0)*JSON.stringify(plan.steps).length
+  if(work>50000)return {results,reason:"Automatic repair would be too expensive. Split the task or correct the failing rule manually."}
+  let tried=0
+  const visit=(node,label)=>{
+    if(!Array.isArray(node)||hits.length>1||tried>=160)return
+    const old=node[0]
+    for(const op of groups.find(g=>g.includes(old))||[]){
+      if(op===old)continue
+      if(++tried>160)break
+      node[0]=op
+      if(logicTrials({...build,plan}).every(t=>t.pass))hits.push({plan:JSON.parse(JSON.stringify(plan)),change:label+" · "+old+" → "+op})
+      node[0]=old
+      if(hits.length>1)break
+    }
+    for(const child of node.slice(1))visit(child,label)
+  }
+  for(const [k,expr] of plan.steps)visit(expr,k)
+  for(const [k,,expr] of plan.events)visit(expr,k)
+  if(tried>=160)return {results,reason:"Repair search limit reached. Split the rules into smaller steps."}
+  if(hits.length!==1)return {results,reason:hits.length?"Multiple fixes fit. Add a distinguishing example.":"No single operator correction passed every example."}
+  return {results,proposal:hits[0]}
+}
+function describeLogic(build){
+  function fmt(e){
+    if(!Array.isArray(e))return String(e)
+    const [op,...children]=e,a=children.map(fmt)
+    if(op==="if")return "("+a[0]+" ? "+a[1]+" : "+a[2]+")"
+    return /^[a-z]+$/.test(op)?op+"("+a.join(", ")+")":"("+a.join(" "+op+" ")+")"
+  }
+  const p=build.plan
+  return [p.title,"Inputs: "+(p.inputs.join(", ")||"none"),
+    ...build.sources.map(([n,f])=>"Reference line "+f.line+" · "+n+" = "+f.value),
+    ...p.initial.map(([n,v])=>"Start "+n+" = "+v),
+    ...p.steps.map(([n,e])=>n+" = "+fmt(e)),
+    ...p.events.map(([a,n,e])=>a+" → "+n+" = "+fmt(e)),
+    "Outputs: "+p.outputs.join(", ")].join("\n")
+}
+
+// Construct all user-facing strings as text nodes, even in the standalone file.
+function mountLogic(root,plan,engine){
+  root.replaceChildren()
+  const add=(tag,text)=>{
+    const node=document.createElement(tag)
+    node.textContent=text
+    root.append(node)
+    return node
+  }
+  add("small","AKAI   /   LOCAL APP")
+  add("h1",plan.title)
+  const inputs=plan.inputs.map(key=>{
+    const label=add("label",key)
+    const field=document.createElement("input")
+    field.type="number";field.step="any";field.required=true;field.autocomplete="off"
+    label.append(field)
+    return field
+  })
+  let step=engine(plan)
+  function show(action){
+    try{
+      const values=inputs.map(input=>{
+        if(!input.value.trim()||!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>1e12)throw Error("Enter all inputs, up to one trillion.")
+        return input.valueAsNumber
+      })
+      const result=step(values,action)
+      outputs.forEach((node,i)=>node.value=String(result[i]))
+      message.textContent=""
+    }catch(e){outputs.forEach(n=>n.value="");message.textContent=e.message}
+  }
+  if(inputs.length)add("button","Calculate").onclick=()=>show()
+  for(const [key] of plan.events){
+    const button=add("button",key)
+    button.onclick=()=>show(key)
+  }
+  const message=add("p","")
+  message.setAttribute("role","status")
+  const outputs=plan.outputs.map(key=>{
+    const label=add("label",key)
+    const out=document.createElement("output");label.append(out);return out
+  })
+  for(const field of inputs){
+    field.oninput=()=>{outputs.forEach(n=>n.value="");message.textContent=""}
+    field.onkeydown=e=>{if(e.key==="Enter")show()}
+  }
+  const reset=()=>{
+    step=engine(plan)
+    inputs.forEach(n=>n.value="")
+    outputs.forEach(n=>n.value="")
+    message.textContent=""
+    if(!inputs.length)show()
+  }
+  add("button","Reset").onclick=reset
+  reset()
+}
+function logicHTML(plan){
+  const model=JSON.stringify(plan).replaceAll("<","\\u003c")
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Local app</title><style>
+*{box-sizing:border-box}body{margin:0;padding:6vh 4vw;background:#f4f5ef;color:#151912;font:16px/1.5 system-ui}
+main{max-width:580px;margin:auto;background:#fff;border:1px solid #d9dece;padding:clamp(16px,5vw,38px);border-radius:26px;box-shadow:0 14px 42px #17191910;overflow-wrap:anywhere}
+h1{margin:8px 0 22px;line-height:1.16;letter-spacing:-.04em}small{font-weight:750;letter-spacing:.14em}
+label{display:block;margin:14px 0;font-weight:600}input,output,button{font:inherit;padding:12px 16px;max-width:100%;border-radius:14px}
+input,output{display:block;margin-top:5px;width:100%;border:1px solid #a9b29e;background:transparent;color:inherit}
+output{border:none;background:#eff5d8;color:#182010;font-size:22px;min-height:56px;font-variant-numeric:tabular-nums}
+button{margin:6px 6px 0 0;border:0;background:#ceee19;color:#141709;font-weight:700;cursor:pointer}
+button:last-child{background:#20241d;color:white}button:hover{filter:brightness(.92)}:focus-visible{outline:3px solid #62810d;outline-offset:2px}
+@media(prefers-color-scheme:dark){body{background:#141414;color:#eee}main{background:#222;border-color:#555}button,output{background:#eee;color:#111}button:last-child{background:#444}}
+</style><main></main><script type="application/json" id="model">${model}</script><script>
+${logicEngine.toString()}
+${mountLogic.toString()}
+const plan=JSON.parse(document.getElementById("model").textContent)
+document.title=plan.title
+mountLogic(document.querySelector("main"),plan,logicEngine)
+</script></html>`
+}
+
+// Exercise the rendered controls as well as the underlying formulas. This detached
+// root contains only nodes created by mountLogic, never imported HTML or scripts.
+function replayLogic(build){
+  const root=document.createElement("div")
+  mountLogic(root,build.plan,logicEngine)
+  const inputs=[...root.querySelectorAll("input")],buttons=[...root.querySelectorAll("button")]
+  const outputs=[...root.querySelectorAll("output")]
+  if(outputs.length!==build.plan.outputs.length||inputs.length!==build.plan.inputs.length)return false
+  for(const {values,sequence,expected} of build.checks){
+    buttons.at(-1).click()
+    inputs.forEach((field,i)=>{field.value=String(values[i]);field.dispatchEvent(new Event("input"))})
+    if(values.length)buttons[0].click()
+    for(const key of sequence){
+      const index=build.plan.events.findIndex(row=>row[0]===key)
+      if(index<0)return false
+      buttons[index+Number(values.length>0)].click()
+    }
+    if(!outputs.every((out,i)=>out.value!==""&&logicEqual(Number(out.value),expected[i])))return false
+  }
+  return true
+}
+
+function createLogicPanel(el){
+  const brief=el("logicBrief"),guide=el("logicGuide"),file=el("logicFile")
+  const preview=el("logicPreview"),status=el("logicStatus"),accept=el("logicAccept")
+  const apply=el("logicApply"),save=el("logicSave"),run=el("logicRun")
+  let revision=0,timer,expires=0,ready=null,proposal=null
+  function invalidate(){
+    revision++
+    ready=proposal=null
+    preview.replaceChildren()
+    status.textContent=el("logicPlan").textContent=el("logicTests").textContent=""
+    el("logicReview").hidden=preview.hidden=apply.hidden=el("logicAcceptRow").hidden=true
+    accept.checked=false;save.disabled=true;run.disabled=false
+  }
+  function reset(){
+    clearTimeout(timer);expires=0
+    brief.value=guide.value=file.value=""
+    invalidate()
+  }
+  function expired(){
+    if(expires&&Date.now()>=expires){reset();status.textContent="Temporary rules and reference cleared.";return true}
+    return false
+  }
+  function touch(){
+    clearTimeout(timer)
+    expires=Date.now()+900000
+    timer=setTimeout(expired,900001)
+  }
+  function edit(){invalidate();touch()}
+  brief.oninput=guide.oninput=edit
+  file.onchange=async()=>{
+    const input=file.files?.[0]
+    if(!input)return
+    edit()
+    const token=revision
+    file.value=""
+    guide.value=""
+    if(input.size>20000||!input.name.toLowerCase().endsWith(".txt")){status.textContent="Choose a .txt file up to 20,000 bytes.";return}
+    run.disabled=true
+    try{
+      const text=await input.text()
+      if(token!==revision||expired())return
+      if(text.includes("\0"))throw Error()
+      guide.value=text
+      status.textContent="Reference loaded locally. Check the values before building."
+    }catch{if(token===revision)status.textContent="Could not read plain text."}
+    finally{if(token===revision)run.disabled=false}
+  }
+  function review(build,corrected=""){
+    const {results,proposal:fix,reason}=logicRepair(build)
+    const passed=results.filter(r=>r.pass).length
+    el("logicReview").hidden=false
+    el("logicPlan").textContent=describeLogic(build)+(build.inferred?"\nInferred from your examples. Other formulas could also fit.":"")
+    el("logicTests").textContent=results.map((r,i)=>"Test "+(i+1)+" · "+(r.pass?"Passed":r.error||"expected "+build.checks[i].expected.join(", ")+", got "+r.actual.join(", "))).join("\n")
+    status.textContent=(corrected?"Applied "+corrected+". ":"")+passed+" of "+results.length+" examples passed. "
+    if(passed!==results.length){
+      if(fix){
+        proposal={build:{...build,plan:fix.plan},change:fix.change}
+        status.textContent+="Proposed change: "+fix.change+". Only this draft will change."
+        apply.hidden=false
+        el("logicPlan").textContent+="\n\nProposed rules\n"+describeLogic(proposal.build)
+      }else status.textContent+=reason||"Check the supplied examples."
+      return
+    }
+    if(!replayLogic(build)){
+      status.textContent="The controls did not reproduce the examples. Download blocked."
+      return
+    }
+    mountLogic(preview,build.plan,logicEngine)
+    preview.hidden=el("logicAcceptRow").hidden=false
+    ready=build
+    status.textContent+="Control replay passed. Try other values below."
+  }
+  run.onclick=()=>{
+    if(run.disabled||expired())return
+    edit()
+    try{review(compileLogic(brief.value,guide.value))}
+    catch(e){invalidate();status.textContent=e.message}
+  }
+  apply.onclick=()=>{
+    if(!proposal||expired())return
+    const {build,change}=proposal
+    edit();review(build,change)
+  }
+  accept.onchange=()=>{save.disabled=expired()||!ready||!accept.checked}
+  save.onclick=()=>{
+    if(expired()||!ready||!accept.checked||!logicTrials(ready).every(t=>t.pass))return
+    if(!replayLogic(ready)){
+      invalidate();status.textContent="Control replay failed. Rebuild before export.";return
+    }
+    const url=URL.createObjectURL(new Blob([logicHTML(ready.plan)],{type:"text/html;charset=utf-8"}))
+    const link=document.createElement("a")
+    link.href=url;link.download="AKAI-local-app.html";link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+  el("logicClear").onclick=reset
+  for(const event of ["input","click"])preview.addEventListener(event,()=>{if(ready&&!expired())touch()})
+  window.addEventListener("focus",expired)
+  window.addEventListener("pagehide",reset)
+  function fromChat(text){
+    if(brief.value||guide.value||file.files?.length||run.disabled)return false
+    brief.value=text
+    edit()
+    run.onclick()
+    return true
+  }
+  return {fromChat,reset,get dirty(){return !!(brief.value||guide.value)}}
+}

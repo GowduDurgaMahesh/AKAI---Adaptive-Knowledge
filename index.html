@@ -541,6 +541,10 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
    #studio #side{clip-path:inset(0 0 0 100%)}
  }
 }
+#logicPanel pre,#logicPanel .output{white-space:pre-wrap;overflow-wrap:anywhere}
+#logicPanel pre,#logicPreview{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
+#logicPanel input:not([type=checkbox]),#logicPanel output{display:block;width:100%;max-width:100%;padding:10px;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+#logicPanel .stack{min-width:0;overflow-wrap:anywhere}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -708,6 +712,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 </section>
 <div id="chatPane" class="stack">
 <div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
+<button id="localRules" hidden>Build from examples · Local</button>
 <button id="localGame" hidden>Build local Ludo · No AI request</button>
 <div id="history" role="log" aria-label="Conversation"></div>
 <div id="quick" role="group" aria-label="Project shortcuts">
@@ -944,6 +949,42 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <section class="stack" id="codePane" hidden>
 <section class="taskCard stack" tabindex="-1" hidden id="codeHandoff"></section>
 <h2>Coding workspace</h2>
+<details id="logicPanel" class="taskCard">
+<summary>Build from rules and examples · Local</summary>
+<div class="stack">
+<p>Describe a calculation or a tool with buttons. Give it a name on the first line, then one rule per line. Nothing here goes to AI or cloud storage.</p>
+<details><summary>Rule format and examples</summary>
+<p>Use names without spaces. Show results in the order you want them tested. Use +, -, *, /, %, min, max, abs, ceil, floor, round and comparisons such as x &gt; 0 ? x : 0. Write a question mark to infer a linear formula with one input, or a basic operation with two inputs. Use at least three examples.</p>
+<pre>Build an app called Area. Ask for width and height. Infer area from examples. For 2,3 expect 6. For 3,5 expect 15. For 4,2 expect 8.</pre>
+<pre>Paint estimate
+Inputs: area, coverage
+Show cans = ceil(area / coverage)
+Test 20, 10 -> 2
+Test 21, 10 -> 3</pre>
+<pre>Lap counter
+Start laps = 0
+On next: laps = laps + 1
+Show total = laps
+Test - | next -> 1
+Test - | next next -> 2</pre>
+<p>Each test starts fresh. Put button names after | in the order you would press them. A dash means no inputs. Include an example for every button.</p>
+</details>
+<label>App rules<textarea id="logicBrief" maxlength="4000" rows="8" autocomplete="off" spellcheck="false" placeholder="Name your app, then add inputs, rules and tests"></textarea></label>
+<label>Optional task reference · plain text<input type="file" id="logicFile" accept=".txt,text/plain"></label>
+<label>Reference values<textarea id="logicGuide" maxlength="20000" rows="3" autocomplete="off" placeholder="One per line, e.g. coverage = 10"></textarea></label>
+<small>Only matching named numbers enter your app. Inspect these values before downloading. Local drafts clear after 15 minutes of inactivity, on New chat or when you leave the page.</small>
+<div class="row"><button class="primary" id="logicRun">Build and test</button><button id="logicClear">Clear local draft</button></div>
+<strong id="logicStatus" role="status"></strong>
+<div class="stack" id="logicReview" hidden>
+<div id="logicPlan" class="output"></div>
+<div id="logicTests" class="output"></div>
+<button id="logicApply" hidden>Apply proposed correction and retest</button>
+<div id="logicPreview" class="stack" hidden></div>
+<label id="logicAcceptRow" hidden><input type="checkbox" id="logicAccept"> I reviewed the rules and exported values. These examples cover the behavior I need.</label>
+<button class="primary" id="logicSave" disabled>Download offline HTML</button>
+</div>
+</div></details>
+
 <details class="taskCard" id="trackerPanel"><summary>Build a tracker from a brief</summary>
 <div class="stack">
 <p class="sub">Create a local app with an overview, searchable records, details and an editor. Try a task list, expense tracker or inventory, or specify your own fields. This draft stays separate from the project workflow.</p>
@@ -1125,4 +1166,4 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=8"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=5"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=3"></script><script src="./runtime.js?v=8"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./check.js?v=41"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=8"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=5"></script><script src="./privacy.js?v=4"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=3"></script><script src="./runtime.js?v=8"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=1"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=3"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=2"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=1"></script><script src="./check.js?v=42"></script><script src="./chat-shell.js?v=4"></script></body></html>
