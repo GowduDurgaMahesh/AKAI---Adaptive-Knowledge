@@ -95,6 +95,9 @@ function publicRepo(name,ref){
 }
 async function publicGitJSON(url,max,signal){
   const response=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error"})
+  return boundedGitJSON(response,max)
+}
+async function boundedGitJSON(response,max){
   if(!response.ok||Number(response.headers.get("content-length"))>max)throw Error()
   const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true})
   let bytes=0,text=""
@@ -153,9 +156,23 @@ function readProjectReference(provider,source){
   }
   return {summary,names,accent}
 }
+function reviewTree(data){
+  const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
+  const count=re=>files.filter(x=>re.test(x.path)).length
+  const ui=count(/\.(css|html|tsx|jsx|vue)$/i),tests=count(/(^|\/)(__tests__|tests?)\/|[.-](spec|test)\.|_test\.go$/i)
+  const sql=count(/\.sql$/i),rust=count(/\.rs$/i),js=count(/\.[jt]sx?$/i)
+  return [data.truncated?"Partial repository scan":"Repository scan",
+    files.length+" files · "+ui+" UI candidates · "+js+" JS/TS · "+rust+" Rust · "+sql+" SQL · "+tests+" possible test files",
+    "Based on file names only. Execution and deployment unverified.",
+    "Suggested review · "+[ui?"Check a UI file before adapting the design.":"Identify the entry screen.",sql?"Compare schema with the database plan.":"",tests?"Run relevant tests before changes.":"Look for missing test coverage."].filter(Boolean).join(" ")].join("\n")
+}
 function createConnections(el,api){
   const select=el("provider"),file=el("providerFile"),repo=el("repoName"),ref=el("repoRef"),path=el("repoPath"),result=el("providerResult")
   const refs=new Map()
+  const owned=el("owned"),report=el("repoReport"),hint=el("accountHint").textContent
+  let page=0,more=false
+  function clearList(){page=0;more=false;owned.replaceChildren()}
+  function clearScan(){report.textContent="";report.hidden=true;tree=[];path.replaceChildren()}
   let epoch=0,controller,tree=[],waiting=false
   const provider=()=>select.value||"GitHub"
   function cancel(){
@@ -167,25 +184,60 @@ function createConnections(el,api){
     el("providerLink").href=spec[0];file.accept=spec[2]
     el("repoFields").hidden=key!=="GitHub"
     el("repoChoice").hidden=!tree.length
+    const unavailable=!api.canList(),busy=waiting||api.locked()
+    el("accountHint").textContent=unavailable?"GitHub list unavailable. Sign in again or enter a public URL below.":hint
+    el("mine").disabled=busy||unavailable
+    el("mineBox").hidden=!page
+    owned.disabled=busy
+    el("olderRepos").disabled=busy||!more||unavailable
+    el("newerRepos").disabled=busy||page<=1||unavailable
     el("applyReference").hidden=!entry||spec[3]!=="design"
     el("inspectReference").hidden=!entry||spec[3]==="design"
     el("inspectReference").textContent=key==="Supabase"?"Review database schema":"Open delivery"
-    el("removeProvider").disabled=!entry&&!tree.length&&!waiting
+    el("removeProvider").disabled=!entry&&!tree.length&&!waiting&&!page&&!repo.value&&!report.textContent
     for(const id of ["repoBrowse","repoFetch","providerFile","repoPath","applyReference","inspectReference"])el(id).disabled=waiting||api.locked()
     result.textContent=[message,entry?entry.label+"\n"+entry.summary:""].filter(Boolean).join("\n")
     el("linkedList").textContent=refs.size?"Local references · "+[...refs.keys()].join(", "):"No references loaded"
   }
   function reset(){
-    cancel();refs.clear();tree=[];path.replaceChildren()
+    cancel();refs.clear();clearScan();clearList()
     repo.value=ref.value=file.value="";select.value="GitHub";sync()
   }
-  function invalidate(){cancel();tree=[];path.replaceChildren();sync()}
-  repo.oninput=ref.oninput=invalidate
-  select.onchange=()=>{file.value="";invalidate()}
-  el("removeProvider").onclick=()=>{
-    refs.delete(provider());repo.value=ref.value=file.value="";invalidate();api.changed()
+  function invalidate(){cancel();clearScan();sync()}
+  function list(n){
+    if(!api.canList())return
+    return load(async signal=>{
+      const rows=await api.ownedRepos(n,signal)
+      if(!Array.isArray(rows))throw Error()
+      const options=[]
+      for(const r of rows){
+        if(r?.private!==false||r.visibility!=="public"||typeof r.full_name!=="string")continue
+        try{if(publicRepo(r.full_name,"").repo===r.full_name)options.push(r.full_name)}catch{}
+      }
+      return {options,n,more:rows.length===30}
+    },true)
   }
-  async function load(work){
+  el("mine").onclick=()=>list(1)
+  el("olderRepos").onclick=()=>list(page+1)
+  el("newerRepos").onclick=()=>list(page-1)
+  function changeTarget(){
+    const previous=refs.get("GitHub")
+    if(previous?.remote)refs.delete("GitHub")
+    const changed=previous?.remote||report.textContent
+    invalidate()
+    if(changed)api.changed()
+  }
+  owned.onchange=()=>{
+    if(!owned.value)return
+    repo.value=owned.value;ref.value="";changeTarget()
+  }
+  repo.oninput=()=>{owned.value="";changeTarget()}
+  ref.oninput=changeTarget
+  select.onchange=()=>{file.value="";clearList();invalidate()}
+  el("removeProvider").onclick=()=>{
+    refs.delete(provider());clearList();repo.value=ref.value=file.value="";invalidate();api.changed()
+  }
+  async function load(work,listing=false){
     if(waiting||api.locked())return
     cancel()
     const id=epoch,key=provider()
@@ -194,18 +246,24 @@ function createConnections(el,api){
       controller=new AbortController()
       const data=await work(AbortSignal.any([controller.signal,AbortSignal.timeout(18000)]))
       if(epoch!==id)return
-      if(data.tree){
+      if(data.options){
+        page=data.n;more=data.more
+        owned.replaceChildren(new Option("Select a repository",""))
+        for(const name of data.options)owned.add(new Option(name,name))
+        sync("Page "+page+" · "+data.options.length+" public repositories")
+      }else if(data.tree){
+        report.textContent=data.report;report.hidden=false
         tree=data.tree
         path.replaceChildren()
         tree.forEach((item,i)=>path.add(new Option(item.path,String(i))))
-        sync(data.note)
+        sync(data.note);api.changed()
       }else{
         const parsed=readProjectReference(key,data.text)
-        refs.set(key,{...parsed,label:data.label})
+        refs.set(key,{...parsed,label:data.label,remote:!!data.remote})
         sync("Reference loaded locally.");api.changed()
       }
     }catch{
-      if(epoch===id)sync("Could not load this reference. Check the format, size, public access and revision. Any previous reference is unchanged.")
+      if(epoch===id)sync(listing?"GitHub list unavailable. Try signing in again or use a public URL.":"Could not load this reference. Check the format, size, public access and revision. Any previous reference is unchanged.")
     }finally{
       if(epoch===id){waiting=false;controller=null;sync(result.textContent.split("\n")[0])}
     }
@@ -214,8 +272,7 @@ function createConnections(el,api){
     const {base,revision}=publicRepo(repo.value,ref.value)
     const data=await publicGitJSON(base+"trees/"+encodeURIComponent(revision)+"?recursive=1",4000000,signal)
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
-    if(!items.length)throw Error()
-    return {tree:items.slice(0,200),note:(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
+    return {tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
   el("repoFetch").onclick=()=>load(async signal=>{
     const {base,repo:name}=publicRepo(repo.value,ref.value),item=tree[Number(path.value)]
@@ -223,7 +280,7 @@ function createConnections(el,api){
     if(data.sha!==item.sha||data.encoding!=="base64"||data.size!==item.size)throw Error()
     const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0))
     if(bytes.length!==item.size)throw Error()
-    return {text:new TextDecoder("utf-8",{fatal:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
+    return {remote:true,text:new TextDecoder("utf-8",{fatal:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
   })
   file.onchange=()=>{
     const input=file.files?.[0];file.value=""
@@ -246,5 +303,5 @@ function createConnections(el,api){
   }
   el("inspectReference").onclick=()=>{if(!api.locked())api.open(referenceProviders[provider()][3])}
   sync()
-  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [...refs].map(([k,v])=>k+" · "+v.summary).join("\n")}}
+  return {reset,refresh:()=>sync(),get dirty(){return !!(refs.size||repo.value||waiting||page)},forProvider:key=>refs.get(key)?.summary||"",get summary(){return [report.textContent,...[...refs].map(([k,v])=>k+" · "+v.summary)].filter(Boolean).join("\n")}}
 }
