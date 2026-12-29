@@ -2,11 +2,13 @@
 importScripts("./acorn.min.js?v=1")
 const scalar=x=>x===null||typeof x==="boolean"||Number.isFinite(x)||typeof x==="string"&&x.length<=256
 function requireForm(ok){if(!ok)throw Error("Unsupported syntax. Use a pure solve(data) with simple expressions, an array filter or a single counting loop.")}
-function buildSolve(source){
+function buildSolve(source,repository=false){
   requireForm(typeof source==="string"&&source.length<=12000)
   const body=acorn.parse(source,{ecmaVersion:2023}).body,fn=body[0],guards=[]
-  requireForm(body.length===1&&fn.type==="FunctionDeclaration"&&fn.id.name==="solve"&&!fn.async&&!fn.generator&&fn.params.length===1&&fn.params[0].type==="Identifier"&&fn.params[0].name==="data")
-  const names=new Set(["data"])
+  requireForm(body.length===1&&fn.type==="FunctionDeclaration"&&fn.id&&!fn.async&&!fn.generator&&fn.params.length===1&&fn.params[0].type==="Identifier")
+  const parameter=fn.params[0].name
+  requireForm(repository?!["Number","Array","arguments","eval"].includes(parameter)&&!["Number","Array"].includes(fn.id.name):fn.id.name==="solve"&&parameter==="data")
+  const names=new Set([parameter])
   const ops=new Map([["===", (a,b)=>a===b],["!==",(a,b)=>a!==b],["<",(a,b)=>a<b],["<=",(a,b)=>a<=b],[">",(a,b)=>a>b],[">=",(a,b)=>a>=b],["+",(a,b)=>a+b],["-",(a,b)=>a-b],["*",(a,b)=>a*b],["%",(a,b)=>a%b],["/",(a,b)=>a/b]])
   const id=(n,name)=>n?.type==="Identifier"&&n.name===name
   const member=(n,k)=>n?.type==="MemberExpression"&&!n.computed&&id(n.property,k)
@@ -45,14 +47,14 @@ function buildSolve(source){
         if(member(c,k))return env=>Number[k](arg(env))
     }
     if(member(n,"length")){
-      if(id(n.object,"data"))return env=>env.get("data").length
+      if(id(n.object,parameter))return env=>env.get(parameter).length
       const call=n.object
-      requireForm(depth<=2&&call.type==="CallExpression"&&member(call.callee,"filter")&&id(call.callee.object,"data")&&call.arguments.length===1)
+      requireForm(depth<=2&&call.type==="CallExpression"&&member(call.callee,"filter")&&id(call.callee.object,parameter)&&call.arguments.length===1)
       const arrow=call.arguments[0]
       requireForm(arrow.type==="ArrowFunctionExpression"&&!arrow.async&&arrow.params.length===1)
       const key=declare(arrow.params[0]),predicate=sub(arrow.body)
       names.delete(key)
-      return env=>env.get("data").filter(x=>predicate(env.set(key,x))).length
+      return env=>env.get(parameter).filter(x=>predicate(env.set(key,x))).length
     }
     requireForm(false)
   }
@@ -78,14 +80,14 @@ function buildSolve(source){
     const lines=s.body?.type==="BlockStatement"?s.body.body.slice():[s.body]
     let item
     if(s.type==="ForOfStatement"){
-      requireForm(!s.await&&id(s.right,"data")&&["let","const","var"].includes(s.left.kind))
+      requireForm(!s.await&&id(s.right,parameter)&&["let","const","var"].includes(s.left.kind))
       item=declare(variable(s.left).id)
     }else{
       requireForm(s.type==="ForStatement"&&s.init?.kind!=="const")
       const i=variable(s.init),index=declare(i.id)
-      requireForm(i.init?.value===0&&s.test?.operator==="<"&&id(s.test.left,index)&&member(s.test.right,"length")&&id(s.test.right.object,"data")&&s.update?.operator==="++"&&id(s.update.argument,index))
+      requireForm(i.init?.value===0&&s.test?.operator==="<"&&id(s.test.left,index)&&member(s.test.right,"length")&&id(s.test.right.object,parameter)&&s.update?.operator==="++"&&id(s.update.argument,index))
       const local=variable(lines.shift())
-      requireForm(local.init?.type==="MemberExpression"&&local.init.computed&&id(local.init.object,"data")&&id(local.init.property,index))
+      requireForm(local.init?.type==="MemberExpression"&&local.init.computed&&id(local.init.object,parameter)&&id(local.init.property,index))
       item=declare(local.id)
       names.delete(index)
     }
@@ -95,7 +97,7 @@ function buildSolve(source){
     const test=expr(branch.test)
     names.delete(item)
     loop=env=>{
-      const data=env.get("data")
+      const data=env.get(parameter)
       if(!Array.isArray(data))throw Error()
       env.set(key,0)
       for(const x of data)if(test(env.set(item,x)))env.set(key,env.get(key)+1)
@@ -103,13 +105,13 @@ function buildSolve(source){
   }
   const output=expr(ret.argument)
   return {guards,run(data){
-    const env=new Map([["data",data]])
+    const env=new Map([[parameter,data]])
     if(early?.test(env))return early.value(env)
     if(loop)loop(env)
     return output(env)
   }}
 }
-function compareSolve(source,cases){
+function compareSolve(source,cases,repository=false){
   if(!Array.isArray(cases)||!cases.length||cases.length>32||cases.some(c=>!c||!scalar(c.expected)||!(scalar(c.input)||Array.isArray(c.input)&&c.input.length<=128&&c.input.every(scalar))))
     throw Error("Use 1–32 cases. Inputs must be scalars or flat arrays of up to 128 scalars. Expected results must be scalars. Strings may contain up to 256 characters.")
   function test(program){
@@ -121,7 +123,8 @@ function compareSolve(source,cases){
       }catch{return {error:true,expected,ok:false}}
     })
   }
-  const program=buildSolve(source),rows=test(program)
+  const program=buildSolve(source,repository),rows=test(program)
+  if(repository)return {rows}
   const result={rows}
   const fractional=rows.some((r,i)=>!r.ok&&Array.isArray(cases[i].input)&&cases[i].input.some(v=>Number.isFinite(v)&&!Number.isInteger(v)))
   if(fractional&&program.guards.length===1){
@@ -173,8 +176,15 @@ function auditFetchDrafts(inputs){
 }
 self.onmessage=({data})=>{
   try{
+    if(data.mode==="repository"){
+      const cases=JSON.parse(data.cases)
+      const {rows}=compareSolve(data.source,cases,true)
+      const before=data.source===data.original?null:compareSolve(data.original,cases,true).rows
+      return self.postMessage({rows,before})
+    }
     if(data.mode==="fetch-audit")return self.postMessage(auditFetchDrafts(data.sources))
     self.postMessage(compareSolve(data.source,JSON.parse(data.cases)))
   }
-  catch(e){self.postMessage({error:e instanceof SyntaxError?"Check JavaScript or JSON syntax.":e.message||"Unsupported function."})}
+  catch(e){if(data.mode==="repository"&&e.message?.startsWith("Unsupported syntax"))return self.postMessage({error:"Unsupported function. Use simple expressions, array filters or a counting loop without outside dependencies."})
+    self.postMessage({error:e instanceof SyntaxError?"Check JavaScript or JSON syntax.":e.message||"Unsupported function."})}
 }

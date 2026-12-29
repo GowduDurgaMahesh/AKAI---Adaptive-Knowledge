@@ -9,12 +9,12 @@ try{
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
     const errors=[],external=[],lists=[],reads=[]
     const files=[
-      ["src/main.js",'import {go} from "./helper"; import "missing-lib"; import "./HELPER.js"; if(typeof go==="Function")go(); [1,2].lenght; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
+      ["src/main.js",'import {go} from "./helper"; import "missing-lib"; import "./HELPER.js"; if(typeof go==="function")go(); [1,2].lenght; fetch("/unused"); globalThis.unwanted=true; throw new Error("Not implemented")'],
       ["package.json",'{"dependencies":{"demo":"1.0"},"scripts":{"start":"fixtureSecret"}}'],
       ["src/main.rs","mod auth; fn main(){todo!()}"],
       ["Cargo.toml","[dependencies]\nserde = '1'"],
       ["src/ui.tsx",'import React from "react"; const a: number=1'],
-      ["src/helper.js","export function go(){}"],
+      ["src/helper.js",'export function go(value){return typeof value==="Number"} export function remote(x){return fetch(x)}' ],
       ["src/auth.rs","// not selected"]
     ].map(([path,body],i)=>({path,body:Buffer.from(body),sha:String(i+1).repeat(40)}))
     page.on("dialog",d=>d.accept())
@@ -114,6 +114,30 @@ try{
     assert.deepEqual(reads,files.slice(0,6).map(f=>f.path))
     assert.equal(await page.evaluate(()=>window.unwanted),undefined)
     assert(!/missing-lib/.test(await page.textContent("#review")))
+    assert.equal(await page.locator("#repoFunction option").count(),2)
+    const cases=JSON.stringify([{input:4,expected:true},{input:"privateFixture",expected:false},{input:0,expected:false}])
+    await page.fill("#repoCases",cases)
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("2/3 passed"))
+    assert(!/privateFixture/.test(await page.textContent("#review")))
+    const candidates=await page.locator("#fixChoice option").allTextContents()
+    await page.selectOption("#fixChoice",{index:candidates.findIndex(s=>s.includes("Number"))})
+    await page.check("#fixApproval")
+    await page.click("#fixApply")
+    assert.match(await page.textContent("#repoTestResult"),/Source changed/)
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("Regression"))
+    assert.match(await page.textContent("#repoTestResult"),/1. Fixed/)
+    await page.click("#fixUndo")
+    assert(!/Regression/.test(await page.textContent("#repoTestResult")))
+    await page.selectOption("#repoFunction","1")
+    assert.equal(await page.inputValue("#repoCases"),"")
+    await page.fill("#repoCases",cases)
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("Unsupported function"))
+    await page.click("#repoTestClear")
+    assert.equal(await page.textContent("#repoTestResult"),"")
+    await page.selectOption("#fixChoice",{index:0})
     assert.equal(await page.locator("#fixChoice option").count(),3)
     assert(await page.isDisabled("#fixApply"))
     await page.check("#fixApproval")

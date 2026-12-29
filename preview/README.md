@@ -684,3 +684,25 @@ Open Testing → Run flow test for a supported generated project. Standard form 
 The release check compares the exact ordered steps with the approved design. Missing, extra, duplicated or reordered checks invalidate the result. A failed step provides a debugging hint. Review any proposed rule change before accepting it. Editing the project invalidates the previous test.
 
 Run node preview/flow-browser-test.mjs with CHROMIUM set to a Chromium binary. Fictional browser fixtures cover normal flows and injected failures in summaries, history, persistence and fallback. This verifies the bundled generator and supported decisions with synthetic data. It does not execute imported repositories or verify real storage services, styling, custom scripts or external integrations.
+
+### Local function checks for public repositories
+
+In Connections → GitHub, analyze selected files and choose a named, top-level JavaScript function with one plain parameter. Up to 100 declarations of at most 12,000 characters are listed. Enter 1–32 fictional cases and select **Check cases**. For a function that doubles a number, try the following input.
+
+```json
+[{"input":2,"expected":4},{"input":0,"expected":0},{"input":-3,"expected":-6}]
+```
+
+A disposable worker interprets a restricted set of expressions, array filters and counting loops. The module is never loaded. Outside dependencies, arbitrary calls, classes and asynchronous functions are unsupported. The worker uses built-in Array and Number semantics. A result covers only the interpreted function and supplied cases. The app and its imports remain unverified.
+
+An applied edit clears stale results. Check again to compare original and local outputs per case. A regression means a previously passing case failed, even when totals match. Changing functions clears examples. The input and results stay outside chat context and project saves.
+
+### Remaining work for the application builder
+
+This checklist groups open capabilities. It is not a schedule or an estimate of hours.
+
+- [ ] Run an imported multi-file application in isolation and verify its real build, entry points and tests.
+- [ ] Diagnose and repair failures across files, then rerun the affected tests and check for regressions.
+- [ ] Connect external services with scoped permissions and revocation. Verify GitHub account access and move beyond local exports for Figma, Supabase, Cloudflare and AWS.
+- [ ] Verify a complete approved database and deployment workflow, including recovery from a failed release.
+- [ ] Evaluate the full coordinator workflow on unfamiliar fictional briefs with a live free model when authorized. Keep offline results separate.
