@@ -24,3 +24,28 @@ assert.deepEqual(suggestions('"Boolean" !== typeof v'),['"boolean"'])
 assert.deepEqual(suggestions('["x"].lenght'),["length"])
 assert.equal(suggestions("[]"+".lenght; [].lenght".repeat(70)).length,50)
 console.log("Source suggestion rules, ambiguous paths, incomplete trees, syntax fallback and edit limits passed")
+
+const check=runInNewContext(source+"\ncorrectionCheck",{acorn})
+function trial(text,files=[],partial=false){
+  const paths=new Set(files),edits=[]
+  review([{path:"src/demo.js",text}],paths,false,edits)
+  assert.equal(edits.length,1)
+  return check(edits[0],paths,partial)
+}
+for(const op of ["===","!==","==","!="]){
+  for(const kind of ["Number","String","Boolean","Undefined","Function","Symbol","BigInt","Object"]){
+    const result=trial('typeof x '+op+' "'+kind+'"')
+    assert(result.ok)
+    assert(result.text.includes("After 9/9"))
+  }
+}
+assert.match(trial('"Object" !== typeof v').text,/null · true → false/)
+assert.match(trial('["x",,3].lenght').text,/undefined → 3/)
+assert.match(trial('"😀".lenght').text,/undefined → 2/)
+assert.match(trial('[].lenght').text,/undefined → 0/)
+assert(!trial('[...items].lenght').ok)
+assert(trial(sample,["src/home.js"]).ok)
+assert(trial('import "./HOME"',["src/home/index.js"]).ok)
+assert(!trial(sample,["src/home.js"],true).ok)
+assert(!check({check:{kind:"length",string:false,size:2},before:"lenght",after:"len"},new Set(),false).ok)
+console.log("Before/after checks passed for all comparison operators, null, sparse arrays, Unicode, unresolved spreads and path evidence")

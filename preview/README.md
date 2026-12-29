@@ -670,3 +670,9 @@ Each suggestion shows the file, line, original token and replacement with surrou
 Selected file bodies remain in tab memory for editing. Download each changed file as plain text before switching repositories, changing selection, analyzing again or leaving the page. The download contains the complete edited file with a .txt suffix. No changes are written to GitHub. Local chat answers may retain earlier summaries until cleared.
 
 Run node preview/source-fixes-test.mjs for rule checks and node preview/project-chat-test.mjs for mobile and desktop approval, undo and download tests.
+
+### Check a correction before approval
+
+The comparison shows how many local examples match the stated expectation before and after a suggested change. For typeof checks, confirm the assumed type and comparison operator. Nine built-in values include null. Length checks use a synthetic value matching the parsed literal size plus three boundary examples. A spread with runtime-dependent length blocks approval. Import checks only verify the target path against the scanned file listing.
+
+AKAI checks the selected suggestion again before applying it, parses the edited file and refreshes the review. The latest five applied checks remain visible until undone or cleared with the review. The checks never run repository code, load modules or establish whole-app behavior.

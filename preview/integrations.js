@@ -166,6 +166,45 @@ function reviewTree(data){
     "Based on file names only. Execution and deployment unverified.",
     "Suggested review · "+[ui?"Check a UI file before adapting the design.":"Identify the entry screen.",sql?"Compare schema with the database plan.":"",tests?"Run relevant tests before changes.":"Look for missing test coverage."].filter(Boolean).join(" ")].join("\n")
 }
+// Only evaluate built-in examples and parsed literal metadata, never an imported expression.
+function correctionCheck(edit,paths,partial){
+  const c=edit.check
+  const skipped=reason=>({ok:false,text:"Unverified · "+reason})
+  function result(title,rows){
+    const before=rows.filter(r=>r.before===r.expected).length
+    const after=rows.filter(r=>r.after===r.expected).length
+    const ok=before<rows.length&&after===rows.length
+    const changed=rows.filter(r=>r.before!==r.expected||r.after!==r.expected)
+    return {ok,text:[title+" · "+(ok?"Improved":"Review required"),
+      "Before "+before+"/"+rows.length+" matched · After "+after+"/"+rows.length+" matched",
+      ...changed.slice(0,3).map(r=>r.name+" · "+r.before+" → "+r.after+" (expected "+r.expected+")")].join("\n")}
+  }
+  if(!c)return skipped("Missing check details.")
+  if(c.kind==="import"){
+    if(partial)return skipped("Repository listing is incomplete.")
+    const matches=spec=>paths.has(c.dir+spec.slice(2)+c.suffix)
+    return result("File path only · module loading untested",[{name:"Path exists",before:matches(c.spec),after:matches(edit.after.slice(1,-1)),expected:true}])
+  }
+  if(c.kind==="length"){
+    if(c.size===null)return skipped("Spread elements have a runtime-dependent length.")
+    const rows=[["Selected literal",c.size],["Empty",0],["Single item",1],["Three items",3]].map(([name,size])=>{
+      const value=c.string?"x".repeat(size):new Array(size)
+      return {name,before:value[edit.before],after:value[edit.after],expected:size}
+    })
+    return result("Length examples",rows)
+  }
+  if(c.kind==="type"){
+    const positive=c.op==="==="||c.op==="=="
+    const values=[["string",""],["number",0],["boolean",false],["object",{}],["object",null],["undefined",undefined],["symbol",Symbol()],["bigint",0n],["function",()=>{}]]
+    const rows=values.map(([name,value])=>{
+      const match=token=>(typeof value===token)===positive
+      return {name:value===null?"null":name,before:match(c.original),after:match(edit.after.slice(1,-1)),expected:(name===c.target)===positive}
+    })
+    return result("typeof examples · assumed intent "+c.op+" "+c.target,rows)
+  }
+  return skipped("Unsupported check.")
+}
+
 // Summarize selected blobs without evaluating them.
 function reviewSources(selected,paths,partial,edits){
   // Only offer literal edits from parsed syntax. Never rewrite comments or guess missing packages.
@@ -231,11 +270,11 @@ function reviewSources(selected,paths,partial,edits){
       try{ast=acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",locations:true,allowHashBang:true})}catch{}
       if(ast){
         roles.add("JavaScript")
-        function propose(node,after,why){
+        function propose(node,after,why,check){
           if(!edits||edits.length>=50||node.loc.start.line!==node.loc.end.line)return
           const before=text.slice(node.start,node.end)
           if(before===after||before.length>200)return
-          edits.push({path,start:node.start,end:node.end,line:node.loc.start.line,before,after,why})
+          edits.push({path,start:node.start,end:node.end,line:node.loc.start.line,before,after,why,check})
         }
         function checkImport(node){
           const spec=node?.value
@@ -248,7 +287,7 @@ function reviewSources(selected,paths,partial,edits){
           const target=folded.get(hits[0].toLowerCase())
           if(!target||!target.startsWith(dir)||!paths.has(target)||target.slice(original.length)!==hits[0].slice(original.length))return
           const quote=text[node.start]
-          propose(node,quote+"./"+target.slice(dir.length,original.length)+quote,"Match the letter case of "+target+" on case-sensitive systems.")
+          propose(node,quote+"./"+target.slice(dir.length,original.length)+quote,"Match the letter case of "+target+" on case-sensitive systems.",{kind:"import",spec,dir,suffix:target.slice(original.length)})
         }
         function inspect(node){
           if(node.source)checkImport(node.source)
@@ -259,13 +298,16 @@ function reviewSources(selected,paths,partial,edits){
               const name=value.value.toLowerCase()
               if(["string","number","boolean","object","function","undefined","symbol","bigint"].includes(name)){
                 const quote=text[value.start]
-                propose(value,quote+name+quote,"JavaScript typeof returns lowercase names. Confirm the intended comparison.")
+                propose(value,quote+name+quote,"JavaScript typeof returns lowercase names. Confirm the intended comparison.",{kind:"type",op:node.operator,original:value.value,target:name})
               }
             }
           }
           if(node.type==="MemberExpression"&&!node.computed&&node.property.name==="lenght"&&
              (node.object.type==="ArrayExpression"||typeof node.object.value==="string"))
-            propose(node.property,"length","Read the length of this array or string literal.")
+            propose(node.property,"length","Read the length of this array or string literal.",{
+              kind:"length",string:typeof node.object.value==="string",
+              size:node.object.type==="ArrayExpression"?(node.object.elements.some(e=>e?.type==="SpreadElement")?null:node.object.elements.length):node.object.value.length
+            })
         }
         const queue=[ast]
         while(queue.length){
@@ -332,14 +374,17 @@ function createConnections(el,api){
     working=[];proposals=[];undo=[]
     choice.replaceChildren();changedFile.replaceChildren()
     approval.checked=false;el("fixApply").disabled=true;el("fixPanel").hidden=true
-    for(const id of ["fixReason","fixBefore","fixAfter","fixStatus"])el(id).textContent=""
+    for(const id of ["fixReason","fixBefore","fixAfter","fixStatus","fixEvidence","fixHistory"])el(id).textContent=""
   }
   function previewEdit(){
     approval.checked=false;el("fixApply").disabled=true
     const edit=proposals[choice.selectedIndex]
     el("fixReview").hidden=!edit
-    for(const id of ["fixReason","fixBefore","fixAfter"])el(id).textContent=""
+    for(const id of ["fixReason","fixBefore","fixAfter","fixEvidence"])el(id).textContent=""
     if(!edit)return
+    const result=correctionCheck(edit,paths,partial)
+    el("fixEvidence").textContent=result.text
+    approval.disabled=!result.ok
     const text=working.find(f=>f.path===edit.path).text
     const left=text.slice(Math.max(0,edit.start-100),edit.start).split(/[\r\n]/).pop()
     const right=text.slice(edit.end,edit.end+100).split(/[\r\n]/)[0]
@@ -353,6 +398,8 @@ function createConnections(el,api){
     const files=[...new Set(undo.map(edit=>edit.path))]
     for(const path of files)changedFile.add(new Option(path,path))
     if(undo.length)changedFile.value=undo.at(-1).path
+    el("fixHistory").hidden=!undo.length
+    el("fixHistory").textContent=undo.length?"Latest applied checks · "+undo.length+" local edits\n"+undo.slice(-5).reverse().map(e=>e.path+" · L"+e.line+"\n"+e.evidence).join("\n\n"):""
     el("fixPanel").hidden=false;el("fixActions").hidden=!undo.length
     el("fixStatus").textContent=message+" "+(proposals.length?proposals.length+" suggestion(s) available.":"No supported automatic corrections found.")+" No code executed."
     previewEdit()
@@ -363,6 +410,8 @@ function createConnections(el,api){
     if(waiting||api.locked()||(!revert&&!approval.checked))return
     const edit=revert?undo.at(-1):proposals[choice.selectedIndex]
     if(!edit)return
+    const evidence=revert?null:correctionCheck(edit,paths,partial)
+    if(!revert&&!evidence.ok){previewEdit();return}
     const file=working.find(f=>f.path===edit.path)
     const [from,to]=revert?[edit.after,edit.before]:[edit.before,edit.after]
     if(!file||file.text.slice(edit.start,edit.start+from.length)!==from)return
@@ -371,9 +420,10 @@ function createConnections(el,api){
       acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",allowHashBang:true})
       const next=working.map(f=>f===file?{...f,text}:f),updates=[]
       const summary=reviewSources(next,paths,partial,updates)
-      if(revert)undo.pop();else undo.push(edit)
+      if(!revert&&updates.some(e=>e.path===edit.path&&e.start===edit.start))throw Error()
+      if(revert)undo.pop();else undo.push({...edit,evidence:evidence.text})
       working=next;proposals=updates
-      analysis.textContent=(undo.length?"Local copy · "+undo.length+" edits\n":"")+summary
+      analysis.textContent=(undo.length?"Local copy · "+undo.length+" edits · targeted checks passed · app untested\n":"")+summary
       showEdits((revert?"Undone":"Applied locally")+" · "+edit.path+" · syntax checked.")
       api.changed()
     }catch{previewEdit();el("fixStatus").textContent="Validation failed. Local copy unchanged."}
