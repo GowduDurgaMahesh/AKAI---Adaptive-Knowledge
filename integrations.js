@@ -166,8 +166,17 @@ function reviewTree(data){
     "Based on file names only. Execution and deployment unverified.",
     "Suggested review · "+[ui?"Check a UI file before adapting the design.":"Identify the entry screen.",sql?"Compare schema with the database plan.":"",tests?"Run relevant tests before changes.":"Look for missing test coverage."].filter(Boolean).join(" ")].join("\n")
 }
-// Summarize selected blobs without evaluating them or retaining their bodies.
-function reviewSources(selected,paths,partial){
+// Summarize selected blobs without evaluating them.
+function reviewSources(selected,paths,partial,edits){
+  // Only offer literal edits from parsed syntax. Never rewrite comments or guess missing packages.
+  const folded=new Map()
+  if(!partial&&edits){
+    for(const path of paths){
+      const key=path.toLowerCase()
+      folded.set(key,folded.has(key)?null:path)
+    }
+  }
+
   const results=[],packages=new Map(),extensions=["",".js",".jsx",".ts",".tsx",".mjs",".cjs",".json","/index.js","/index.ts","/index.tsx","/index.jsx"]
   for(const {path,text} of selected){
     if(text.includes("\0"))throw Error()
@@ -222,10 +231,47 @@ function reviewSources(selected,paths,partial){
       try{ast=acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",locations:true,allowHashBang:true})}catch{}
       if(ast){
         roles.add("JavaScript")
+        function propose(node,after,why){
+          if(!edits||edits.length>=50||node.loc.start.line!==node.loc.end.line)return
+          const before=text.slice(node.start,node.end)
+          if(before===after||before.length>200)return
+          edits.push({path,start:node.start,end:node.end,line:node.loc.start.line,before,after,why})
+        }
+        function checkImport(node){
+          const spec=node?.value
+          if(!edits||partial||typeof spec!=="string"||spec.length>180||!/^\.\/[a-zA-Z0-9_./-]+$/.test(spec)||spec.includes(".."))return
+          const original=dir+spec.slice(2)
+          const candidates=extensions.map(ext=>original+ext)
+          if(candidates.some(p=>paths.has(p)))return
+          const hits=candidates.filter(p=>folded.has(p.toLowerCase()))
+          if(hits.length!==1)return
+          const target=folded.get(hits[0].toLowerCase())
+          if(!target||!target.startsWith(dir)||!paths.has(target)||target.slice(original.length)!==hits[0].slice(original.length))return
+          const quote=text[node.start]
+          propose(node,quote+"./"+target.slice(dir.length,original.length)+quote,"Match the letter case of "+target+" on case-sensitive systems.")
+        }
+        function inspect(node){
+          if(node.source)checkImport(node.source)
+          if(node.type==="CallExpression"&&node.callee.name==="require")checkImport(node.arguments[0])
+          if(node.type==="BinaryExpression"&&["===","!==","==","!="].includes(node.operator)){
+            const [op,value]=node.left.operator==="typeof"?[node.left,node.right]:[node.right,node.left]
+            if(op.type==="UnaryExpression"&&op.operator==="typeof"&&value.type==="Literal"&&typeof value.value==="string"){
+              const name=value.value.toLowerCase()
+              if(["string","number","boolean","object","function","undefined","symbol","bigint"].includes(name)){
+                const quote=text[value.start]
+                propose(value,quote+name+quote,"JavaScript typeof returns lowercase names. Confirm the intended comparison.")
+              }
+            }
+          }
+          if(node.type==="MemberExpression"&&!node.computed&&node.property.name==="lenght"&&
+             (node.object.type==="ArrayExpression"||typeof node.object.value==="string"))
+            propose(node.property,"length","Read the length of this array or string literal.")
+        }
         const queue=[ast]
         while(queue.length){
           const n=queue.pop()
           if(!n||typeof n.type!=="string")continue
+          inspect(n)
           if(n.source)edge(n.source.value,n.loc.start.line)
           if(n.type==="CallExpression"){
             const call=n.callee
@@ -280,7 +326,70 @@ function createConnections(el,api){
   const panel=el("sourcePanel"),choices=el("sourceChoices"),filter=el("sourceFilter"),analysis=el("sourceResult")
   let inventory=[],paths=new Set(),partial=false
   const checked=new Set()
+  let working=[],proposals=[],undo=[]
+  const choice=el("fixChoice"),approval=el("fixApproval"),changedFile=el("fixFile")
+  function resetEdits(){
+    working=[];proposals=[];undo=[]
+    choice.replaceChildren();changedFile.replaceChildren()
+    approval.checked=false;el("fixApply").disabled=true;el("fixPanel").hidden=true
+    for(const id of ["fixReason","fixBefore","fixAfter","fixStatus"])el(id).textContent=""
+  }
+  function previewEdit(){
+    approval.checked=false;el("fixApply").disabled=true
+    const edit=proposals[choice.selectedIndex]
+    el("fixReview").hidden=!edit
+    for(const id of ["fixReason","fixBefore","fixAfter"])el(id).textContent=""
+    if(!edit)return
+    const text=working.find(f=>f.path===edit.path).text
+    const left=text.slice(Math.max(0,edit.start-100),edit.start).split(/[\r\n]/).pop()
+    const right=text.slice(edit.end,edit.end+100).split(/[\r\n]/)[0]
+    el("fixReason").textContent=edit.why+"   "+edit.before+" → "+edit.after
+    el("fixBefore").textContent=left+edit.before+right
+    el("fixAfter").textContent=left+edit.after+right
+  }
+  function showEdits(message){
+    choice.replaceChildren();changedFile.replaceChildren()
+    proposals.forEach((item,i)=>choice.add(new Option(item.path+" · L"+item.line+" · "+item.before+" → "+item.after,String(i))))
+    const files=[...new Set(undo.map(edit=>edit.path))]
+    for(const path of files)changedFile.add(new Option(path,path))
+    if(undo.length)changedFile.value=undo.at(-1).path
+    el("fixPanel").hidden=false;el("fixActions").hidden=!undo.length
+    el("fixStatus").textContent=message+" "+(proposals.length?proposals.length+" suggestion(s) available.":"No supported automatic corrections found.")+" No code executed."
+    previewEdit()
+  }
+  choice.onchange=previewEdit
+  approval.onchange=()=>{el("fixApply").disabled=!approval.checked||!proposals.length||waiting||api.locked()}
+  function revise(revert){
+    if(waiting||api.locked()||(!revert&&!approval.checked))return
+    const edit=revert?undo.at(-1):proposals[choice.selectedIndex]
+    if(!edit)return
+    const file=working.find(f=>f.path===edit.path)
+    const [from,to]=revert?[edit.after,edit.before]:[edit.before,edit.after]
+    if(!file||file.text.slice(edit.start,edit.start+from.length)!==from)return
+    const text=file.text.slice(0,edit.start)+to+file.text.slice(edit.start+from.length)
+    try{
+      acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",allowHashBang:true})
+      const next=working.map(f=>f===file?{...f,text}:f),updates=[]
+      const summary=reviewSources(next,paths,partial,updates)
+      if(revert)undo.pop();else undo.push(edit)
+      working=next;proposals=updates
+      analysis.textContent=(undo.length?"Local copy · "+undo.length+" edits\n":"")+summary
+      showEdits((revert?"Undone":"Applied locally")+" · "+edit.path+" · syntax checked.")
+      api.changed()
+    }catch{previewEdit();el("fixStatus").textContent="Validation failed. Local copy unchanged."}
+  }
+  el("fixApply").onclick=()=>revise(false)
+  el("fixUndo").onclick=()=>revise(true)
+  el("fixSave").onclick=()=>{
+    const file=working.find(f=>f.path===changedFile.value)
+    if(!file||!undo.some(e=>e.path===file.path)||waiting||api.locked())return
+    const link=document.createElement("a")
+    link.download="AKAI-"+file.path.split("/").pop().replace(/[^a-zA-Z0-9._-]/g,"_")+".txt"
+    link.href=URL.createObjectURL(new Blob([file.text],{type:"text/plain;charset=utf-8"}))
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
   function clearSources(){
+    resetEdits()
     checked.clear();choices.replaceChildren();filter.value=analysis.textContent=""
     inventory=[];paths.clear();panel.open=false;panel.hidden=true
   }
@@ -292,7 +401,7 @@ function createConnections(el,api){
       box.type="checkbox";box.checked=checked.has(item);box.disabled=waiting||(!box.checked&&checked.size>=6)
       box.onchange=()=>{
         if(box.checked)checked.add(item);else checked.delete(item)
-        if(analysis.textContent){analysis.textContent="";api.changed()}
+        if(analysis.textContent){resetEdits();analysis.textContent="";api.changed()}
         paintSources()
       }
       label.append(box," "+item.path);choices.append(label)
@@ -315,6 +424,7 @@ function createConnections(el,api){
     el("repoFields").hidden=key!=="GitHub"
     el("repoChoice").hidden=!tree.length
     if(!panel.hidden)paintSources()
+    if(!el("fixPanel").hidden)previewEdit()
     const unavailable=!api.canList(),busy=waiting||api.locked()
     el("accountHint").textContent=unavailable?"GitHub list unavailable. Sign in again or enter a public URL below.":hint
     el("mine").disabled=busy||unavailable
@@ -383,6 +493,7 @@ function createConnections(el,api){
         for(const name of data.options)owned.add(new Option(name,name))
         sync("Page "+page+" · "+data.options.length+" public repositories")
       }else if(data.analysis){
+        resetEdits();working=data.selected;proposals=data.edits;showEdits("")
         analysis.textContent=data.analysis;sync("Local review ready.");api.changed()
       }else if(data.tree){
         clearSources()
@@ -417,7 +528,7 @@ function createConnections(el,api){
     if(data.sha!==item.sha||data.encoding!=="base64"||data.size!==item.size)throw Error()
     const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0))
     if(bytes.length!==item.size)throw Error()
-    return {remote:true,text:new TextDecoder("utf-8",{fatal:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
+    return {remote:true,text:new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes),label:name+" / "+item.path+" · "+item.sha.slice(0,10)}
   }
   el("repoFetch").onclick=()=>load(signal=>readBlob(tree[Number(path.value)],signal))
   el("sourceRun").onclick=()=>load(async signal=>{
@@ -427,7 +538,8 @@ function createConnections(el,api){
       const {text}=await readBlob(item,signal)
       selected.push({path:item.path,text})
     }
-    return {analysis:reviewSources(selected,paths,partial)}
+    const edits=[]
+    return {analysis:reviewSources(selected,paths,partial,edits),selected,edits}
   })
   file.onchange=()=>{
     const input=file.files?.[0];file.value=""
