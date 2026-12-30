@@ -17,7 +17,7 @@ const bytes=readFileSync(input),data=JSON.parse(bytes)
 if(data.format!=="akai-build-1"||!Array.isArray(data.files)||!data.files.length||data.files.length>16)throw Error("Invalid selection")
 const files=new Map()
 for(const {path,text} of data.files){
-  if(typeof path!=="string"||!/^[\w./-]+\.(m?js|ts|jsx|tsx|css)$/.test(path)||path.startsWith("/")||path.startsWith("../")||posix.normalize(path)!==path||
+  if(typeof path!=="string"||!/^[\w./-]+\.(m?js|ts|jsx|tsx|vue|css)$/.test(path)||path.startsWith("/")||path.startsWith("../")||posix.normalize(path)!==path||
     files.has(path)||typeof text!=="string"||text.length>250000)throw Error("Invalid source file")
   files.set(path,text)
 }
@@ -33,8 +33,33 @@ const exec=args=>spawnSync(deno,args,{cwd:dir,env,encoding:"utf8",timeout:15000,
 const report={format:"akai-result-1",digest:createHash("sha256").update(bytes).digest("hex"),build:"skipped",startup:"skipped",tests:"skipped",count:0}
 const limits=["--quiet","--no-config","--no-lock","--no-remote","--no-npm","--no-prompt","--deny-read","--deny-write","--deny-net","--deny-env","--deny-run","--deny-ffi","--deny-sys","--deny-import","--no-check","--v8-flags=--max-old-space-size=128"]
 const react=/\.[jt]sx$/.test(data.entry)
+const vue=/\.vue$/.test(data.entry)
+const framework=react||vue
+const compiler=vue?await import("@vue/compiler-sfc"):null
+const components=new Map()
+function compileComponent(path){
+  if(components.has(path))return components.get(path)
+  const {descriptor:d,errors}=compiler.parse(files.get(path),{filename:path})
+  if(errors.length||!d.template||d.template.src||d.template.lang||d.script||d.scriptSetup?.src||
+    (d.scriptSetup?.lang&&d.scriptSetup.lang!=="js")||d.styles.length||d.customBlocks.length)
+    throw Error("Use a local template, optional JavaScript script setup and imported CSS")
+  const id=createHash("sha256").update(path).digest("hex").slice(0,10)
+  let code
+  if(d.scriptSetup){
+    code=compiler.compileScript(d,{id,inlineTemplate:true,fs:{fileExists:()=>false,readFile:()=>undefined}}).content
+  }else{
+    const result=compiler.compileTemplate({source:d.template.content,id,filename:path})
+    if(result.errors.length)throw Error("Invalid template")
+    code=result.code+"\nexport default {render}"
+  }
+  components.set(path,code)
+  return code
+}
 const tools=fileURLToPath(new URL(".",import.meta.url))
-const runtime={
+const runtime=vue?{
+  "vue":"vue/dist/vue.runtime.esm-bundler.js",
+  "vue/server-renderer":"@vue/server-renderer/dist/server-renderer.esm-bundler.js"
+}:{
   "react":"react/index.js","react/jsx-runtime":"react/jsx-runtime.js",
   "react-dom":"react-dom/index.js","react-dom/client":"react-dom/client.js","react-dom/server":"react-dom/server.edge.js"
 }
@@ -42,22 +67,25 @@ const plugin={name:"selected-files",setup(api){
   api.onResolve({filter:/.*/},args=>{
     if(args.kind==="entry-point")return {namespace:"selection",path:args.path}
     if(args.namespace==="file")return
-    if(react&&args.kind==="import-statement"&&Object.hasOwn(runtime,args.path))
+    if(framework&&args.kind==="import-statement"&&Object.hasOwn(runtime,args.path))
       return {path:join(tools,"node_modules",runtime[args.path])}
     if(!["import-statement","import-rule"].includes(args.kind)||!/^\.{1,2}\//.test(args.path))return {errors:[{text:"Unsupported import"}]}
     const base=posix.join(posix.dirname(args.importer),args.path)
-    const hits=["",".js",".mjs",".ts",".jsx",".tsx","/index.js","/index.mjs","/index.ts","/index.jsx","/index.tsx"].map(ext=>base+ext).filter(p=>files.has(p))
+    const hits=["",".js",".mjs",".ts",".jsx",".tsx",...(vue?[".vue","/index.vue"]:[]),"/index.js","/index.mjs","/index.ts","/index.jsx","/index.tsx"].map(ext=>base+ext).filter(p=>files.has(p))
     if(hits.length!==1)return {errors:[{text:"Missing or ambiguous selected dependency"}]}
     return {namespace:"selection",path:hits[0]}
   })
+  if(vue)api.onLoad({filter:/\.vue$/,namespace:"selection"},args=>({contents:compileComponent(args.path),loader:"js"}))
   api.onLoad({filter:/.*/,namespace:"selection"},args=>({contents:files.get(args.path),loader:args.path.split(".").pop().replace(/^mjs$/,"js")}))
 }}
 async function bundle(entry,name,mode){
-  const input=mode?{stdin:{contents:'import App from "./'+entry+'";import {createElement} from "react";'+
+  const input=vue&&mode?{stdin:{contents:'import App from "./'+entry+'";'+
+    (mode==="server"?'import {createSSRApp} from "vue";import {renderToString} from "vue/server-renderer";const html=await renderToString(createSSRApp(App));if(!html.trim()||html==="<!---->")throw Error();console.log("AKAI_RENDER_OK")':
+    'import {createApp} from "vue";createApp(App).mount("#root")')}}:mode?{stdin:{contents:'import App from "./'+entry+'";import {createElement} from "react";'+
     (mode==="server"?'import {renderToString} from "react-dom/server";const html=renderToString(createElement(App));if(!html.trim())throw Error();console.log("AKAI_RENDER_OK")':
     'import {createRoot} from "react-dom/client";createRoot(document.getElementById("root")).render(createElement(App))')}}:{entryPoints:[entry]}
-  const result=await build({...input,plugins:[plugin],bundle:true,platform:react?"browser":"neutral",format:mode==="browser"?"iife":"esm",
-    jsx:"automatic",define:react?{"process.env.NODE_ENV":'"production"'}:{},outfile:join(dir,name),write:false,logLevel:"silent",metafile:true,tsconfigRaw:{}})
+  const result=await build({...input,plugins:[plugin],bundle:true,platform:framework?"browser":"neutral",format:mode==="browser"?"iife":"esm",
+    jsx:"automatic",define:vue?{"process.env.NODE_ENV":'"production"',"__VUE_OPTIONS_API__":"true","__VUE_PROD_DEVTOOLS__":"false","__VUE_PROD_HYDRATION_MISMATCH_DETAILS__":"false"}:react?{"process.env.NODE_ENV":'"production"'}:{},outfile:join(dir,name),write:false,logLevel:"silent",metafile:true,tsconfigRaw:{}})
   if(result.warnings.length||Object.values(result.metafile.outputs).some(x=>x.imports.length))throw Error("Incomplete bundle")
   for(const file of result.outputFiles){
     if(file.path.endsWith(".css")&&mode!=="browser")continue
@@ -110,10 +138,11 @@ const state=r=>r.error?.code==="ETIMEDOUT"?"timeout":r.error||r.status!==0?"fail
 try{
   const v=exec(["--version"])
   if(ts.version!=="5.9.3"||version!=="0.28.2"||!v.stdout?.startsWith("deno 2.9.10 "))throw Error("Install the pinned tools beside this runner first.")
-  report.types=[...files.keys()].some(p=>/\.tsx?$/.test(p))?typeCheck():"skipped"
+  report.types=!vue&&[...files.keys()].some(p=>/\.tsx?$/.test(p))?typeCheck():"skipped"
   const targets=tests.map((_,i)=>"suite"+i+".test.mjs")
   try{
-    if(react){
+    if(vue&&[...files.keys()].some(p=>/\.(tsx?|jsx)$/.test(p)))throw Error("Select JavaScript modules and tests for Vue.")
+    if(framework){
       await bundle(data.entry,"app.js","browser")
       await bundle(data.entry,"entry.mjs","server")
     }else await bundle(data.entry,"entry.mjs")
@@ -127,7 +156,7 @@ try{
   if(report.build==="passed"){
     const startup=exec(["run",...limits,"entry.mjs"])
     report.startup=state(startup)
-    if(react&&report.startup==="passed"&&!startup.stdout.trim().endsWith("AKAI_RENDER_OK"))report.startup="failed"
+    if(framework&&report.startup==="passed"&&!startup.stdout.trim().endsWith("AKAI_RENDER_OK"))report.startup="failed"
     if(tests.length){
       const run=exec(["test",...limits,"--reporter=junit",...targets])
       report.tests=state(run)
@@ -137,7 +166,7 @@ try{
       if(report.tests==="passed"&&(!count||!xml.trim().endsWith("</testsuites>")||/<skipped\b|(?:disabled|failures|errors)="[1-9]/.test(xml)))report.tests="unverified"
     }
   }
-  if(react&&process.argv[2]==="--site"&&report.types!=="failed"&&[report.build,report.startup,report.tests].every(s=>s==="passed")){
+  if(framework&&process.argv[2]==="--site"&&report.types!=="failed"&&[report.build,report.startup,report.tests].every(s=>s==="passed")){
     const out=mkdtempSync(join(process.cwd(),"AKAI-site-"))
     for(const name of ["app.js","app.css"])if(existsSync(join(dir,name)))copyFileSync(join(dir,name),join(out,name))
     writeFileSync(join(out,"index.html"),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; base-uri \'none\'; form-action \'none\'"><title>AKAI local preview</title>'+(existsSync(join(dir,"app.css"))?'<link rel="stylesheet" href="./app.css">':'')+'<div id="root"></div><script src="./app.js"></script></html>',{flag:"wx"})

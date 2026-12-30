@@ -792,3 +792,16 @@ The runner builds a browser bundle, checks a nonempty server render in Deno, the
 ### Signed-in free model check
 
 In Coding, expand the standalone function panel and **Run all three fictional tasks**. Inspect the displayed prompts and confirm once. The batch uses only the default free Nemotron route. Each prompt is sent once, with no private project context. An unavailable response stops the run. Stop prevents subsequent sends and cannot retract a request already sent. The batch button is single-use per loaded page. Results measure the three small functions only. A mocked run cannot measure live model quality.
+
+### Offline Vue browser builds
+
+Select a .vue entry, its nested components, local JavaScript, CSS imports and Deno tests. Each single-file component needs a local template. An optional JavaScript script setup block can import other components and CSS. Use separate CSS files. This mode excludes TypeScript, inline style blocks, external template sources, custom preprocessors and project plugins.
+
+After installing the base runner tools, add Vue in the same dedicated folder.
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund vue@3.5.22 @vue/compiler-sfc@3.5.22
+node akai-runner.mjs --site AKAI-project.json
+```
+
+A successful launch means Vue rendered a component on the server locally. Verify interactions in a browser separately. The site stays local. For maintainers, set AKAI_TOOLS and CHROMIUM and run node preview/vue-build-test.mjs to exercise a fictional nested counter, its styles and failure cases at two screen widths.
