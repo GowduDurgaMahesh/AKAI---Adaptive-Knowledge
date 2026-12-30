@@ -8,7 +8,7 @@ try{
   for(const width of [360,1280]){
     const page=await browser.newPage({viewport:{width,height:800},reducedMotion:"reduce"})
     const errors=[],external=[],requests=[]
-    let reply=""
+    let reply="",scenario="",release
     page.on("dialog",d=>d.accept())
     page.setDefaultTimeout(7000)
     page.on("pageerror",e=>errors.push(e.message))
@@ -22,6 +22,8 @@ try{
       if(data.cmd==="list")return route.fulfill({json:{status:"ok",projects:[],items:[]}})
       if(data.action==="code"){
         requests.push(data)
+        if(scenario==="deny")return route.fulfill({status:429,json:{message:"Quota unavailable"}})
+        if(scenario==="stop")await new Promise(resolve=>{release=resolve})
         return route.fulfill({json:{path:"solution.js",content:reply}})
       }
       external.push(url.pathname)
@@ -68,6 +70,35 @@ try{
     await page.click("#soloSend")
     await page.waitForFunction(()=>document.querySelector("#evalSummary").textContent.includes("unscored"))
     assert.match(await page.textContent("#evalSummary"),/no overall score/)
+    await page.click("#soloClear")
+    await page.click("details:has(> #evalPreview) summary")
+    const prior=requests.length
+    reply="function solve(data){return 0}"
+    await page.click("#evalBatch")
+    await page.waitForFunction(()=>document.querySelector("#evalSummary").textContent.includes("Complete ·"))
+    assert.equal(requests.length,prior+3)
+    assert.deepEqual(requests.slice(prior).map(r=>r.goal),[requests[0].goal,requests[2].goal,requests[3].goal])
+    for(const r of requests.slice(prior))assert.deepEqual(r,{action:"code",path:"solution.js",goal:r.goal,publicConsent:true,approvedModel:"nvidia/nemotron-3.5-lightning:free"})
+    assert(await page.isDisabled("#evalBatch"))
+    for(scenario of ["deny","stop"]){
+      const initial=requests.length
+      await page.goto(base+"?code=test")
+      await page.waitForSelector("#studio")
+      await page.evaluate(()=>document.querySelector("#code").click())
+      await page.click("#soloPanel summary")
+      await page.click("details:has(> #evalPreview) summary")
+      await page.click("#evalBatch")
+      if(scenario==="stop"){
+        for(let i=0;i<100&&!release;i++)await new Promise(r=>setTimeout(r,20))
+        assert(release)
+        await page.click("#evalStop")
+        release()
+        await page.waitForFunction(()=>!document.querySelector("#soloClear").disabled)
+      }
+      await page.waitForFunction(()=>document.querySelector("#evalBatchResult").textContent.includes("Stopped"))
+      assert.equal(requests.length,initial+1)
+      assert(await page.isDisabled("#evalBatch"))
+    }
     assert.deepEqual(errors,[])
     assert.deepEqual(external,[])
     console.log(width,"mocked drafts, correct and incorrect results, unsupported code, consent and clearing passed")

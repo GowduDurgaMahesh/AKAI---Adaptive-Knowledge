@@ -77,3 +77,15 @@ assert.equal(paired("n<20||n<20","n>10").length,0)
 assert.equal(paired("n<20","n>10",false).length,0)
 assert.equal(paired("n<20","n>10||n>10").length,0)
 console.log("Two-file correction, ambiguous pairs and missing controls checked")
+const linkedFiles=[
+  {path:"a.js",text:'import {b} from "./b"; export function a(n){return n===1?n+2:b(n)}'},
+  {path:"b.js",text:'import {c} from "./c"; export function b(n){return n===2?n-3:c(n)}'},
+  {path:"c.js",text:'export function c(n){return n===3?n+4:n}'}
+]
+const inputs=[{input:1,expected:-1},{input:2,expected:5},{input:3,expected:-1},{input:4,expected:4}]
+context.self.onmessage({data:{mode:"modules",files:linkedFiles,edits:[],entry:{path:"a.js",name:"a"},cases:JSON.stringify(inputs)}})
+assert(!result.error,result.error)
+const matches=result.diagnosis.tests.filter(t=>t.ok)
+assert.equal(matches.length,1)
+assert.equal(matches[0].edit.parts.length,3)
+console.log("Three linked sign corrections with passing control checked")

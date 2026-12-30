@@ -655,7 +655,7 @@ The project chat test simulates the provider response and checks filtering, pagi
 
 ### Review source and dependencies
 
-In Connections → GitHub, review a public repository and expand **Review source and dependencies**. Filter the file list, select up to six files across filters, then choose **Analyze selected files**. The first 80 matches are displayed. Each file is limited to 250,000 bytes. Only checked blobs are fetched for analysis, using their tree hashes. A referenced file can appear in the report from its path alone.
+In Connections → GitHub, review a public repository and expand **Review source and dependencies**. Filter the file list, select up to 16 files across filters, then choose **Analyze selected files**. The first 80 matches are displayed. Each file is limited to 250,000 bytes. Only checked blobs are fetched for analysis, using their tree hashes. A referenced file can appear in the report from its path alone.
 
 Include the nearest package.json alongside JS files to compare package imports with declarations. Acorn parses supported JavaScript without executing it. Selected syntax that does not parse, including many TypeScript and JSX files, gets line-based import hints only. Rust module links, placeholder markers and simple Cargo.toml sections are estimates. Aliases, generated files, conditional builds, workspaces and partial trees can all affect the results. Confirm suggestions before changing code. No tests or dependency installation run in the selected repository.
 
@@ -710,7 +710,7 @@ This checklist groups open capabilities. It is not a schedule or an estimate of 
 
 ### Check a function across files
 
-Select the entry module and its local dependencies together in Connections → GitHub. Analyze up to six selected files, enable **Follow imports in selected files**, choose the entry function and check fictional examples. After an approved change to a helper, check again to compare original and edited outcomes. If the original could not be resolved, AKAI reports that comparison is unavailable.
+Select the entry module and its local dependencies together in Connections → GitHub. Analyze up to 16 selected files, enable **Follow imports in selected files**, choose the entry function and check fictional examples. After an approved change to a helper, check again to compare original and edited outcomes. If the original could not be resolved, AKAI reports that comparison is unavailable.
 
 The local worker resolves named, aliased and default imports of named functions in relative .js and .mjs files. Extensionless paths and index files must have a unique match in the selection. The function list in the result describes linked definitions. A conditional branch may skip some definitions for a given input. The interpreter supports the same one-argument expression subset as the single-function check. A call budget and a worker timeout limit each run.
 
@@ -748,7 +748,7 @@ For maintainers, set AKAI_TOOLS to a dedicated tools folder initialized as above
 
 Enable **Follow imports in selected files**. Include at least two distinct inputs with a passing control and a failure. Check cases to see which interpreted functions each of the first three failures reached. For example, a function that should accept 10 or higher can be checked with 9, 10 and 11. Confirm your expected results against the requirements.
 
-AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. If two or more cases fail and no single change passes, AKAI also checks up to 40 pairs of boundary edits across distinct files. Pairs require three distinct inputs including a passing control. Both changes are previewed, applied and undone together. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
+AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. The search can also swap addition and subtraction of a numeric literal. If simpler edits fail, AKAI checks groups of two or three edits in distinct files. A group needs at least as many failures as changes and an additional passing control with distinct inputs. More than 40 combinations at a group size stops the search. Review, apply or undo the entire group together. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
 
 These are checks against the chosen function and examples. Other callers, untested inputs and the full application still need independent testing. Single-function mode and standalone static suggestions do not establish linked regression coverage.
 
@@ -774,3 +774,21 @@ Offline coverage uses node preview/connector-test.mjs and node preview/project-c
 * **Delivery → Rehearse a database change locally** provides akai-database.mjs and a JSON plan. Use a dedicated directory with Node.js 22+ and @electric-sql/pglite@0.3.14. Run node akai-database.mjs plan.json. A fresh PostgreSQL database exercises a failing transaction, forward migration and reversal for added columns on one table. Only synthetic rows are used. This cannot verify production permissions, backups or restoration of new data. For tests set AKAI_TOOLS to a directory with the pinned package and run node preview/database-test.mjs from the source root.
 * **Connections → GitHub → Forget GitHub list access** discards this tab's repository-list token. Disconnect removes imported references separately. Provider-side grants remain until revoked with the provider.
 * **Coding → Evaluate a JavaScript draft** retains first attempts for the selected route until the draft is cleared or a different route is evaluated. A total requires three scored responses. Repeating a task leaves its first score intact. The offline evaluation suite uses simulated replies. Its scores do not measure live model quality.
+
+
+### Offline React browser builds
+
+In GitHub source review, select up to 16 files including a default-exported .jsx or .tsx component, its local modules, styles and Deno tests. Use a component that renders without props. Choose that component as the entry. The selection is the only project input. This mode supports React, React DOM, automatic JSX, TypeScript and local CSS. Framework servers, custom plugins, assets loaded by URL and arbitrary packages are outside this runner.
+
+Install the three base tools from the offline section and add these packages in that same dedicated tools folder. Review all sources first.
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund react@19.2.3 react-dom@19.2.3 @types/react@19.2.7 @types/react-dom@19.2.3
+node akai-runner.mjs --site AKAI-project.json
+```
+
+The runner builds a browser bundle, checks a nonempty server render in Deno, then runs the selected tests. Only passing checks produce a new AKAI-site folder with --site. Using --run discards the temporary build. Browser behavior requires separate verification. Opening exported files runs the selected code in your browser. Use only reviewed, trusted apps. For maintainers, preview/react-build-test.mjs uses AKAI_TOOLS and CHROMIUM to test a fictional component and blocked builds.
+
+### Signed-in free model check
+
+In Coding, expand the standalone function panel and **Run all three fictional tasks**. Inspect the displayed prompts and confirm once. The batch uses only the default free Nemotron route. Each prompt is sent once, with no private project context. An unavailable response stops the run. Stop prevents subsequent sends and cannot retract a request already sent. The batch button is single-use per loaded page. Results measure the three small functions only. A mocked run cannot measure live model quality.
