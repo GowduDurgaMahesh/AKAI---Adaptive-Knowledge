@@ -431,7 +431,7 @@ function createConnections(el,api){
   }
   function evidenceFor(edit){
     const linkedResult=checkedEdits?.get(edit)
-    const basic=edit.trial?{ok:true,text:"Numeric boundary · inferred from your examples."}:correctionCheck(edit,paths,partial)
+    const basic=edit.trial?{ok:true,text:"Numeric adjustment · inferred from your examples."}:correctionCheck(edit,paths,partial)
     if(!linked.checked)return basic
     return {ok:basic.ok&&!!linkedResult?.ok,text:basic.text+"\n"+(linkedResult?.text||"Run linked cases before approving.")}
   }
@@ -460,8 +460,8 @@ function createConnections(el,api){
   }
   const offline=el("offlineBox"),entry=el("offlineEntry"),localResult=el("offlineReport"),inputReport=el("offlineInput")
   let serial=0
-  const sourceFiles=()=>working.filter(f=>/\.(m?js|ts)$/.test(f.path))
-  const testFile=p=>/(?:^|[._/-])test\.(m?js|ts)$/.test(p)
+  const sourceFiles=()=>working.filter(f=>/\.(m?js|ts|jsx|tsx|css)$/.test(f.path))
+  const testFile=p=>/(?:^|[._/-])test\.(m?js|ts|jsx|tsx)$/.test(p)
   function resetReport(){
     serial++;inputReport.value=localResult.textContent=""
   }
@@ -470,9 +470,9 @@ function createConnections(el,api){
     if(initial){
       entry.replaceChildren()
       const files=sourceFiles()
-      for(const f of files)if(!testFile(f.path))entry.add(new Option(f.path,f.path))
+      for(const f of files)if(!testFile(f.path)&&!f.path.endsWith(".css"))entry.add(new Option(f.path,f.path))
       offline.hidden=!entry.options?.length
-      el("offlineScope").textContent=files.length+" selected JS/TS files · "+files.filter(f=>testFile(f.path)).length+" test files · other formats excluded"
+      el("offlineScope").textContent=files.length+" selected script or CSS files · "+files.filter(f=>testFile(f.path)).length+" test files · other formats excluded"
     }
   }
   function payload(){
@@ -505,7 +505,7 @@ function createConnections(el,api){
         !(built?states.includes(r.startup):r.startup==="skipped")||
         !(built&&hasTests?[...states,"unverified"].includes(r.tests):r.tests==="skipped")||
         (r.tests==="passed"&&!r.count)||(r.tests==="skipped"&&r.count))throw Error()
-      localResult.textContent="Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
+      localResult.textContent=(/\.[jt]sx$/.test(entry.value)?"React · entry checks server rendering only\n":"")+"Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
     }catch{if(serial===current)localResult.textContent="Invalid or mismatched report. Export this selection and run it again."}
   }
   function refreshFunctions(initial){
@@ -528,7 +528,7 @@ function createConnections(el,api){
     if(!current||current.label!==original?.label||!examples.value.trim()||waiting||api.locked()||probe)return
     try{
       clearDiagnosis()
-      const worker=probe=new Worker("./solve-worker.js?v=5")
+      const worker=probe=new Worker("./solve-worker.js?v=6")
       el("repoTestRun").disabled=true;el("repoTestStop").hidden=false
       outcome.textContent="Checking locally…"
       deadline=setTimeout(()=>{if(probe===worker)stopProbe("Timed out. Reduce the input or function size.")},5000)
@@ -592,7 +592,7 @@ function createConnections(el,api){
     el("fixEvidence").textContent=result.text
     approval.disabled=!result.ok
     if(edit.parts){
-      el("fixReason").textContent="Apply both boundary changes together or undo both together."
+      el("fixReason").textContent="Apply or undo all displayed changes together."
       for(const part of edit.parts){
         const text=working.find(f=>f.path===part.path).text
         const line=text.slice(0,part.start).split("\n").pop().slice(-80)
@@ -611,12 +611,12 @@ function createConnections(el,api){
   }
   function showEdits(message){
     choice.replaceChildren();changedFile.replaceChildren()
-    proposals.forEach((item,i)=>choice.add(new Option((item.parts?"Pair · ":"")+item.path+" · L"+item.line+" · "+item.before+" → "+item.after,String(i))))
+    proposals.forEach((item,i)=>choice.add(new Option((item.parts?item.parts.length+" files · ":"")+item.path+" · L"+item.line+" · "+item.before+" → "+item.after,String(i))))
     const files=[...new Set(undo.flatMap(edit=>(edit.parts||[edit]).map(p=>p.path)))]
     for(const path of files)changedFile.add(new Option(path,path))
     if(undo.length)changedFile.value=undo.at(-1).path
     el("fixHistory").hidden=!undo.length
-    el("fixHistory").textContent=undo.length?"Latest applied checks · "+undo.length+" local edits\n"+undo.slice(-5).reverse().map(e=>e.path+" · L"+e.line+"\n"+e.evidence).join("\n\n"):""
+    el("fixHistory").textContent=undo.length?"Latest applied checks · "+undo.length+" local edits\n"+undo.slice(-5).reverse().map(e=>(e.parts||[e]).map(p=>p.path+" · L"+p.line).join(", ")+"\n"+e.evidence).join("\n\n"):""
     el("fixPanel").hidden=false;el("fixActions").hidden=!undo.length
     el("fixStatus").textContent=message+" "+(proposals.length?proposals.length+" suggestion(s) available.":"No supported automatic corrections found.")+" No code executed."
     previewEdit()
@@ -670,7 +670,7 @@ function createConnections(el,api){
     choices.replaceChildren()
     for(const item of matches.slice(0,80)){
       const label=document.createElement("label"),box=document.createElement("input")
-      box.type="checkbox";box.checked=checked.has(item);box.disabled=waiting||(!box.checked&&checked.size>=6)
+      box.type="checkbox";box.checked=checked.has(item);box.disabled=waiting||(!box.checked&&checked.size>=16)
       box.onchange=()=>{
         if(box.checked)checked.add(item);else checked.delete(item)
         if(analysis.textContent){resetEdits();analysis.textContent="";api.changed()}
@@ -680,7 +680,7 @@ function createConnections(el,api){
     }
     choices.append(matches.length>80?"Showing 80 of "+matches.length+" · filter to narrow results":matches.length?"":"No matching files")
     el("sourceRun").disabled=waiting||api.locked()||!checked.size
-    el("sourceRun").textContent="Analyze selected files ("+checked.size+"/6)"
+    el("sourceRun").textContent="Analyze selected files ("+checked.size+"/16)"
   }
   filter.oninput=paintSources
   const runList=el("ciRuns"),ciSummary=el("ciSummary"),jobs=el("ciJobs")
@@ -792,7 +792,7 @@ function createConnections(el,api){
     waiting=true;sync("Reading reference…")
     try{
       controller=new AbortController()
-      const data=await work(AbortSignal.any([controller.signal,AbortSignal.timeout(18000)]))
+      const data=await work(AbortSignal.any([controller.signal,AbortSignal.timeout(checked.size>6?45000:18000)]))
       if(epoch!==id)return
       if(data.ci){
         runs=data.ci.runs
@@ -850,7 +850,7 @@ function createConnections(el,api){
     if(data.sha!==treeId)throw Error()
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
     const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
-    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
+    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|css|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
     return {snapshot:{repo:name,root,sha},inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
   async function readBlob(item,signal){
@@ -863,7 +863,7 @@ function createConnections(el,api){
   }
   el("repoFetch").onclick=()=>load(signal=>readBlob(tree[Number(path.value)],signal))
   el("sourceRun").onclick=()=>load(async signal=>{
-    if(!checked.size||checked.size>6)throw Error()
+    if(!checked.size||checked.size>16)throw Error()
     const selected=[]
     for(const item of [...checked]){
       const {text}=await readBlob(item,signal)

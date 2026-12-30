@@ -180,7 +180,7 @@ function auditFetchDrafts(inputs){
 }
 // Parse selected ES modules as data. No native imports, filesystem or network.
 function checkModules(files,entry,cases){
-  if(!Array.isArray(files)||files.length>6)throw Error("Select at most six files.")
+  if(!Array.isArray(files)||files.length>16)throw Error("Select at most 16 files.")
   const sources=new Map(),modules=new Map(),loading=new Set(),compiled=new Map(),building=new Set()
   for(const {path,text} of files){
     if(typeof text!=="string"||text.length>250000||sources.has(path))throw Error("Invalid file selection.")
@@ -289,13 +289,14 @@ function diagnoseModules(data,cases,result){
         const queue=[fn.body]
         while(queue.length){
           const n=queue.pop()
-          if(n.type==="BinaryExpression"&&["<","<=",">",">="].includes(n.operator)&&
+          if(n.type==="BinaryExpression"&&["<","<=",">",">=","+","-"].includes(n.operator)&&
              (Number.isFinite(n.left.value)||Number.isFinite(n.right.value))){
             const mid=file.text.slice(n.left.end,n.right.start)
-            if(/^\s*[<>]=?\s*$/.test(mid)){
+            if(/^\s*(?:[<>]=?|[+-])\s*$/.test(mid)){
+              const swap={"+":"-","-":"+"}[n.operator]
               const start=n.left.end+mid.indexOf(n.operator)
               changed.push({path:file.path,start,end:start+n.operator.length,line:n.left.loc.end.line+(mid.slice(0,mid.indexOf(n.operator)).match(/\n/g)||[]).length,
-                before:n.operator,after:n.operator.length===1?n.operator+"=":n.operator[0],why:"Check whether this numeric boundary should include equality."})
+                before:n.operator,after:swap||(n.operator.length===1?n.operator+"=":n.operator[0]),why:swap?"Check the sign of this adjustment.":"Check whether this numeric boundary should include equality."})
             }
           }
           for(const child of Object.values(n)){
@@ -323,22 +324,30 @@ function diagnoseModules(data,cases,result){
       (!enough?" · Include two distinct inputs with a passing control.":"")
     if(i<data.edits.length||fixed.length)tests.push({index:i,edit,ok,text})
   }
-  // Try paired boundary edits only when neither alone passes all examples.
-  const pairs=[]
-  if(!tests.some(t=>t.ok)&&failures.length>=2&&result.rows.some(r=>r.ok)&&candidates.length<=20){
-    for(let a=0;a<changed.length;a++)for(const b of changed.slice(a+1)){
-      if(changed[a].path!==b.path)pairs.push([changed[a],b])
+  // Prefer the smallest complete repair. Never approve a partial search.
+  let limited=candidates.length>20
+  for(const size of [2,3]){
+    if(limited||tests.some(t=>t.ok)||failures.length<size||!result.rows.some(r=>r.ok)||
+      new Set(cases.map(c=>JSON.stringify(c.input))).size<=size)break
+    const groups=[]
+    function choose(start,parts){
+      if(parts.length===size){groups.push(parts);return}
+      for(let i=start;i<changed.length&&groups.length<=40;i++){
+        if(!parts.some(e=>e.path===changed[i].path))choose(i+1,[...parts,changed[i]])
+      }
     }
-    if(pairs.length<=40)for(const [i,parts] of pairs.entries()){
+    choose(0,[])
+    if(groups.length>40){limited=true;break}
+    for(const [i,parts] of groups.entries()){
       const next=data.files.map(file=>{
         const e=parts.find(p=>p.path===file.path)
         return e?{...file,text:file.text.slice(0,e.start)+e.after+file.text.slice(e.end)}:file
       })
       try{
         const rows=checkModules(next,data.entry,cases).rows
-        if(rows.every(r=>r.ok)&&new Set(cases.map(c=>JSON.stringify(c.input))).size>=3){
+        if(rows.every(r=>r.ok)){
           tests.push({index:candidates.length+i,edit:{...parts[0],parts},ok:true,
-            text:"Two files · "+(rows.length-failures.length)+"/"+rows.length+" → "+rows.length+"/"+rows.length+" · fixed "+failures.map(k=>k+1).join(", ")})
+            text:(size===2?"Two":"Three")+" files · "+(rows.length-failures.length)+"/"+rows.length+" → "+rows.length+"/"+rows.length+" · fixed "+failures.map(k=>k+1).join(", ")})
         }
       }catch{ /* unsupported combinations cannot be approved */ }
     }
@@ -347,7 +356,7 @@ function diagnoseModules(data,cases,result){
   if(winners.length>1||candidates.length>20){
     for(const t of winners){t.ok=false;t.text+=winners.length>1?" · Multiple fixes fit. Add distinguishing cases.":" · Too many candidates. Narrow the selection."}
   }
-  return {tests,limited:candidates.length>20||pairs.length>40,failures}
+  return {tests,limited,failures}
 }
 
 self.onmessage=({data})=>{

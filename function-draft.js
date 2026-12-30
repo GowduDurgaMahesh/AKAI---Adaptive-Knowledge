@@ -30,19 +30,20 @@ function draftEvaluation(el){
       "Repeats do not replace first attempts. Clear the draft to reset."
     ].join("\n")
   }
-  let active=null,timer
+  let active=null,timer,settle
   function clear(){
     clearTimeout(timer)
     if(active)for(const [task,value] of first)if(value==="checking")record(task,recipient,null,true)
     active?.terminate()
     active=null
+    settle?.();settle=null
     status.textContent=""
   }
   function identify(path,message){
     return path==="solution.js"?evaluationTasks.find(t=>evaluationPrompt(t)===message):null
   }
-  function score(task,source,route){
-    clear()
+  function score(task,source,route,done){
+    clear();settle=done
     if(!task)return
     record(task,route,"checking")
     const finish=(text,passed)=>{record(task,route,passed,true);clear();status.textContent=task.title+" · "+route+" · "+text}
@@ -118,6 +119,43 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
   const path=el("soloPath"),goal=el("soloGoal"),guide=el("soloGuide"),consent=el("soloConsent")
   const send=el("soloSend"),result=el("soloResult"),repair=el("soloRepair"),review=el("soloReview")
   const evaluation=draftEvaluation(el)
+  const run=el("evalBatch"),stop=el("evalStop"),output=el("evalBatchResult")
+  const freeRoute="nvidia/nemotron-3.5-lightning:free"
+  el("evalPreview").textContent=evaluationTasks.map(evaluationPrompt).join("\n\n")
+  let running=false,attempted=false,batchId=0
+  function stopBatch(){
+    batchId++
+    if(running)output.textContent+="\nStopped. No more prompts will be sent."
+    running=false;stop.hidden=true
+  }
+  stop.onclick=()=>{stopBatch();sync()}
+  run.onclick=async()=>{
+    if(busy()||running||attempted||model()!==freeRoute)return
+    if(!confirm("Send the three displayed fictional prompts to Nemotron via OpenRouter? Providers may log prompts. ₹0 only. No project data or retries. This run replaces the evaluation scores."))return
+    const id=++batchId
+    attempted=running=true;stop.hidden=false
+    evaluation.clear();evaluation.resetScores();invalidate()
+    output.textContent=""
+    try{
+      for(const task of evaluationTasks){
+        if(id!==batchId||busy()||model()!==freeRoute)break
+        output.textContent+=task.title+" · requesting once…\n"
+        const response=await ask({action:"code",path:"solution.js",goal:evaluationPrompt(task),publicConsent:true,approvedModel:freeRoute},true)
+        if(id!==batchId)return
+        if(!response?.content||response.path!=="solution.js"){
+          evaluation.record(task,freeRoute)
+          output.textContent+="Stopped. No draft received. Check the account and free quota."
+          break
+        }
+        await new Promise(resolve=>evaluation.score(task,response.content,freeRoute,resolve))
+        if(id!==batchId)return
+        output.textContent+=el("evalStatus").textContent+"\n"
+      }
+    }finally{
+      if(id===batchId){running=false;stop.hidden=true;sync()}
+    }
+  }
+
   let lastPath="",signature="",approved="",issues=[],previous="",generation=0
   function sync(){
     const available=passages().filter(p=>p.expires>Date.now()&&draftNotes.has(p.id.split("-")[0]))
@@ -135,15 +173,16 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     review.textContent=text
     el("soloRecipient").textContent=model()
     el("soloCount").textContent=text.length+" / 1500 characters · "+available.length+" eligible guides"
-    for(const field of [evaluation.load,evaluation.choice,path,goal,guide,consent,el("soloClear")])field.disabled=busy()
-    guide.disabled=busy()||!available.length
-    send.disabled=busy()||!consent.checked||!goal.value.trim()||text.length>1500||!["solution.js","solution.py"].includes(path.value)
-    repair.disabled=busy()||!issues.length||path.value!==lastPath
+    run.disabled=busy()||running||attempted||model()!==freeRoute
+    for(const field of [evaluation.load,evaluation.choice,path,goal,guide,consent,el("soloClear")])field.disabled=busy()||running
+    guide.disabled=busy()||running||!available.length
+    send.disabled=busy()||running||!consent.checked||!goal.value.trim()||text.length>1500||!["solution.js","solution.py"].includes(path.value)
+    repair.disabled=busy()||running||!issues.length||path.value!==lastPath
     return token
   }
   function invalidate(){approved="";sync()}
   function reset(keepScores=false){
-    if(keepScores!==true)evaluation.resetScores()
+    if(keepScores!==true){stopBatch();output.textContent="";evaluation.resetScores()}
     evaluation.clear();generation++;issues=[];previous="";goal.value=guide.value=result.value="";path.value="solution.js"
     el("soloOutput").hidden=true;el("soloFindings").textContent="";invalidate()
   }
