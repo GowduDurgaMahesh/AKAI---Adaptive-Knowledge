@@ -642,6 +642,13 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="routeSummary" class="output"></div>
 <small>04 Testing · 05 Privacy · 06 Delivery run locally without keys. The server selects credentials for each model request. No paid fallback.</small>
 <label>Model workspace<select id="quotaScope"><option value="planning">Planning and chat</option><option value="design">Design</option><option value="coding">Coding</option></select></label>
+<details><summary>Check Groq or Cloudflare locally</summary>
+<p>Check which GPT-OSS models are listed. This does not verify free quota or enable inference. No prompts are sent.</p>
+<a href="./akai-providers.mjs" download="akai-providers.mjs">Download local provider check</a>
+<p>Using Node.js 22+ in a trusted folder, run only the command you need. Set GROQ_API_KEY or CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in your local environment. Never paste keys here.</p>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">node akai-providers.mjs groq
+node akai-providers.mjs cloudflare</pre>
+</details>
 <button id="browseRoutes">Browse free routes without a model key</button>
 <button id="checkQuota">Check prices and free quota</button>
 <small>Checks OpenRouter without sending project text. All workspaces share a conservative local limit. Nemotron is the default. Changing a workspace model clears consent. No automatic fallback.</small>
@@ -791,7 +798,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <small>Computer required. Only run trusted code you have reviewed. This runs real JavaScript with restricted Deno permissions. It is not a virtual machine. Use a disposable environment for unfamiliar code.</small>
 <label>Entry module<select id="offlineEntry"></select></label>
 <small id="offlineScope"></small>
-<div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs?v=3" download="akai-runner.mjs">Download local runner</a></div>
+<div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs?v=4" download="akai-runner.mjs">Download local runner</a></div>
 <small>Put both downloads in a new empty tools folder outside the repository. With Node.js 22+ and npm, run these commands there. The first two are one-time setup and require internet.</small>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm init -y
 npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10 typescript@5.9.3
@@ -807,6 +814,11 @@ node akai-runner.mjs --site AKAI-project.json</pre>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund vue@3.5.22 @vue/compiler-sfc@3.5.22
 node akai-runner.mjs --site AKAI-project.json</pre>
 <small>Install the base tools above first. The runner checks server rendering and saves a local site only after tests pass. Review browser interactions separately.</small></details>
+<details><summary>Review before saving with LangGraph</summary>
+<p>After installing the base and React or Vue tools, use this optional mode. It pauses after passing checks. Type SAVE in the terminal to keep the local site or press Enter to cancel. Closing the process clears the checkpoint.</p>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund @langchain/langgraph@1.8.2 @langchain/core@1.5.7 zod@4.6.7
+node akai-runner.mjs --review AKAI-project.json</pre>
+</details>
 <label>Read local result<input type="file" id="offlineInput" accept=".json"></label>
 <div id="offlineReport" class="output" role="status"></div>
 </div></details>

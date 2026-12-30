@@ -813,3 +813,11 @@ Open **Model prices, keys and quota** and select a workspace. **Browse free rout
 **Check prices and free quota** also checks the workspace key and shared request guard. A listed route with a provider tag can be selected for the current tab. That selection clears previous approval. Each send rechecks the catalog and endpoint prices, and restricts OpenRouter to the selected provider. If a provider disappears, check the routes again and explicitly choose another. There is no automatic retry. The default Nemotron route and models without a tag use OpenRouter's initial provider choice with fallback disabled. GLM-5.3 Free uses low reasoning effort.
 
 A failed key check reports rejected credentials, access denial, rate limiting, stale metadata, missing quota information or a connection issue separately. An upstream account error does not terminate the AKAI login. Keep keys in server secrets. The live catalog is informational and cannot override the account or cost checks.
+
+### Independent catalog checks and optional LangGraph review
+
+Model prices, keys and quota offers a local Node 22+ helper for Groq and Cloudflare. Run node akai-providers.mjs groq with GROQ_API_KEY or node akai-providers.mjs cloudflare with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Each call reads only the chosen catalog. The helper displays matching GPT-OSS names without saving credentials or project content. Neither listing establishes a free billing tier, so no inference is enabled by these checks.
+
+After installing the base runner and your React or Vue dependencies, install @langchain/langgraph@1.8.2 @langchain/core@1.5.7 zod@4.6.7 in the same tools directory with npm install --ignore-scripts --no-audit --no-fund. Run node akai-runner.mjs --review AKAI-project.json. A local graph coordinates compilation, verification, approval and saving. Its in-memory checkpoint holds progress flags. Enter SAVE only after review. Cancelling retains the test report without creating a site. Edited input requires a new build. Closing the process discards the checkpoint. This mode does not deploy a site or call a model. Other runner modes remain available without LangGraph.
+
+Use AKAI_TOOLS with the above dependencies and run node preview/provider-graph-test.mjs to exercise the provider fixtures and the local approval workflow.

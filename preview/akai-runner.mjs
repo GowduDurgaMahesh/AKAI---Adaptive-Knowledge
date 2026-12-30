@@ -10,7 +10,7 @@ import {fileURLToPath} from "node:url"
 import {createHash} from "node:crypto"
 import {spawnSync} from "node:child_process"
 
-if(process.argv.length!==4||!["--run","--site"].includes(process.argv[2]))throw Error("Review the files first. Use node akai-runner.mjs --run AKAI-project.json")
+if(process.argv.length!==4||!["--run","--site","--review"].includes(process.argv[2]))throw Error("Review the files first. Use node akai-runner.mjs --run AKAI-project.json")
 const input=process.argv[3]
 if(statSync(input).size>10000000)throw Error("Input too large")
 const bytes=readFileSync(input),data=JSON.parse(bytes)
@@ -138,39 +138,77 @@ const state=r=>r.error?.code==="ETIMEDOUT"?"timeout":r.error||r.status!==0?"fail
 try{
   const v=exec(["--version"])
   if(ts.version!=="5.9.3"||version!=="0.28.2"||!v.stdout?.startsWith("deno 2.9.10 "))throw Error("Install the pinned tools beside this runner first.")
-  report.types=!vue&&[...files.keys()].some(p=>/\.tsx?$/.test(p))?typeCheck():"skipped"
   const targets=tests.map((_,i)=>"suite"+i+".test.mjs")
-  try{
-    if(vue&&[...files.keys()].some(p=>/\.(tsx?|jsx)$/.test(p)))throw Error("Select JavaScript modules and tests for Vue.")
-    if(framework){
-      await bundle(data.entry,"app.js","browser")
-      await bundle(data.entry,"entry.mjs","server")
-    }else await bundle(data.entry,"entry.mjs")
-    for(const [i,path] of tests.entries())await bundle(path,targets[i])
-    report.build="passed"
-  }catch(e){
-    report.build="failed"
-    const loc=e.errors?.[0]?.location
-    if(loc)console.error("Check",JSON.stringify(loc.file), "line",loc.line)
-  }
-  if(report.build==="passed"){
-    const startup=exec(["run",...limits,"entry.mjs"])
-    report.startup=state(startup)
-    if(framework&&report.startup==="passed"&&!startup.stdout.trim().endsWith("AKAI_RENDER_OK"))report.startup="failed"
-    if(tests.length){
-      const run=exec(["test",...limits,"--reporter=junit",...targets])
-      report.tests=state(run)
-      const xml=run.stdout||""
-      const count=Number(xml.match(/<testsuites [^>]*?tests="(\d+)"/)?.[1]||0)
-      report.count=count
-      if(report.tests==="passed"&&(!count||!xml.trim().endsWith("</testsuites>")||/<skipped\b|(?:disabled|failures|errors)="[1-9]/.test(xml)))report.tests="unverified"
+  async function compile(){
+    report.types=!vue&&[...files.keys()].some(p=>/\.tsx?$/.test(p))?typeCheck():"skipped"
+    try{
+      if(vue&&[...files.keys()].some(p=>/\.(tsx?|jsx)$/.test(p)))throw Error("Select JavaScript modules and tests for Vue.")
+      if(framework){
+        await bundle(data.entry,"app.js","browser")
+        await bundle(data.entry,"entry.mjs","server")
+      }else await bundle(data.entry,"entry.mjs")
+      for(const [i,path] of tests.entries())await bundle(path,targets[i])
+      report.build="passed"
+    }catch(e){
+      report.build="failed"
+      const loc=e.errors?.[0]?.location
+      if(loc)console.error("Check",JSON.stringify(loc.file), "line",loc.line)
     }
   }
-  if(framework&&process.argv[2]==="--site"&&report.types!=="failed"&&[report.build,report.startup,report.tests].every(s=>s==="passed")){
+  function verify(){
+    if(report.build==="passed"){
+      const startup=exec(["run",...limits,"entry.mjs"])
+      report.startup=state(startup)
+      if(framework&&report.startup==="passed"&&!startup.stdout.trim().endsWith("AKAI_RENDER_OK"))report.startup="failed"
+      if(tests.length){
+        const run=exec(["test",...limits,"--reporter=junit",...targets])
+        report.tests=state(run)
+        const xml=run.stdout||""
+        const count=Number(xml.match(/<testsuites [^>]*?tests="(\d+)"/)?.[1]||0)
+        report.count=count
+        if(report.tests==="passed"&&(!count||!xml.trim().endsWith("</testsuites>")||/<skipped\b|(?:disabled|failures|errors)="[1-9]/.test(xml)))report.tests="unverified"
+      }
+    }
+  }
+  function save(){
     const out=mkdtempSync(join(process.cwd(),"AKAI-site-"))
     for(const name of ["app.js","app.css"])if(existsSync(join(dir,name)))copyFileSync(join(dir,name),join(out,name))
     writeFileSync(join(out,"index.html"),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; base-uri \'none\'; form-action \'none\'"><title>AKAI local preview</title>'+(existsSync(join(dir,"app.css"))?'<link rel="stylesheet" href="./app.css">':'')+'<div id="root"></div><script src="./app.js"></script></html>',{flag:"wx"})
     console.log("Local browser build",out)
+  }
+  const eligible=()=>framework&&report.types!=="failed"&&[report.build,report.startup,report.tests].every(s=>s==="passed")
+  if(process.argv[2]==="--review"){
+    // Keep prompts, source, project identifiers and credentials out of graph state.
+    process.env.LANGSMITH_TRACING=process.env.LANGCHAIN_TRACING_V2=process.env.LANGCHAIN_TRACING="false"
+    const {StateGraph,Annotation,MemorySaver,Command,interrupt,START,END}=await import("@langchain/langgraph")
+    const {createInterface}=await import("node:readline")
+    const schema=Annotation.Root({built:Annotation(),passed:Annotation(),approved:Annotation()})
+    const graph=new StateGraph(schema)
+      .addNode("compile",async()=>{await compile();return {built:report.build==="passed"}})
+      .addNode("verify",()=>{verify();return {passed:eligible()}})
+      .addNode("review",()=>({approved:interrupt("Save the verified browser build locally?")===true}))
+      .addNode("save",()=>{save();return {approved:true}})
+      .addEdge(START,"compile")
+      .addConditionalEdges("compile",s=>s.built?"verify":END)
+      .addConditionalEdges("verify",s=>s.passed?"review":END)
+      .addConditionalEdges("review",s=>s.approved?"save":END)
+      .addEdge("save",END).compile({checkpointer:new MemorySaver()})
+    const config={configurable:{thread_id:crypto.randomUUID()}}
+    const pending=await graph.invoke({built:false,passed:false,approved:false},config)
+    if(pending.__interrupt__?.length){
+      console.log("Bundle and startup passed ·",report.count,"tests passed · TypeScript",report.types)
+      console.log("Save this local site? Type SAVE to approve. Any other input cancels.")
+      const lines=createInterface({input:process.stdin,terminal:false})
+      let approved=false
+      try{for await(const line of lines){approved=line.trim()==="SAVE";break}}finally{lines.close()}
+      if(!readFileSync(input).equals(bytes)){approved=false;console.log("Input changed. Review a fresh build.")}
+      await graph.invoke(new Command({resume:approved}),config)
+      if(!approved)console.log("Site creation cancelled.")
+    }
+  }else{
+    await compile()
+    verify()
+    if(process.argv[2]==="--site"&&eligible())save()
   }
 }finally{rmSync(dir,{force:true,recursive:true})}
 const output="AKAI-result-"+report.digest.slice(0,12)+"-"+Date.now()+".json"
