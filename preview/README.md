@@ -728,17 +728,17 @@ A workflow result describes the remote commit. Review its steps to establish whe
 
 ### Offline build, entry and native Deno tests
 
-For trusted, reviewed, dependency-free .js, .mjs and .ts modules, choose the entry and test files in the existing public repository analysis. Expand **Build and run tests offline**. Select an entry that exits on its own, export the selected code and download akai-runner.mjs. The JSON includes any approved local edits. Put the two downloads alone in a new, empty folder outside any repository. Use Node.js 22+ with npm. Set up the two pinned tools once with internet access.
+For trusted, reviewed, dependency-free .js, .mjs and .ts modules, choose the entry and test files in the existing public repository analysis. Expand **Build and run tests offline**. Select an entry that exits on its own, export the selected code and download akai-runner.mjs. The JSON includes any approved local edits. Put the two downloads alone in a new, empty folder outside any repository. Use Node.js 22+ with npm. Set up the three pinned tools once with internet access.
 
 ```sh
 npm init -y
-npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10
+npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10 typescript@5.9.3
 node akai-runner.mjs --run AKAI-project.json
 ```
 
 Subsequent runs need just the last command. Choose the correct input name if the browser renamed it. Only run the official runner with reviewed snapshots. The runner is a local Node process. The generated bundles run in separate Deno processes with restricted permissions, empty temporary working storage and a 15-second limit each. This is not OS isolation. Do not run untrusted projects on a personal machine.
 
-A successful bundle means the static imports resolved and esbuild transpiled the selection. It does not type-check TypeScript. Startup means the entry process exited successfully. Deno.test files such as math.test.ts or math_test.js run separately from the startup check. Missing, skipped and failed tests cannot produce an all-pass result. The runner does not install project dependencies or run package scripts. Servers, browser UI and external services need other verification. The runner was exercised on Linux x64 with fictional fixtures.
+A successful bundle means the static imports resolved and esbuild transpiled the selection. The runner separately checks selected TypeScript with strict compiler options, standard ES2022 and DOM declarations, and a small subset of Deno types. It ignores repository configuration. A type failure makes the runner exit unsuccessfully even if runtime tests pass. JavaScript-only selections skip this check. Startup means the entry process exited successfully. Deno.test files such as math.test.ts or math_test.js run separately from the startup check. Missing, skipped and failed tests cannot produce an all-pass result. The runner does not install project dependencies or run package scripts. Servers, browser UI and external services need other verification. The runner was exercised on Linux x64 with fictional fixtures.
 
 Import the AKAI-result JSON into the same selection. The browser compares a digest of the exact export, including the commit, selected files and entry. The report is user-supplied and unauthenticated. It cannot authorize delivery. No source, console logs or test names are embedded in the result. Changing the entry, files or edits clears the result.
 
@@ -748,7 +748,7 @@ For maintainers, set AKAI_TOOLS to a dedicated tools folder initialized as above
 
 Enable **Follow imports in selected files**. Include at least two distinct inputs with a passing control and a failure. Check cases to see which interpreted functions each of the first three failures reached. For example, a function that should accept 10 or higher can be checked with 9, 10 and 11. Confirm your expected results against the requirements.
 
-AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
+AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. If two or more cases fail and no single change passes, AKAI also checks up to 40 pairs of boundary edits across distinct files. Pairs require three distinct inputs including a passing control. Both changes are previewed, applied and undone together. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
 
 These are checks against the chosen function and examples. Other callers, untested inputs and the full application still need independent testing. Single-function mode and standalone static suggestions do not establish linked regression coverage.
 
@@ -767,3 +767,10 @@ In Chat → Connections, select the provider and expand **Read from my account l
 The local command contacts the chosen service. Use it only within your existing permissions and free usage limits. HTTP reads stop at 4 MB. Large designs or unsupported labels may need manual file import. Check the JSON for sensitive labels, then select it in the same panel and confirm the displayed summary. The summary can be included in manually prepared project context. Treat it as an unverified point-in-time reference. Refresh by running the helper again. Disconnect removes the reference from the session. It cannot erase applied designs, prepared excerpts or local downloads. Delete the JSON, clear the environment variable and revoke the token or session in the provider's security settings when finished.
 
 Offline coverage uses node preview/connector-test.mjs and node preview/project-chat-test.mjs. Live credentials, revocation and account permissions remain unverified.
+
+
+### Local checks before live use
+
+* **Delivery → Rehearse a database change locally** provides akai-database.mjs and a JSON plan. Use a dedicated directory with Node.js 22+ and @electric-sql/pglite@0.3.14. Run node akai-database.mjs plan.json. A fresh PostgreSQL database exercises a failing transaction, forward migration and reversal for added columns on one table. Only synthetic rows are used. This cannot verify production permissions, backups or restoration of new data. For tests set AKAI_TOOLS to a directory with the pinned package and run node preview/database-test.mjs from the source root.
+* **Connections → GitHub → Forget GitHub list access** discards this tab's repository-list token. Disconnect removes imported references separately. Provider-side grants remain until revoked with the provider.
+* **Coding → Evaluate a JavaScript draft** retains first attempts for the selected route until the draft is cleared or a different route is evaluated. A total requires three scored responses. Repeating a task leaves its first score intact. The offline evaluation suite uses simulated replies. Its scores do not measure live model quality.

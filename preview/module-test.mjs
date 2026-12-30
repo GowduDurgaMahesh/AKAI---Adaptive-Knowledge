@@ -61,3 +61,19 @@ const loss=debug(boundary,[...cases,{input:5,expected:false}])
 assert.match(loss.diagnosis.tests[0].text,/Regression in 4/)
 assert(!loss.diagnosis.tests[0].ok)
 console.log("Cross-file boundary candidate, actual call path, ambiguity, missing controls and regression gate passed")
+
+function paired(upper,lower,controls=true){
+  const cases=[{input:10,expected:true},{input:20,expected:true}]
+  if(controls)cases.push({input:15,expected:true},{input:21,expected:false},{input:9,expected:false})
+  context.self.onmessage({data:{mode:"modules",edits:[],entry:{path:"a.js",name:"accept"},cases:JSON.stringify(cases),files:[
+    {path:"a.js",text:'import {low} from "./b.js";export function accept(n){return low(n)&&('+upper+')}'},
+    {path:"b.js",text:'export function low(n){return '+lower+'}'}
+  ]}})
+  assert(!result.error,result.error)
+  return result.diagnosis.tests.filter(t=>t.ok)
+}
+assert.equal(paired("n<20","n>10")[0].edit.parts.length,2)
+assert.equal(paired("n<20||n<20","n>10").length,0)
+assert.equal(paired("n<20","n>10",false).length,0)
+assert.equal(paired("n<20","n>10||n>10").length,0)
+console.log("Two-file correction, ambiguous pairs and missing controls checked")

@@ -323,11 +323,31 @@ function diagnoseModules(data,cases,result){
       (!enough?" · Include two distinct inputs with a passing control.":"")
     if(i<data.edits.length||fixed.length)tests.push({index:i,edit,ok,text})
   }
+  // Try paired boundary edits only when neither alone passes all examples.
+  const pairs=[]
+  if(!tests.some(t=>t.ok)&&failures.length>=2&&result.rows.some(r=>r.ok)&&candidates.length<=20){
+    for(let a=0;a<changed.length;a++)for(const b of changed.slice(a+1)){
+      if(changed[a].path!==b.path)pairs.push([changed[a],b])
+    }
+    if(pairs.length<=40)for(const [i,parts] of pairs.entries()){
+      const next=data.files.map(file=>{
+        const e=parts.find(p=>p.path===file.path)
+        return e?{...file,text:file.text.slice(0,e.start)+e.after+file.text.slice(e.end)}:file
+      })
+      try{
+        const rows=checkModules(next,data.entry,cases).rows
+        if(rows.every(r=>r.ok)&&new Set(cases.map(c=>JSON.stringify(c.input))).size>=3){
+          tests.push({index:candidates.length+i,edit:{...parts[0],parts},ok:true,
+            text:"Two files · "+(rows.length-failures.length)+"/"+rows.length+" → "+rows.length+"/"+rows.length+" · fixed "+failures.map(k=>k+1).join(", ")})
+        }
+      }catch{ /* unsupported combinations cannot be approved */ }
+    }
+  }
   const winners=tests.filter(t=>t.ok)
   if(winners.length>1||candidates.length>20){
     for(const t of winners){t.ok=false;t.text+=winners.length>1?" · Multiple fixes fit. Add distinguishing cases.":" · Too many candidates. Narrow the selection."}
   }
-  return {tests,limited:candidates.length>20,failures}
+  return {tests,limited:candidates.length>20||pairs.length>40,failures}
 }
 
 self.onmessage=({data})=>{

@@ -497,6 +497,7 @@ function createConnections(el,api){
       const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")
       const r=JSON.parse(await file.text())
       if(serial!==current)return
+      if(r.types!==undefined&&!["passed","failed","skipped"].includes(r.types))throw Error()
       if(r.format!=="akai-result-1"||r.digest!==digest)throw Error()
       const states=["failed","passed","timeout"]
       const built=r.build==="passed",hasTests=sourceFiles().some(f=>testFile(f.path))
@@ -504,7 +505,7 @@ function createConnections(el,api){
         !(built?states.includes(r.startup):r.startup==="skipped")||
         !(built&&hasTests?[...states,"unverified"].includes(r.tests):r.tests==="skipped")||
         (r.tests==="passed"&&!r.count)||(r.tests==="skipped"&&r.count))throw Error()
-      localResult.textContent="Imported report · matching snapshot · self-reported, not release approval\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
+      localResult.textContent="Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
     }catch{if(serial===current)localResult.textContent="Invalid or mismatched report. Export this selection and run it again."}
   }
   function refreshFunctions(initial){
@@ -527,7 +528,7 @@ function createConnections(el,api){
     if(!current||current.label!==original?.label||!examples.value.trim()||waiting||api.locked()||probe)return
     try{
       clearDiagnosis()
-      const worker=probe=new Worker("./solve-worker.js?v=4")
+      const worker=probe=new Worker("./solve-worker.js?v=5")
       el("repoTestRun").disabled=true;el("repoTestStop").hidden=false
       outcome.textContent="Checking locally…"
       deadline=setTimeout(()=>{if(probe===worker)stopProbe("Timed out. Reduce the input or function size.")},5000)
@@ -550,7 +551,7 @@ function createConnections(el,api){
             const route=data.calls[i].map(key=>JSON.parse(key).join(" · "))
             header.push("Case "+(i+1)+" reached · "+route.join(" → "))
           }
-          if(diagnosis.limited)header.push("Only 20 candidates checked. Narrow the selection.")
+          if(diagnosis.limited)header.push("Candidate limit reached. Narrow the selection.")
           if(diagnosis.failures.length&&!diagnosis.tests.some(t=>t.ok))header.push("No unique correction passed with a control. Review failing cases.")
         }
         if(data.baselineError)header.push("Original unavailable. No regression comparison.")
@@ -590,6 +591,17 @@ function createConnections(el,api){
     const result=evidenceFor(edit)
     el("fixEvidence").textContent=result.text
     approval.disabled=!result.ok
+    if(edit.parts){
+      el("fixReason").textContent="Apply both boundary changes together or undo both together."
+      for(const part of edit.parts){
+        const text=working.find(f=>f.path===part.path).text
+        const line=text.slice(0,part.start).split("\n").pop().slice(-80)
+        const tail=text.slice(part.end).split("\n")[0].slice(0,80)
+        for(const [id,value] of [["fixBefore",part.before],["fixAfter",part.after]])
+          el(id).textContent+=part.path+" · L"+part.line+" · "+line+value+tail+"\n"
+      }
+      return
+    }
     const text=working.find(f=>f.path===edit.path).text
     const left=text.slice(Math.max(0,edit.start-100),edit.start).split(/[\r\n]/).pop()
     const right=text.slice(edit.end,edit.end+100).split(/[\r\n]/)[0]
@@ -599,8 +611,8 @@ function createConnections(el,api){
   }
   function showEdits(message){
     choice.replaceChildren();changedFile.replaceChildren()
-    proposals.forEach((item,i)=>choice.add(new Option(item.path+" · L"+item.line+" · "+item.before+" → "+item.after,String(i))))
-    const files=[...new Set(undo.map(edit=>edit.path))]
+    proposals.forEach((item,i)=>choice.add(new Option((item.parts?"Pair · ":"")+item.path+" · L"+item.line+" · "+item.before+" → "+item.after,String(i))))
+    const files=[...new Set(undo.flatMap(edit=>(edit.parts||[edit]).map(p=>p.path)))]
     for(const path of files)changedFile.add(new Option(path,path))
     if(undo.length)changedFile.value=undo.at(-1).path
     el("fixHistory").hidden=!undo.length
@@ -617,15 +629,19 @@ function createConnections(el,api){
     if(!edit)return
     const evidence=revert?null:evidenceFor(edit)
     if(!revert&&!evidence.ok){previewEdit();return}
-    const file=working.find(f=>f.path===edit.path)
-    const [from,to]=revert?[edit.after,edit.before]:[edit.before,edit.after]
-    if(!file||file.text.slice(edit.start,edit.start+from.length)!==from)return
-    const text=file.text.slice(0,edit.start)+to+file.text.slice(edit.start+from.length)
+    const parts=edit.parts||[edit]
     try{
-      acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",allowHashBang:true})
-      const next=working.map(f=>f===file?{...f,text}:f),updates=[]
+      const next=working.slice(),updates=[]
+      for(const part of parts){
+        const i=next.findIndex(f=>f.path===part.path),file=next[i]
+        const [from,to]=revert?[part.after,part.before]:[part.before,part.after]
+        if(!file||file.text.slice(part.start,part.start+from.length)!==from)throw Error()
+        const text=file.text.slice(0,part.start)+to+file.text.slice(part.start+from.length)
+        acorn.parse(text,{ecmaVersion:"latest",sourceType:"module",allowHashBang:true})
+        next[i]={...file,text}
+      }
       const summary=reviewSources(next,paths,partial,updates)
-      if(!revert&&updates.some(e=>e.path===edit.path&&e.start===edit.start))throw Error()
+      if(!revert&&updates.some(e=>parts.some(p=>p.path===e.path&&p.start===e.start)))throw Error()
       if(revert)undo.pop();else undo.push({...edit,evidence:evidence.text})
       checkedEdits=null;working=next;proposals=updates;refreshFunctions(false)
       analysis.textContent=(undo.length?"Local copy · "+undo.length+" edits · targeted checks passed · app untested\n":"")+summary
@@ -638,7 +654,7 @@ function createConnections(el,api){
   el("fixUndo").onclick=()=>revise(true)
   el("fixSave").onclick=()=>{
     const file=working.find(f=>f.path===changedFile.value)
-    if(!file||!undo.some(e=>e.path===file.path)||waiting||api.locked())return
+    if(!file||!undo.some(e=>(e.parts||[e]).some(p=>p.path===file.path))||waiting||api.locked())return
     const link=document.createElement("a")
     link.download="AKAI-"+file.path.split("/").pop().replace(/[^a-zA-Z0-9._-]/g,"_")+".txt"
     link.href=URL.createObjectURL(new Blob([file.text],{type:"text/plain;charset=utf-8"}))
@@ -712,6 +728,7 @@ function createConnections(el,api){
     el("accountHint").textContent=unavailable?"GitHub list unavailable. Sign in again or enter a public URL below.":hint
     el("ciLoad").disabled=busy||!snapshot
     runList.disabled=el("ciInspect").disabled=busy||!runs.length
+    el("forgetGit").disabled=unavailable||api.locked()
     el("mine").disabled=busy||unavailable
     el("mineBox").hidden=!page
     owned.disabled=busy
@@ -760,6 +777,11 @@ function createConnections(el,api){
   repo.oninput=()=>{owned.value="";changeTarget()}
   ref.oninput=changeTarget
   select.onchange=()=>{file.value="";clearList();invalidate()}
+  el("forgetGit").onclick=()=>{
+    if(api.locked()||!api.canList())return
+    cancel();api.forgetGit();clearList()
+    sync("GitHub list access forgotten in this tab.")
+  }
   el("removeProvider").onclick=()=>{
     refs.delete(provider());clearList();repo.value=ref.value=file.value="";invalidate();api.changed()
   }

@@ -18,7 +18,7 @@ try{
       ["src/ui.tsx",'import React from "react"; const a: number=1'],
       ["src/helper.js",'export function go(value){return typeof value==="Number"} export function remote(x){return fetch(x)} export function threshold(n){return n>10}' ],
       ["src/auth.rs","// not selected"],
-      ["src/entry.js",'import {go as check, threshold} from "./helper.js"; export function classify(input){return check(input)} export function eligible(n){return threshold(n)}']
+      ["src/entry.js",'import {go as check, threshold} from "./helper.js"; export function classify(input){return check(input)} export function eligible(n){return threshold(n)&&n<20}']
     ].map(([path,body],i)=>({path,body:Buffer.from(body),sha:String(i+1).repeat(40)}))
     let cancelImport=false
     page.on("dialog",d=>cancelImport?d.dismiss():d.accept())
@@ -66,7 +66,7 @@ try{
         return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}})
       }
       const data=req.postDataJSON()
-      if(url.pathname.endsWith("/token"))return route.fulfill({json:{access_token:"fictional",provider_token:width===360?"fictional-github":null}})
+      if(url.pathname.endsWith("/token"))return route.fulfill({json:{access_token:"fictional",provider_token:"fictional-github"}})
       if(data.action==="session")return route.fulfill({json:{message:"",catalog:[]}})
       if(data.cmd==="list")return route.fulfill({json:{status:"ok",projects:[],items:[]}})
       external.push(url.pathname)
@@ -102,6 +102,8 @@ try{
       await page.click("#mine")
       await page.selectOption("#owned","example/kit")
     }else{
+      await page.click("#forgetGit")
+      assert(await page.isDisabled("#forgetGit"))
       assert(await page.isDisabled("#mine"))
       await page.fill("#repoName","example/service")
       await page.click("#repoBrowse")
@@ -277,6 +279,17 @@ try{
     assert.equal(await page.inputValue("#fixFile"),"src/helper.js")
     await page.click("#fixUndo")
     await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("2/3 passed"))
+    await page.fill("#repoCases",JSON.stringify([...limits,{input:20,expected:true},{input:21,expected:false}]))
+    await page.click("#repoTestRun")
+    await page.waitForFunction(()=>document.querySelector("#fixEvidence").textContent.includes("Two files"))
+    assert.match(await page.textContent("#fixAfter"),/n<=20/)
+    assert.match(await page.textContent("#fixAfter"),/n>=10/)
+    await page.check("#fixApproval")
+    await page.click("#fixApply")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("Local copy 5/5"))
+    assert.equal(await page.locator("#fixFile option").count(),2)
+    await page.click("#fixUndo")
+    await page.waitForFunction(()=>document.querySelector("#repoTestResult").textContent.includes("3/5 passed"))
     await page.locator("#sourceChoices input").nth(7).uncheck()
     assert(!await page.isChecked("#repoLinked"))
     assert.equal(await page.textContent("#fixBefore"),"")
