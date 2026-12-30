@@ -20,7 +20,8 @@ try{
       ["src/auth.rs","// not selected"],
       ["src/entry.js",'import {go as check, threshold} from "./helper.js"; export function classify(input){return check(input)} export function eligible(n){return threshold(n)}']
     ].map(([path,body],i)=>({path,body:Buffer.from(body),sha:String(i+1).repeat(40)}))
-    page.on("dialog",d=>d.accept())
+    let cancelImport=false
+    page.on("dialog",d=>cancelImport?d.dismiss():d.accept())
     page.setDefaultTimeout(7000)
     page.on("pageerror",e=>errors.push(e.message))
     await page.addInitScript(()=>{if(window===top)sessionStorage.setItem("akai-preview-verifier","fixture")})
@@ -298,6 +299,26 @@ try{
     assert.match(await page.inputValue("#dTitle"),/Catalog/)
     await page.click("#backChat")
     await page.click("#linksToggle")
+    await page.click("#linksBox details:has(#connectFile) summary")
+    const importSnap=(provider,values)=>page.setInputFiles("#connectFile",{name:"test.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"akai-reference-1",provider,values,secret:"fixtureSecret"}))})
+    for(const [provider,values] of [["GitHub",["JavaScript","Active"]],["Cloudflare",["preview","success"]],["AWS",["AWS::S3::Bucket"]],["Supabase",["ap-south-1","ACTIVE_HEALTHY"]],["Figma",["Basket","Payment"]]]){
+      await page.selectOption("#provider",provider)
+      assert((await page.textContent("#connectCommand")).includes(provider))
+      await importSnap(provider,values)
+      await page.waitForFunction(v=>document.querySelector("#providerResult").textContent.includes(v),values[0])
+      assert(!(await page.textContent("#providerResult")).includes("fixtureSecret"))
+      if(provider!=="Figma")await page.click("#removeProvider")
+    }
+    cancelImport=true
+    await importSnap("Figma",["Discard"])
+    await page.waitForFunction(()=>document.querySelector("#providerResult").textContent.includes("cancelled"))
+    cancelImport=false
+    await importSnap("AWS",["AWS::S3::Bucket"])
+    await page.waitForFunction(()=>document.querySelector("#providerResult").textContent.includes("Could not load"))
+    assert.match(await page.textContent("#providerResult"),/Basket/)
+    await page.click("#removeProvider")
+    assert(!(await page.textContent("#providerResult")).includes("Basket"))
+    await page.click("#linksBox details:has(#connectFile) summary")
     for(const [key,name,example,pattern] of [
       ["Figma","frames.json",{document:{children:[{type:"FRAME",name:"Cart"},{type:"FRAME",name:"Overview"}]}},/Cart/],
       ["Supabase","schema.sql","create table public.products (id int); insert into products values ('fixtureSecret')",/products/],

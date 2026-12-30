@@ -703,7 +703,7 @@ This checklist groups open capabilities. It is not a schedule or an estimate of 
 
 - [ ] Run an imported multi-file application in isolation and verify its real build, entry points and tests.
 - [ ] Diagnose and repair failures across files, then rerun the affected tests and check for regressions.
-- [ ] Connect external services with scoped permissions and revocation. Verify GitHub account access and move beyond local exports for Figma, Supabase, Cloudflare and AWS.
+- [ ] Verify scoped access and revocation with live accounts. Five local account snapshot paths have fictional test coverage.
 - [ ] Verify a complete approved database and deployment workflow, including recovery from a failed release.
 - [ ] Evaluate the full coordinator workflow on unfamiliar fictional briefs with a live free model when authorized. Keep offline results separate.
 
@@ -751,3 +751,19 @@ Enable **Follow imports in selected files**. Include at least two distinct input
 AKAI tries single changes in memory, including swapping strict and inclusive comparisons against numeric literals in reached functions. Linked approval requires one candidate to fix every failure without breaking any passing example. Multiple matching edits, incomplete searches above 20 candidates and unverified results block linked approval. The local preview shows the affected file and changed cases. Editing examples or switching functions invalidates the evidence. Applying and undoing a linked edit reruns the examples. The browser never writes to the repository.
 
 These are checks against the chosen function and examples. Other callers, untested inputs and the full application still need independent testing. Single-function mode and standalone static suggestions do not establish linked regression coverage.
+
+### Read-only account snapshots
+
+In Chat → Connections, select the provider and expand **Read from my account locally**. Download akai-connect.mjs into a trusted folder outside any repository. Inspect the helper, use Node.js 22+ and configure only the necessary credential in the current process environment. Never put tokens in the command, project, chat or browser. Use a restricted, short-lived credential. Run the matching command with your own target.
+
+| Command | Local access required | Snapshot |
+| --- | --- | --- |
+| node akai-connect.mjs GitHub OWNER/REPO | GITHUB_TOKEN with public metadata read | Primary language and archived state of a public repo |
+| node akai-connect.mjs Figma FILE_KEY | FIGMA_TOKEN with file_content:read | Up to eight compatible top-level frame labels for a design draft |
+| node akai-connect.mjs Supabase PROJECT_REF | SUPABASE_ACCESS_TOKEN with project read | Region and status, no table data |
+| node akai-connect.mjs Cloudflare ACCOUNT_ID PAGES_PROJECT | CLOUDFLARE_API_TOKEN with Pages read | Latest deployment environment and stage status |
+| node akai-connect.mjs AWS REGION STACK_NAME | Trusted AWS CLI v2 profile with cloudformation:ListStackResources | Up to eight standard resource types |
+
+The local command contacts the chosen service. Use it only within your existing permissions and free usage limits. HTTP reads stop at 4 MB. Large designs or unsupported labels may need manual file import. Check the JSON for sensitive labels, then select it in the same panel and confirm the displayed summary. The summary can be included in manually prepared project context. Treat it as an unverified point-in-time reference. Refresh by running the helper again. Disconnect removes the reference from the session. It cannot erase applied designs, prepared excerpts or local downloads. Delete the JSON, clear the environment variable and revoke the token or session in the provider's security settings when finished.
+
+Offline coverage uses node preview/connector-test.mjs and node preview/project-chat-test.mjs. Live credentials, revocation and account permissions remain unverified.
