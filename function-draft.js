@@ -9,7 +9,7 @@ const evaluationTasks=[
    tests:[[0,0],[1,7],[2,14],[3,18],[8,38],[24,102],[-1,-1],[0.5,-1],[false,-1],["2",-1]]}
 ]
 function evaluationPrompt(task){
-  return "Return only function solve(data) in JavaScript. "+task.task+" Use one return expression. No imports or helper functions."
+  return "Output raw JavaScript starting exactly with function solve(data) { and ending with }. No explanation, comments or Markdown. "+task.task+" Use one return expression. No imports or helper functions."
 }
 function draftEvaluation(el){
   const choice=el("evalTask"),load=el("evalLoad"),status=el("evalStatus")
@@ -115,6 +115,11 @@ function checkStandalone(path,source,instruction=""){
   if(/\b(?:TODO|FIXME|NotImplementedError)\b/.test(source))issues.push("Complete all unfinished logic.")
   return issues
 }
+function draftFailure(response){
+  return response?.failure==="format"
+    ?"AKAI rejected the model output during file format checks. No code ran. No score."
+    :"No usable draft received. See the coordinator message for details. No score."
+}
 function createFunctionDraft(el,{ask,model,busy,passages}){
   const path=el("soloPath"),goal=el("soloGoal"),guide=el("soloGuide"),consent=el("soloConsent")
   const send=el("soloSend"),result=el("soloResult"),repair=el("soloRepair"),review=el("soloReview")
@@ -140,11 +145,11 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
       for(const task of evaluationTasks){
         if(id!==batchId||busy()||model()!==freeRoute)break
         output.textContent+=task.title+" · requesting once…\n"
-        const response=await ask({action:"code",path:"solution.js",goal:evaluationPrompt(task),publicConsent:true,approvedModel:freeRoute},true)
+        const response=await ask({action:"code",path:"solution.js",goal:evaluationPrompt(task),publicConsent:true,approvedModel:freeRoute},true,true)
         if(id!==batchId)return
         if(!response?.content||response.path!=="solution.js"){
           evaluation.record(task,freeRoute)
-          output.textContent+="Stopped. No draft received. Check the account and free quota."
+          output.textContent+="Stopped. "+draftFailure(response)
           break
         }
         await new Promise(resolve=>evaluation.score(task,response.content,freeRoute,resolve))
@@ -208,11 +213,11 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     const task=evaluation.identify(body.path,body.goal),route=model()
     evaluation.clear()
     if(task)el("evalStatus").textContent="Waiting for a draft. No score yet."
-    const response=await ask(body,true)
+    const response=await ask(body,true,!!task)
     if(id===generation&&task){
       if(response?.path===body.path&&typeof response.content==="string")
         evaluation.score(task,response.content,route)
-      else {evaluation.record(task,route);el("evalStatus").textContent="No draft received. No score."}
+      else {evaluation.record(task,route);el("evalStatus").textContent=draftFailure(response)}
     }
     if(id!==generation||!response||response.path!==body.path||typeof response.content!=="string")return
     lastPath=body.path;previous=goal.value.trim()
