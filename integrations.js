@@ -80,6 +80,23 @@ function createIntegrations(el,api){
 
 // Reference imports never reuse the AKAI session headers. No imported markup,
 // script, stylesheet or infrastructure definition is mounted or executed.
+const connectionGuide={
+  GitHub:["OWNER/REPO","GITHUB_TOKEN · Public repository metadata", "Language and archive status"],
+  Figma:["FILE_KEY","FIGMA_TOKEN · file_content:read","Top-level frame names"],
+  Supabase:["PROJECT_REF","SUPABASE_ACCESS_TOKEN · Project read","Region and project status"],
+  Cloudflare:["ACCOUNT_ID PAGES_PROJECT","CLOUDFLARE_API_TOKEN · Pages read","Latest deployment environment and status"],
+  AWS:["REGION STACK_NAME","Configured AWS CLI v2 · cloudformation:ListStackResources","Stack resource types"]
+}
+function parseSnapshot(key,source){
+  const {format,provider,values}=JSON.parse(source)
+  if(format!=="akai-reference-1"||provider!==key||!Array.isArray(values)||!values.length||values.length>8)throw Error()
+  if(!["AWS","Figma"].includes(key)&&values.length!==2)throw Error()
+  for(const v of values){
+    if(typeof v!=="string"||!v.trim()||/^(gh[pousr]_|github_pat_|figd_|sb[p_]|AKIA|ASIA|Bearer )/i.test(v))throw Error()
+    if(key==="AWS"?!/^AWS::\w+::\w+$/.test(v):!/^[\p{L}\p{N} _+.#()-]{1,48}$/u.test(v))throw Error()
+  }
+  return {names:key==="Figma"?values:[],accent:"",snapshot:true,summary:connectionGuide[key][2]+" · "+values.join(", ")+" (local snapshot, unverified)"}
+}
 const referenceProviders={
   GitHub:["https://github.com/","UI source · CSS, HTML, JSX, TSX or Vue",".css,.html,.jsx,.tsx,.vue","design"],
   Figma:["https://www.figma.com/files/","Figma file JSON export",".json","design"],
@@ -682,6 +699,9 @@ function createConnections(el,api){
   }
   function sync(message=""){
     const key=provider(),entry=refs.get(key),spec=referenceProviders[key]
+    const [args,scope,fields]=connectionGuide[key]
+    el("connectScope").textContent=scope+" · "+fields
+    el("connectCommand").textContent="node akai-connect.mjs "+key+" "+args
     el("providerHint").textContent=spec[1]+" · max 250 KB"
     el("providerLink").href=spec[0];file.accept=spec[2]
     el("repoFields").hidden=key!=="GitHub"
@@ -697,11 +717,11 @@ function createConnections(el,api){
     owned.disabled=busy
     el("olderRepos").disabled=busy||!more||unavailable
     el("newerRepos").disabled=busy||page<=1||unavailable
-    el("applyReference").hidden=!entry||spec[3]!=="design"
+    el("applyReference").hidden=!entry||spec[3]!=="design"||(entry.snapshot&&key==="GitHub")
     el("inspectReference").hidden=!entry||spec[3]==="design"
-    el("inspectReference").textContent=key==="Supabase"?"Review database schema":"Open delivery"
+    el("inspectReference").textContent=key==="Supabase"?(entry?.snapshot?"Open documents":"Review database schema"):"Open delivery"
     el("removeProvider").disabled=!entry&&!tree.length&&!waiting&&!page&&!repo.value&&!report.textContent
-    for(const id of ["repoBrowse","repoFetch","providerFile","repoPath","applyReference","inspectReference"])el(id).disabled=waiting||api.locked()
+    for(const id of ["repoBrowse","repoFetch","connectFile","providerFile","repoPath","applyReference","inspectReference"])el(id).disabled=waiting||api.locked()
     result.textContent=[message,entry?entry.label+"\n"+entry.summary:""].filter(Boolean).join("\n")
     el("linkedList").textContent=refs.size?"Local references · "+[...refs.keys()].join(", "):"No references loaded"
   }
@@ -782,7 +802,8 @@ function createConnections(el,api){
         tree.forEach((item,i)=>path.add(new Option(item.path,String(i))))
         sync(data.note);api.changed()
       }else{
-        const parsed=readProjectReference(key,data.text)
+        const parsed=data.snapshot?parseSnapshot(key,data.text):readProjectReference(key,data.text)
+        if(data.snapshot&&!confirm("Replace the "+key+" reference with this local summary? Review before sharing.\n"+parsed.summary)){sync("Import cancelled.");return}
         refs.set(key,{...parsed,label:data.label,remote:!!data.remote})
         sync("Reference loaded locally.");api.changed()
       }
@@ -829,6 +850,13 @@ function createConnections(el,api){
     const edits=[]
     return {analysis:reviewSources(selected,paths,partial,edits),selected,edits}
   })
+  el("connectFile").onchange=event=>{
+    const input=event.target.files?.[0];event.target.value=""
+    if(input)load(async()=>{
+      if(input.size>4096||!input.name.toLowerCase().endsWith(".json"))throw Error()
+      return {label:"Account snapshot",snapshot:true,text:await input.text()}
+    })
+  }
   file.onchange=()=>{
     const input=file.files?.[0];file.value=""
     if(input)load(async()=>{
