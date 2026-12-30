@@ -13,9 +13,27 @@ function evaluationPrompt(task){
 }
 function draftEvaluation(el){
   const choice=el("evalTask"),load=el("evalLoad"),status=el("evalStatus")
+  const first=new Map()
+  let recipient
+  function resetScores(){
+    first.clear();recipient=undefined;el("evalSummary").textContent=""
+  }
+  function record(task,route,passed=null,complete=false){
+    if(recipient!==route){resetScores();recipient=route}
+    if(!first.has(task)||(complete&&first.get(task)==="checking"))first.set(task,passed)
+    const scores=[...first.values()].filter(Number.isInteger)
+    const total=scores.reduce((a,b)=>a+b,0)
+    el("evalSummary").textContent=[
+      "First attempts · "+route+" · "+first.size+"/"+evaluationTasks.length+" tasks attempted",
+      ...evaluationTasks.map(t=>t.title+" · "+(!first.has(t)?"pending":first.get(t)==="checking"?"checking":first.get(t)===null?"unscored":first.get(t)+"/"+t.tests.length)),
+      scores.length===evaluationTasks.length?"Complete · "+total+"/30 cases passed":"Incomplete · no overall score",
+      "Repeats do not replace first attempts. Clear the draft to reset."
+    ].join("\n")
+  }
   let active=null,timer
   function clear(){
     clearTimeout(timer)
+    if(active)for(const [task,value] of first)if(value==="checking")record(task,recipient,null,true)
     active?.terminate()
     active=null
     status.textContent=""
@@ -26,7 +44,8 @@ function draftEvaluation(el){
   function score(task,source,route){
     clear()
     if(!task)return
-    const finish=text=>{clear();status.textContent=task.title+" · "+route+" · "+text}
+    record(task,route,"checking")
+    const finish=(text,passed)=>{record(task,route,passed,true);clear();status.textContent=task.title+" · "+route+" · "+text}
     try{
       const worker=active=new Worker("./solve-worker.js?v=2")
       status.textContent="Checking the original draft locally…"
@@ -42,12 +61,12 @@ function draftEvaluation(el){
           if(!row||row.error||row.actual!==expected)missed.push(JSON.stringify(input)+" expected "+JSON.stringify(expected))
         })
         finish("Original draft · "+(task.tests.length-missed.length)+"/"+task.tests.length+" passed."+
-          (missed.length?" Missed "+missed.join(" · "):""))
+          (missed.length?" Missed "+missed.join(" · "):""),task.tests.length-missed.length)
       }
       worker.postMessage({source,cases:JSON.stringify(task.tests.map(([input,expected])=>({input,expected})))})
     }catch{finish("Checker unavailable. No score.")}
   }
-  return {choice,load,clear,score,identify}
+  return {choice,load,clear,score,identify,record,resetScores}
 }
 
 // Reviewed summaries keyed to an unexpired guide. Never send fetched text.
@@ -123,7 +142,8 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     return token
   }
   function invalidate(){approved="";sync()}
-  function reset(){
+  function reset(keepScores=false){
+    if(keepScores!==true)evaluation.resetScores()
     evaluation.clear();generation++;issues=[];previous="";goal.value=guide.value=result.value="";path.value="solution.js"
     el("soloOutput").hidden=true;el("soloFindings").textContent="";invalidate()
   }
@@ -133,7 +153,7 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     if(busy())return
     const task=evaluationTasks[Number(evaluation.choice.value)]
     if(!task||((goal.value||result.value)&&!confirm("Replace this function draft and its results with the selected public task?")))return
-    reset()
+    reset(true)
     goal.value=evaluationPrompt(task)
     invalidate()
     el("evalStatus").textContent="Prompt ready. Review it below. Loading a task sends nothing."
@@ -153,7 +173,7 @@ function createFunctionDraft(el,{ask,model,busy,passages}){
     if(id===generation&&task){
       if(response?.path===body.path&&typeof response.content==="string")
         evaluation.score(task,response.content,route)
-      else el("evalStatus").textContent="No draft received. No score."
+      else {evaluation.record(task,route);el("evalStatus").textContent="No draft received. No score."}
     }
     if(id!==generation||!response||response.path!==body.path||typeof response.content!=="string")return
     lastPath=body.path;previous=goal.value.trim()

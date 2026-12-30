@@ -753,6 +753,8 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div id="repoFields" class="stack">
 <small id="accountHint">Optional · List your public repositories with this tab’s GitHub sign-in token. Only the list request uses it. Disconnect clears the selection and list.</small>
 <button id="mine" disabled>List my public repositories</button>
+<button id="forgetGit" disabled>Forget GitHub list access in this tab</button>
+<small>This removes the listing token and repository list. Your AKAI session and imported references remain. Revoke account permissions separately in GitHub settings.</small>
 <div id="mineBox" hidden class="stack">
 <label>My public repositories<select id="owned"></select></label>
 <div class="row"><button id="olderRepos">Next page</button><button id="newerRepos">Previous page</button></div>
@@ -791,9 +793,9 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 <div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs" download="akai-runner.mjs">Download local runner</a></div>
 <small>Put both downloads in a new empty tools folder outside the repository. With Node.js 22+ and npm, run these commands there. The first two are one-time setup and require internet.</small>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm init -y
-npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10
+npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10 typescript@5.9.3
 node akai-runner.mjs --run AKAI-project.json</pre>
-<small>The entry must finish within 15 seconds. Select .test.ts, .test.js or _test.ts files using Deno.test. No framework server or package dependencies. Import the resulting AKAI-result JSON below.</small>
+<small>Strict TypeScript diagnostics are separate from startup and tests. The entry must finish within 15 seconds. Select .test.ts, .test.js or _test.ts files using Deno.test. No framework server or package dependencies. Import the resulting AKAI-result JSON below.</small>
 <label>Read local result<input type="file" id="offlineInput" accept=".json"></label>
 <div id="offlineReport" class="output" role="status"></div>
 </div></details>
@@ -954,6 +956,17 @@ node akai-runner.mjs --run AKAI-project.json</pre>
 <section id="deliveryPane" class="stack" hidden><div id="deployReference" class="output" hidden></div>
 <div class="row"><h2>Deployment and delivery</h2><span class="tag">Local · ₹0</span></div>
 <p class="sub">Prepare a static site for GitHub Pages. AKAI does not run the site, upload files or publish it for you.</p>
+<details><summary>Rehearse a database change locally</summary>
+<div class="stack">
+<p>Use a fictional schema. Save this example as plan.json and edit the table and fields. Each table has an automatic integer id. Use lowercase names and text, integer, boolean or date types.</p>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">{"table":"books","existing":{"title":"text"},"add":{"copies":"integer"}}</pre>
+<a href="./akai-database.mjs" download="akai-database.mjs">Download PostgreSQL rehearsal</a>
+<small>Use a new folder with Node.js 22+ and npm. Setup requires internet once.</small>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm init -y
+npm install --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+node akai-database.mjs plan.json</pre>
+<small>Tests a failed migration, a successful change and reversal on two temporary rows. No production data, permissions or remote deployment are tested. Dropping a column on a live database would discard its contents.</small>
+</div></details>
 <div class="stack testSummary">
 <strong id="deliveryStatus" role="status"></strong>
 <div class="row"><button class="primary" id="deliveryCheck">Check release</button><button id="deliveryGo">Open editor</button></div>
@@ -1240,6 +1253,7 @@ Test 3 -> 2</pre>
 <strong>Evaluate a JavaScript draft</strong>
 <div class="row"><select id="evalTask" aria-label="Evaluation task"><option value="0">Batch count</option><option value="1">Parcel band</option><option value="2">Studio invoice</option></select><button id="evalLoad" type="button">Load evaluation prompt</button></div>
 <small>Review the prompt and consent below to request one draft. The original response is checked locally against 10 fixed cases omitted from the prompt. Cases are public. Editing the prompt or adding a guide takes it outside this evaluation. Only supported JavaScript can be scored.</small>
+<div id="evalSummary" class="output" aria-live="polite"></div>
 <div id="evalStatus" role="status" class="output"></div>
 <label>Function language<select id="soloPath"><option value="solution.js">JavaScript</option><option value="solution.py">Python</option></select></label>
 <label>Public function instruction<textarea id="soloGoal" autocomplete="off" maxlength="1500" rows="4" placeholder="Given a list of book records, return the titles with available copies."></textarea></label>
@@ -1343,4 +1357,4 @@ Test 3 -> 2</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=12"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=3"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=46"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=6"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=5"></script><script src="./integrations.js?v=13"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=4"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=8"></script><script src="./logic.js?v=6"></script><script src="./check.js?v=47"></script><script src="./chat-shell.js?v=4"></script></body></html>

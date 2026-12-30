@@ -115,7 +115,7 @@
   // A local snapshot is read on demand. Project text is never appended silently.
   const attachment=el("chatContext")
   const locked=()=>busy||closed||workflow.active||runtime.running||coder.pending
-  const connections=createConnections(el,{designer,locked,ownedRepos,canList:()=>invited&&!!provider_token&&!closed,changed:()=>{dropAttachment();changed()},open:openWorkspace})
+  const connections=createConnections(el,{designer,locked,ownedRepos,forgetGit:()=>{provider_token=""},canList:()=>invited&&!!provider_token&&!closed,changed:()=>{dropAttachment();changed()},open:openWorkspace})
   function openWorkspace(name){
     if(locked())return
     if(name==="documents"&&documents.length){

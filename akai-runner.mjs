@@ -1,6 +1,7 @@
 // Run from a dedicated tools directory. Only use reviewed, trusted projects.
-// npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10
+// npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10 typescript@5.9.3
 // node akai-runner.mjs --run AKAI-project.json
+import ts from "typescript"
 import {build,version} from "esbuild"
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,statSync} from "node:fs"
 import {join,posix} from "node:path"
@@ -47,10 +48,48 @@ async function bundle(entry,name){
   if(result.warnings.length||Object.values(result.metafile.outputs).some(x=>x.imports.length))throw Error("Incomplete bundle")
   writeFileSync(join(dir,name),result.outputFiles[0].contents,{flag:"wx"})
 }
+// Only selected sources and the pinned compiler's standard declarations are visible.
+function typeCheck(){
+  const root="/selected/",lib="/standard/"
+  const sources=new Map([...files].map(([name,text])=>[root+name,text]))
+  sources.set("/runtime.d.ts",[
+    "declare namespace Deno {",
+    "function test(name:string,fn:()=>void|Promise<void>):void;",
+    "namespace test {function ignore(name:string,fn:()=>void|Promise<void>):void;}",
+    "namespace env {function get(key:string):string|undefined;}",
+    "}"
+  ].join("\n"))
+  const standard=name=>/^\/standard\/lib(?:\.[a-z0-9]+)*\.d\.ts$/.test(name)
+  function read(name){
+    if(!sources.has(name)&&standard(name)){
+      try{sources.set(name,readFileSync(new URL("./node_modules/typescript/lib/"+name.slice(lib.length),import.meta.url),"utf8"))}catch{}
+    }
+    return sources.get(name)
+  }
+  const options={module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,moduleResolution:ts.ModuleResolutionKind.Bundler,
+    strict:true,types:[],noEmit:true,allowJs:true,allowImportingTsExtensions:true,skipLibCheck:true,lib:["lib.es2022.d.ts","lib.dom.d.ts"]}
+  const host={
+    fileExists:name=>read(name)!==undefined,readFile:read,getCurrentDirectory:()=>root,
+    getDefaultLibFileName:()=>lib+"lib.es2022.d.ts",getCanonicalFileName:n=>n,
+    useCaseSensitiveFileNames:()=>true,getNewLine:()=>"\n",writeFile(){},
+    getSourceFile(name,target){
+      const text=read(name)
+      if(text!==undefined)return ts.createSourceFile(name,text,target)
+    }
+  }
+  const program=ts.createProgram([...sources.keys()],options,host)
+  const problems=ts.getPreEmitDiagnostics(program)
+  for(const p of problems.slice(0,8)){
+    const f=p.file,location=f&&p.start!=null?f.getLineAndCharacterOfPosition(p.start):null
+    console.error("TS"+p.code,location?JSON.stringify(f.fileName)+" line "+(location.line+1):"compiler")
+  }
+  return problems.length?"failed":"passed"
+}
 const state=r=>r.error?.code==="ETIMEDOUT"?"timeout":r.error||r.status!==0?"failed":"passed"
 try{
   const v=exec(["--version"])
-  if(version!=="0.28.2"||!v.stdout?.startsWith("deno 2.9.10 "))throw Error("Install the pinned tools beside this runner first.")
+  if(ts.version!=="5.9.3"||version!=="0.28.2"||!v.stdout?.startsWith("deno 2.9.10 "))throw Error("Install the pinned tools beside this runner first.")
+  report.types=[...files.keys()].some(p=>p.endsWith(".ts"))?typeCheck():"skipped"
   const targets=tests.map((_,i)=>"suite"+i+".test.mjs")
   try{
     await bundle(data.entry,"entry.mjs")
@@ -75,5 +114,5 @@ try{
 }finally{rmSync(dir,{force:true,recursive:true})}
 const output="AKAI-result-"+report.digest.slice(0,12)+"-"+Date.now()+".json"
 writeFileSync(output,JSON.stringify(report),{flag:"wx"})
-console.log("Bundle",report.build,"· startup",report.startup,"· tests",report.tests,"· cases",report.count,"·",output)
-if([report.build,report.startup,report.tests].some(s=>s!=="passed"))process.exitCode=1
+console.log("TypeScript",report.types,"· Bundle",report.build,"· startup",report.startup,"· tests",report.tests,"· cases",report.count,"·",output)
+if(report.types==="failed"||[report.build,report.startup,report.tests].some(s=>s!=="passed"))process.exitCode=1
