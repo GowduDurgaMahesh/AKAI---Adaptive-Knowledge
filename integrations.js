@@ -460,7 +460,7 @@ function createConnections(el,api){
   }
   const offline=el("offlineBox"),entry=el("offlineEntry"),localResult=el("offlineReport"),inputReport=el("offlineInput")
   let serial=0
-  const sourceFiles=()=>working.filter(f=>/\.(m?js|ts|jsx|tsx|css)$/.test(f.path))
+  const sourceFiles=()=>working.filter(f=>/\.(m?js|ts|jsx|tsx|vue|css)$/.test(f.path))
   const testFile=p=>/(?:^|[._/-])test\.(m?js|ts|jsx|tsx)$/.test(p)
   function resetReport(){
     serial++;inputReport.value=localResult.textContent=""
@@ -505,7 +505,7 @@ function createConnections(el,api){
         !(built?states.includes(r.startup):r.startup==="skipped")||
         !(built&&hasTests?[...states,"unverified"].includes(r.tests):r.tests==="skipped")||
         (r.tests==="passed"&&!r.count)||(r.tests==="skipped"&&r.count))throw Error()
-      localResult.textContent=(/\.[jt]sx$/.test(entry.value)?"React · entry checks server rendering only\n":"")+"Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
+      localResult.textContent=(/\.vue$/.test(entry.value)?"Vue · entry checks server rendering only\n":/\.[jt]sx$/.test(entry.value)?"React · entry checks server rendering only\n":"")+"Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
     }catch{if(serial===current)localResult.textContent="Invalid or mismatched report. Export this selection and run it again."}
   }
   function refreshFunctions(initial){
@@ -850,7 +850,7 @@ function createConnections(el,api){
     if(data.sha!==treeId)throw Error()
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
     const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
-    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|css|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
+    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|vue|css|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
     return {snapshot:{repo:name,root,sha},inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
   async function readBlob(item,signal){
