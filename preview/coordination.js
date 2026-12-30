@@ -5,7 +5,8 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
   const ids=["planning","design","coding"]
   const preferred="nvidia/nemotron-3.5-lightning:free"
   const selected=new Map(),choice=el("modelChoice")
-  const current=id=>selected.get(id)||preferred
+  const current=id=>selected.get(id)?.label||preferred
+  const selection=action=>selected.get(action==="design"?"design":action==="code"?"coding":"planning")
   const route=action=>current(action==="design"?"design":action==="code"?"coding":"planning")
   let available=[]
   function hideChoices(){
@@ -13,8 +14,9 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
     el("modelRanking").textContent=""
   }
   choice.onchange=()=>{
-    if(busy()||!available.includes(choice.value))return
-    selected.set(scope.value,choice.value)
+    const target=available.find(r=>r.label===choice.value)
+    if(busy()||!target)return
+    selected.set(scope.value,target)
     for(const id of ["flowConsent","codeConsent","consent"])el(id).checked=false
     refresh()
     el("message").textContent="Model changed. Review the recipient and consent again."
@@ -38,6 +40,7 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
     el("reviewNeeded").hidden=!blocked()
     el("reviewNeeded").disabled=busy()
     el("checkQuota").disabled=busy()||!routing.find(r=>r.scope===scope.value)?.configured
+    el("browseRoutes").disabled=busy()
     scope.disabled=busy()
     choice.disabled=busy()
     el("selectionStatus").textContent="Selected for this workspace · "+current(scope.value)
@@ -62,6 +65,11 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
   }
   el("reviewNeeded").onclick=()=>{if(!busy()){open("documents");goNext()}}
   scope.onchange=()=>{hideChoices();result.textContent="";sync()}
+  el("browseRoutes").onclick=()=>{
+    if(busy())return
+    hideChoices();result.textContent="Reading public endpoint prices…"
+    return quota(scope.value,true)
+  }
   el("checkQuota").onclick=()=>{if(!busy()&&!el("checkQuota").disabled){
     hideChoices();result.textContent="Checking free access…"
     return quota(scope.value)
@@ -93,18 +101,32 @@ function createCoordination(el,{docs,busy,refresh,open,quota,onReviewed}){
     selected.clear();hideChoices();revision=0;reviewed.clear();receipt("",[])
     result.textContent=""
   }
-  return {session,sync,route,blocked,reset,invalidate,receipt,
+  return {session,sync,route,selection,blocked,reset,invalidate,receipt,
+    catalogResult(data){
+      hideChoices()
+      if(data.scope!==scope.value||!Array.isArray(data.ranked)){
+        result.textContent=data.message||"Public catalog unavailable."
+        return
+      }
+      const lines=data.ranked.map(r=>r.id+" · "+(r.providers?.join(", ")||"provider unspecified")+" · "+r.why)
+      result.textContent=["OpenRouter · public prices only · "+new Date(data.checked).toLocaleString(),
+        lines.length+" of "+data.checkedCount+" checked models have verified zero prices for this workspace.",
+        "Account access and quota unchecked. Check free quota before selecting a route.",...lines].join("\n")
+    },
     quotaResult(data){
       if(data.scope!==scope.value||!Number.isSafeInteger(data.remaining)||!Array.isArray(data.candidates)){
         result.textContent=data.message||"Prices unknown. No prompt sent."
         return
       }
+      hideChoices()
       const ranked=data.ranked||[]
       if(ranked.length){
-        available=ranked.map(r=>r.id)
+        available=ranked.flatMap(r=>r.providers?.length?
+          r.providers.map(provider=>({id:r.id,provider,label:r.id+" via "+provider})):
+          [{id:r.id,label:r.id}])
         choice.add(new Option("Choose a verified model…",""))
-        for(const [i,r] of ranked.entries())choice.add(new Option((i?"":"Recommended · ")+r.id,r.id))
-        choice.value=available.includes(current(scope.value))?current(scope.value):""
+        for(const r of available)choice.add(new Option(r.label,r.label))
+        choice.value=available.some(r=>r.label===current(scope.value))?current(scope.value):""
         el("modelRanking").textContent="Checked "+data.checkedCount+" candidates for "+scope.value+". Ranked by fit, uptime and output limits.\n"+
           ranked.map((r,i)=>(i+1)+". "+r.id+" · "+r.why).join("\n")
         el("modelChoices").hidden=false

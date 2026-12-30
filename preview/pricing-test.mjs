@@ -21,7 +21,7 @@ function fixture(){
  const send=async(url,init)=>{
    url=url.split("?")[0]
    if(url.includes("akai_access"))return Response.json({status:"active"})
-   if(url.endsWith("/key"))return Response.json({data:{is_free_tier:f.free,free_model_daily_requests:{remaining:f.left}}})
+   if(url.endsWith("/key")){f.keyChecks=(f.keyChecks||0)+1;if(f.keyResponse)return f.keyResponse();return Response.json({data:{is_free_tier:f.free,free_model_daily_requests:{remaining:f.left}}})}
    if(url.endsWith("/endpoints")){
      assert.equal(init.body,undefined)
      assert(!JSON.stringify(init).includes("sk-or-"))
@@ -33,7 +33,7 @@ function fixture(){
      return Response.json({data:f.rows},{headers:{age:String(Array.isArray(f.age)?f.age.shift():f.age)}})
    }
    assert(url.endsWith("/chat/completions"))
-   f.sent=JSON.parse(init.body).model
+   f.request=JSON.parse(init.body);f.sent=f.request.model
    f.posts++
    if(f.timeout)throw Error("unknown")
    await new Promise(r=>setTimeout(r,10))
@@ -106,3 +106,34 @@ held.rows.push({...row,id:"liquid/lfm-3-1.7b:free"})
 assert(!(await held.run({...action,approvedModel:"liquid/lfm-3-1.7b:free"})).ok)
 assert.equal(held.posts,0)
 assert.match((await (await held.run(metadata)).json()).message,/zero usage unverified/)
+for(const [status,age,pattern] of [[401,"0",/Key rejected/],[403,"0",/Access denied/],[429,"0",/rate limited/],[500,"0",/unavailable/],[200,"12",/cached/],[200,"0",/account tier/]]){
+ const run=fixture()
+ run.keyResponse=()=>Response.json({error:"privateFixture"},{status,headers:{age}})
+ const res=await run.run()
+ assert.equal(res.status,503)
+ const {message}=await res.json()
+ assert.match(message,pattern)
+ assert(!message.includes("privateFixture"))
+ assert.equal(run.keyChecks,1)
+ assert.equal(run.posts,0)
+}
+const glm="z-ai/glm-5.3:free",provider="fictional/fp4"
+const routed=fixture()
+routed.rows=[{...row,id:glm}]
+routed.endpoints=[{tag:provider,model_id:glm,context_length:65536,pricing:row.pricing}]
+const catalogQuery={...metadata,action:"catalog"}
+const catalog=await (await routed.run(catalogQuery)).json()
+assert.deepEqual(catalog.ranked[0].providers,[provider])
+assert(!routed.keyChecks&&!routed.posts)
+assert.equal((await routed.run({...catalogQuery,goal:"private"})).status,400)
+const approved={...action,approvedModel:glm,approvedProvider:provider}
+assert.equal((await routed.run(approved)).status,200)
+assert.deepEqual(routed.request.provider,{only:[provider],order:[provider],allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}})
+assert.deepEqual(routed.request.reasoning,{effort:"low",exclude:true})
+routed.endpoints[0].tag="other"
+assert.equal((await routed.run(approved)).status,503)
+routed.endpoints[0].tag=provider
+routed.endpoints[0].pricing={...row.pricing,completion:"0.01"}
+assert.equal((await routed.run(approved)).status,503)
+assert.equal(routed.posts,1)
+console.log("Provider pin, catalog isolation, GLM, quota diagnostics and price drift passed")

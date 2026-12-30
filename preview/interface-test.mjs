@@ -58,9 +58,13 @@ for(const scenario of ["visitor","denied","active"]){
     assert(url.endsWith("/functions/v1/coordinator"))
     const body=JSON.parse(init.body)
     if(body.action==="session")return Response.json({message:"access",catalog,routing:[{scope:"planning",source:"shared",configured:true}]},{status:scenario==="active"?200:403})
+    if(body.action==="catalog"){
+      assert.deepEqual(body,{action:"catalog",scope:"planning"})
+      return Response.json({scope:"planning",checkedCount:1,ranked:[{id:"sample/text:free",providers:["demo/test"],why:"fictional"}]})
+    }
     if(body.action==="quota"){
       assert.deepEqual(body,{action:"quota",scope:"planning"})
-      return Response.json({scope:"planning",remaining:3,ranked:[{id:"sample/text:free",why:"fixture"},{id:"nvidia/nemotron-3.5-lightning:free",why:"fixture"}],checkedCount:2,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
+      return Response.json({scope:"planning",remaining:3,ranked:[{id:"sample/text:free",why:"fixture"},{id:"sample/other:free",providers:["demo/test"],why:"fixture"},{id:"nvidia/nemotron-3.5-lightning:free",why:"fixture"}],checkedCount:2,candidates:["sample/text:free"],model:"sample/text:free",checked:new Date().toISOString(),message:"Free"})
     }
     if(body.action==="acquire"){
       assert.deepEqual(Object.keys(body).sort(),["action","ids"])
@@ -78,6 +82,9 @@ for(const scenario of ["visitor","denied","active"]){
  if(scenario!=="active"){assert(e.studio.hidden);assert.equal(requests.length,0);continue}
  assert(!e.studio.hidden)
  e.quotaScope.value="planning";e.quotaScope.onchange()
+ await e.browseRoutes.click()
+ assert.match(e.quotaResult.textContent,/demo\/test/)
+ assert(e.modelChoices.hidden)
  assert(!e.checkQuota.disabled)
  await e.checkQuota.click()
  assert(e.quotaResult.textContent.includes("3 free requests"))
@@ -127,7 +134,13 @@ for(const scenario of ["visitor","denied","active"]){
  assert.deepEqual(requests,[{action:"chat",goal:outgoing,publicConsent:true}])
  assert.equal(e.history.children[1].children[1],"<script>example</script>")
  assert(!e.consent.checked);assert(!e.notes.value)
+ await e.checkQuota.click()
+ e.modelChoice.value="sample/other:free via demo/test";e.modelChoice.onchange()
+ assert.equal(e.activeRoute.textContent,"sample/other:free via demo/test")
  input(e.turn,"Only one user");consent();await e.send.click()
+ assert.equal(requests[1].approvedProvider,"demo/test")
+ assert.equal(requests[1].approvedModel,"sample/other:free")
+ e.modelChoice.value="nvidia/nemotron-3.5-lightning:free";e.modelChoice.onchange()
  assert(requests[1].goal.includes("New message\nOnly one user"))
  assert(requests[1].goal.includes("AKAI\n<script>"))
  input(e.turn,"unsent");consent();e.plan.click();assert(!e.consent.checked)

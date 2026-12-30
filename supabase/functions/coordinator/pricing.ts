@@ -45,7 +45,7 @@ async function metadata(path:string,send:typeof fetch,label:string){
 }
 export const issue=(e:unknown)=>e instanceof MetadataError?e.message:"Model check unavailable";
 type Scope="planning"|"design"|"coding";
-type Endpoint={model_id:string,pricing:Row["pricing"],context_length?:number,max_completion_tokens?:number,max_prompt_tokens?:number,supported_parameters?:string[],uptime_last_30m?:number,status?:number};
+type Endpoint={tag?:string,model_id:string,pricing:Row["pricing"],context_length?:number,max_completion_tokens?:number,max_prompt_tokens?:number,supported_parameters?:string[],uptime_last_30m?:number,status?:number};
 async function inspect(id:string,scope:Scope,send:typeof fetch){
  const {data,until}=await metadata(url+"/"+id+"/endpoints",send,"Endpoint listing");
  const list:Endpoint[]=data?.endpoints;
@@ -77,7 +77,9 @@ async function inspect(id:string,scope:Scope,send:typeof fetch){
    why.push("20 Dec sample: rate limited");
    score-=0.25;
  }
- return {id,score,why:why.join(" · "),until};
+ const providers=[...new Set(list.map(e=>e.tag).filter((tag):tag is string=>
+   typeof tag==="string"&&/^[a-z0-9][a-z0-9._-]{0,70}(?:\/[a-z0-9][a-z0-9._-]{0,70})?$/.test(tag)))].sort();
+ return {id,score,why:why.join(" · "),until,providers};
 }
 export async function discover(send:typeof fetch,scope:Scope="planning",selected=model,compare=false){
  const {data:rows,until:catalogUntil}=await metadata(url,send,"OpenRouter catalog");
@@ -98,7 +100,7 @@ export async function discover(send:typeof fetch,scope:Scope="planning",selected
  const candidates=[...map].filter(([,error])=>!error).map(([id])=>id).sort();
  // Only direct :free model IDs from the current catalog are ever interpolated.
  // https://openrouter.ai/docs/guides/routing/model-variants/free
- const shortlist=compare?[...new Set([model,...[...candidates].sort((a,b)=>priority.get(b)!-priority.get(a)!)])].filter(id=>map.get(id)==="").slice(0,6):
+ const shortlist=compare?[...new Set([selected,model,"z-ai/glm-5.3:free",...[...candidates].sort((a,b)=>priority.get(b)!-priority.get(a)!)])].filter(id=>map.get(id)==="").slice(0,6):
    map.get(selected)===""?[selected]:[];
  const results=await Promise.allSettled(shortlist.map(id=>inspect(id,scope,send)));
  const ranked=[];

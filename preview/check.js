@@ -92,7 +92,7 @@
   const taskBoard=createTasks(el,goal,switchView,()=>busy||closed,gaps)
   const compatibility=createCompatibility(el)
   const coordination=createCoordination(el,{docs:()=>documents,busy:()=>busy||closed,refresh:changed,open:switchView,onReviewed:()=>workflow?.onReviewed(),
-    quota:scope=>ask({action:"quota",scope})})
+    quota:(scope,publicOnly)=>ask({action:publicOnly?"catalog":"quota",scope})})
   const behaviour=createBehaviour(el)
   const adaptation=createAdaptation(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active})
   const solo=createFunctionDraft(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active,
@@ -652,16 +652,18 @@
     if(body.publicConsent===true){
       if(!guideTrial)reviewBrief.clear()
       acquisition.clear();gaps.render()
-      const approvedModel=coordination.route(body.action)
-      if(approvedModel!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel}
+      const selected=coordination.selection(body.action)
+      if(selected?.provider)body={...body,approvedModel:selected.id,approvedProvider:selected.provider}
+      else if(selected&&selected.id!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel:selected.id}
     }
     const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
     busy=true;sync()
-    userMessage.textContent=body.action==="quota"?"Checking model prices and free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
+    userMessage.textContent=body.action==="catalog"?"Reading public prices without a model key…":body.action==="quota"?"Checking model prices and free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
       const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(85000)})
       const data=await res.json()
       if(closed)return
+      if(body.action==="catalog")coordination.catalogResult(data)
       if(body.action==="quota")coordination.quotaResult(data)
       if(!res.ok){
         if([401,403].includes(res.status)){clear();studio.hidden=true}
@@ -671,6 +673,7 @@
           return {failure:"format"}
         return
       }
+      if(body.action==="catalog"){userMessage.textContent="Public catalog checked. No model request.";return}
       if(body.action==="quota"){userMessage.textContent=data.message;return}
       if(body.action==="code"){
         if(["solution.js","solution.py"].includes(body.path)){
@@ -716,7 +719,7 @@
         notes.value="";discard("Temporary sources cleared after generation.")
       }
       return true
-    }catch{if(body.action==="quota")coordination.quotaResult({});if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
+    }catch{if(body.action==="catalog")coordination.catalogResult({});if(body.action==="quota")coordination.quotaResult({});if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
     finally{busy=false;changed()}
   }
   send.onclick=()=>{

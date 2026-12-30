@@ -805,3 +805,11 @@ node akai-runner.mjs --site AKAI-project.json
 ```
 
 A successful launch means Vue rendered a component on the server locally. Verify interactions in a browser separately. The site stays local. For maintainers, set AKAI_TOOLS and CHROMIUM and run node preview/vue-build-test.mjs to exercise a fictional nested counter, its styles and failure cases at two screen widths.
+
+### Free routing and provider approval
+
+Open **Model prices, keys and quota** and select a workspace. **Browse free routes without a model key** uses the invited session and public OpenRouter metadata. It sends no project text or inference credentials to the model catalog. It checks up to six candidates, prioritizing Nemotron and GLM-5.3 Free when listed. These are price and capability checks only.
+
+**Check prices and free quota** also checks the workspace key and shared request guard. A listed route with a provider tag can be selected for the current tab. That selection clears previous approval. Each send rechecks the catalog and endpoint prices, and restricts OpenRouter to the selected provider. If a provider disappears, check the routes again and explicitly choose another. There is no automatic retry. The default Nemotron route and models without a tag use OpenRouter's initial provider choice with fallback disabled. GLM-5.3 Free uses low reasoning effort.
+
+A failed key check reports rejected credentials, access denial, rate limiting, stale metadata, missing quota information or a connection issue separately. An upstream account error does not terminate the AKAI login. Keep keys in server secrets. The live catalog is informational and cannot override the account or cost checks.
