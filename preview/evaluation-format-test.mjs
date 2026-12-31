@@ -58,3 +58,25 @@ await el("evalBatch").onclick()
 assert.equal(new Set(calls).size,3)
 assert.match(el("evalSummary").textContent,/Complete · 30\/30/)
 console.log("Offline error handling, no retries and 30 fictional cases passed")
+
+async function invoice(code){
+  const {el,calls}=setup([{path:"solution.js",content:code}])
+  el("evalTask").value="2"
+  el("evalLoad").onclick()
+  el("soloConsent").checked=true
+  el("soloConsent").onchange()
+  await el("soloSend").onclick()
+  assert.equal(calls.length,1)
+  return el("evalStatus").textContent
+}
+const flat=await invoice("function solve(data) { return Number.isInteger(data) && data >= 0 ? 14 + Math.max(0, data - 2) * 4 : -1; }")
+console.log(flat)
+assert.match(flat,/8\/10 passed/)
+assert.match(flat,/0 expected 0, got 14/)
+assert.match(flat,/1 expected 7, got 14/)
+const tiered=await invoice("function solve(data) { return Number.isInteger(data) && data >= 0 ? Math.min(data,2)*7 + Math.max(0,data-2)*4 : -1; }")
+assert.match(tiered,/10\/10 passed/)
+for(const unsupported of ['Math.random()', 'Math["max"](0,data)', 'Math.max(0,data,1)', 'Math.max(0,other(data))', 'Math.max(...data)', 'other.max(data,0)', 'data.filter(Math=>Math.max(0,1)).length']){
+  assert.match(await invoice("function solve(data) { return "+unsupported+"; }"),/Unsupported draft/)
+}
+console.log("Invoice regression and restricted operation checks passed")

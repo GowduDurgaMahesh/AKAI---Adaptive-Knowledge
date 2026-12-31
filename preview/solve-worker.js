@@ -40,6 +40,14 @@ function buildSolve(source,repository=false,link=null){
       const a=sub(n.argument)
       return env=>n.operator==="!"?!a(env):n.operator==="-"?-a(env):typeof a(env)
     }
+    // Only direct two-operand min/max in standalone drafts. Never resolve a caller-supplied method.
+    if(!repository&&n.type==="CallExpression"&&n.arguments.length===2&&id(n.callee.object,"Math")){
+      const c=n.callee
+      requireForm(!names.has("Math")&&(member(c,"min")||member(c,"max")))
+      const operation=member(c,"min")?Math.min:Math.max
+      const left=sub(n.arguments[0]),right=sub(n.arguments[1])
+      return env=>operation(left(env),right(env))
+    }
     if(n.type==="CallExpression"&&n.arguments.length===1){
       const c=n.callee,arg=sub(n.arguments[0])
       if(link&&c.type==="Identifier"&&!names.has(c.name)){
