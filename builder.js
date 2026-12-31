@@ -399,6 +399,8 @@ const projectFiles = ["index.html","style.css","app.js","rules.js"]
 function parseLocalFlow(raw){
   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
   const brand=lines.shift()?.match(/^app:\s*(.+)$/i)?.[1]
+  const device=/^Save:\s*device$/i.test(lines[0]||"")
+  if(device)lines.shift()
   const valid=(s,n)=>s&&s.length<=n&&!/[<>\x00-\x1f]/.test(s)
   const hint="Start with App: Workshop. Add one line per step, such as Choose Topic: Art, Music or Form Details: Name, Seats [number]. A summary is added automatically."
   if(!valid(brand,40)||!lines.length||lines.length>7||raw.length>2000)return {error:hint}
@@ -412,8 +414,8 @@ function parseLocalFlow(raw){
     screens.push({title,items,layout:list?"list":"form",next:i+1,action:list?"Choose":"Continue",
       description:list?"Choose one option.":"Complete all fields. Your entries stay on this page."})
   }
-  screens.push({title:"Summary",layout:"success",description:"Review your answers. Nothing has been sent or saved.",items:["Back to edit","Start over to clear"],action:"Start over",next:0})
-  const design={brand,accent:"indigo",direction:"Local workflow. Required fields and choices, editable summary, no submission.",screens}
+  screens.push({title:"Summary",layout:"success",description:"Review your answers. Nothing has been submitted.",items:["Back to edit","Start over to clear"],action:"Start over",next:0})
+  const design={brand,accent:"indigo",direction:device?"Local workflow. Save: device. Optional local pause and resume.":"Local workflow. Required fields and choices, editable summary, no submission.",screens}
   const plan=behaviorPlan(design)
   return plan.reason?{error:plan.reason}:{design}
 }
@@ -423,7 +425,65 @@ function flowField(label){
   return {type,label:type==="text"?label:label.slice(0,label.lastIndexOf("[")).trim()}
 }
 
-function runLocalFlow(project){
+// One explicit checkpoint per exported app. No answer is rendered before Resume.
+function workflowDraft(project){
+  const key="akai:workflow:v1:"+JSON.stringify([location.pathname,project.brand])
+  const schema=JSON.stringify([project.screens,project.conditions||[]])
+  function get(){
+    return localStorage.getItem(key)
+  }
+  function validate(raw){
+    if(!raw||raw.length>100000)throw Error()
+    const {version,shape,at,answers}=JSON.parse(raw)
+    const screens=project.screens
+    if(version!==1||shape!==schema||!Number.isInteger(at)||at<0||at>=screens.length||
+       !Array.isArray(answers)||answers.length>=screens.length)throw Error()
+    for(let i=0;i<screens.length-1;i++){
+      const s=screens[i],row=answers[i],rule=project.conditions?.find(r=>r.step===i)
+      const visible=!rule||answers[rule.source]?.[0]===screens[rule.source].items[rule.option]
+      if(!visible){
+        if(i===at||row!=null)throw Error()
+        continue
+      }
+      if(row==null){
+        if(i<at)throw Error()
+        continue
+      }
+      if(!Array.isArray(row))throw Error()
+      if(s.layout==="list"){
+        if(row.length!==1||!s.items.includes(row[0]))throw Error()
+      }else{
+        if(row.length!==s.items.length)throw Error()
+        row.forEach((value,j)=>{
+          if(typeof value!=="string"||value.length>200||/[\r\n]/.test(value))throw Error()
+          const field=document.createElement("input")
+          field.type=flowField(s.items[j]).type
+          if(field.type==="number")field.step="any"
+          field.required=true
+          field.value=value
+          if(field.value!==value||i<at&&(!value.trim()||!field.validity.valid))throw Error()
+        })
+      }
+    }
+    return {at,answers}
+  }
+  function remove(raw){
+    if(get()!==raw)throw Error()
+    localStorage.removeItem(key)
+  }
+  function save(at,answers){
+    const raw=JSON.stringify({version:1,shape:schema,at,answers})
+    validate(raw)
+    if(get()!==null)throw Error()
+    localStorage.setItem(key,raw)
+    return raw
+  }
+  return {get,validate,remove,save}
+}
+
+function runLocalFlow(project,draft=null){
+  let checkpoint=null,storageFailed=false
+  if(draft)try{checkpoint=draft.get()}catch{storageFailed=true;draft=null}
   const root=document.getElementById("app"),live=document.getElementById("status")
   const {screens,brand}=project
   let at=0
@@ -452,6 +512,35 @@ function runLocalFlow(project){
       b.type="button"
       b.onclick=()=>{if(root.contains(b))act()}
       return b
+    }
+    if(checkpoint!==null){
+      add(root,"h1","Paused draft")
+      add(root,"p","Resume moves the draft into memory and deletes the saved copy. Save again before closing.")
+      const controls=add(root,"div","","actions")
+      let saved
+      try{saved=draft.validate(checkpoint)}catch{
+        live.textContent="Draft damaged or created with a different design. It cannot be resumed here."
+      }
+      if(saved)button(controls,"Resume","resume",()=>{
+        try{draft.remove(checkpoint)}catch{live.textContent="Draft changed or storage unavailable. Reload before resuming.";return}
+        checkpoint=null
+        at=saved.at
+        answers.push(...saved.answers)
+        render()
+      })
+      button(controls,"Delete draft","deleteDraft",()=>{
+        if(!confirm("Delete the saved draft from this browser?"))return
+        try{draft.remove(checkpoint)}catch{live.textContent="Deletion failed. Reload and check browser storage.";return}
+        checkpoint=null
+        render()
+      })
+      button(controls,"Continue without saving","skipDraft",()=>{
+        checkpoint=null
+        draft=null
+        render()
+        live.textContent="Existing draft left untouched. This session is memory only."
+      })
+      return
     }
     add(root,"strong",brand+" · "+(at+1)+" / "+screens.length,"selection")
     const title=add(root,"h1",s.title)
@@ -506,6 +595,20 @@ function runLocalFlow(project){
       }
       button(actions,s.action,"primary",()=>{answers.length=0;at=0;render()})
     }
+    if(draft){
+      const panel=add(root,"div","","draft")
+      add(panel,"p","Save unencrypted answers in this browser only. Anyone with access to this browser profile or site may read them. Avoid shared devices and sensitive information.")
+      button(panel,"Save and pause","saveDraft",()=>{
+        try{checkpoint=draft.save(at,answers)}catch{
+          live.textContent="Could not save. Check fields and storage, or check for a draft in another tab. Your answers are still here."
+          return
+        }
+        answers.length=0
+        at=0
+        render()
+        live.textContent="Draft saved in this browser."
+      })
+    }else if(storageFailed)live.textContent="Device storage unavailable. This session is memory only."
     title.focus()
   }
   render()
@@ -702,7 +805,8 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
   }
   if(plan.kind==="workflow"){
     files["rules.js"]=flowField.toString()+"\n"
-    files["app.js"]=runLocalFlow.toString()+'\nrunLocalFlow(JSON.parse(document.getElementById("design-data").textContent))\n'
+    const allowDraft=!temporary&&/^Local workflow\. Save: device\./i.test(design.direction)
+    files["app.js"]=allowDraft?workflowDraft.toString()+"\n"+runLocalFlow.toString()+'\nconst project=JSON.parse(document.getElementById("design-data").textContent)\nrunLocalFlow(project,workflowDraft(project))\n':runLocalFlow.toString()+'\nrunLocalFlow(JSON.parse(document.getElementById("design-data").textContent))\n'
     files["style.css"]+='[aria-pressed="true"]{border:2px solid var(--accent);color:var(--accent)}[aria-invalid="true"]{border:2px solid #a32b31}.rows>*{min-width:0}.answer{margin:0 0 8px}'
   }
   if(plan.kind==="cart"){

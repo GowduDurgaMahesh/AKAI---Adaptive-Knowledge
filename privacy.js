@@ -123,7 +123,9 @@ function createPrivacy(el,designer,coder,busy,open){
     el("privacyPrior").textContent=previous?"Previous review · "+previous:""
     el("storageChoice").hidden=!mode
     el("privacyChange").textContent=mode==="device"?"Use memory only":"Enable device storage"
-    el("storageNote").textContent=mode==="device"?"Checkout IDs can persist on this device. Switch to memory to reset loans on reload. Existing saved data is untouched.":"Checkout IDs reset on reload. Enabling device storage can restore previously saved loans."
+    if(mode&&behaviorPlan(designer.value).kind==="workflow"){
+      el("storageNote").textContent=mode==="device"?"Save and pause stores unencrypted answers on this device until resumed or deleted. Switching to memory leaves existing drafts untouched.":"No new drafts can be saved. Enabling storage can make earlier drafts available."
+    }else el("storageNote").textContent=mode==="device"?"Checkout IDs can persist on this device. Switch to memory to reset loans on reload. Existing saved data is untouched.":"Checkout IDs reset on reload. Enabling device storage can restore previously saved loans."
     const box=el("privacyRows")
     box.replaceChildren()
     if(!result.rows.length)box.textContent="No listed patterns found. Review the data flow manually before sharing."

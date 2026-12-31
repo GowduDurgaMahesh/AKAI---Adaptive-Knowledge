@@ -20,7 +20,7 @@ function runtimePlan(files,design){
   if(screens.length<2||screens.length>8||screens.some((s,i)=>!Number.isInteger(s.next)||s.next<0||s.next>=screens.length||s.next===i))
     throw planIssue("design","Review screen links in Design.")
   if(behavior.kind==="workflow"){
-    if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Workflow files changed. Regenerate or test independently.")
+    if(projectFiles.some(name=>name!=="app.js"&&files[name]!==baseline[name]))throw planIssue("custom","Workflow files changed. Regenerate or test independently.")
     for(const [i,s] of screens.entries())if(s.layout==="form"){
       s.items=s.items.map((item,j)=>{
         const type=flowField(template.screens[i].items[j]).type
@@ -334,7 +334,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=10"
+      frame.src="./runtime.html?v=11"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

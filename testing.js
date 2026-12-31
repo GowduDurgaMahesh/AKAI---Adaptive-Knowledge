@@ -68,7 +68,7 @@ function inspectProject(files,design){
     }
     add(file,"JavaScript syntax",true)
     if(behavior.kind==="workflow"||behavior.kind==="cart"){
-      add(file,behavior.kind==="cart"?"Cart logic":"Workflow logic",files[file]===projectSource(design)[file],"Regenerate the controller and rules before testing.")
+      add(file,behavior.kind==="cart"?"Cart logic":"Workflow logic",files[file]===projectSource(design)[file]||files[file]===projectSource(design,true)[file],"Regenerate the controller and rules before testing.")
       continue
     }
     if(game){
