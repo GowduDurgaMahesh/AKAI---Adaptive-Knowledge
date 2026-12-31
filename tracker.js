@@ -475,11 +475,106 @@ function trackerHTML(spec){
   const css=document.getElementById("trackerStyles").textContent
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+buttonFeedback.toString()+')();('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
 }
+// Only the reviewed schema enters the download. No studio state or records.
+function trackerDatabaseSource(spec){
+  return [
+    'import {DatabaseSync} from "node:sqlite"',
+    'import {readFileSync,writeFileSync,lstatSync} from "node:fs"',
+    'import {fileURLToPath} from "node:url"',
+    trackerValidate.toString(),
+    trackerDatabase.toString(),
+    'try { trackerDatabase('+JSON.stringify(spec)+',import.meta.url) } catch(error){ console.error(error.message); process.exitCode=1 }'
+  ].join("\n")
+}
+function trackerDatabase(spec,moduleURL){
+  const [command,arg,out,...extra]=process.argv.slice(2)
+  const file=fileURLToPath(new URL("./tracker.sqlite",moduleURL))
+  const saving=command==="save",restoring=command==="restore"
+  if(extra.length||!(saving&&arg&&!out||restoring&&/^[1-9]\d{0,8}$/.test(arg)&&/\.json$/i.test(out||"")||
+    (command==="init"||command==="list")&&arg===undefined))
+    throw Error("Use init, save tracker.json, list, or restore VERSION new-file.json")
+  const schema=JSON.stringify(spec)
+  const cols=spec.fields.map((field,i)=>"f"+(i+1))
+  const defs=spec.fields.map(({type},i)=>cols[i]+(["text","date"].includes(type)?" TEXT":" INTEGER")+" NOT NULL")
+  function validate(rows){
+    trackerValidate(spec.fields,rows)
+    if(!rows.length||rows.some(row=>row.some(v=>typeof v==="string"&&(!v.isWellFormed()||v.includes("\0")))))
+      throw Error("Expected nonempty records with valid text.")
+  }
+  let rows
+  if(saving){
+    const info=lstatSync(arg)
+    if(!info.isFile()||info.size>2500000||!/\.json$/i.test(arg))throw Error("Choose a regular tracker JSON file up to 2.5 MB.")
+    let data
+    try{data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(readFileSync(arg)))}
+    catch{throw Error("Expected a readable UTF-8 JSON export.")}
+    if(data?.version!==1||JSON.stringify(data.spec)!==schema)throw Error("Tracker name, fields or version differ.")
+    rows=data.rows
+    if(Buffer.byteLength(JSON.stringify({version:1,spec,rows}))>2500000)throw Error("Version exceeds the tracker import limit.")
+    validate(rows)
+  }
+  if(command==="init")writeFileSync(file,"",{flag:"wx",mode:0o600})
+  if(!lstatSync(file).isFile())throw Error("Expected a regular local database.")
+  const db=new DatabaseSync(file,{readOnly:!saving&&command!=="init"})
+  try{
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON")
+    db.exec(saving||command==="init"?"BEGIN IMMEDIATE":"BEGIN")
+    if(command==="init"){
+      db.exec("CREATE TABLE definition(schema_json TEXT NOT NULL) STRICT;"+
+        "CREATE TABLE versions(id INTEGER PRIMARY KEY, saved TEXT DEFAULT CURRENT_TIMESTAMP, total INTEGER NOT NULL CHECK(total BETWEEN 1 AND 500)) STRICT;"+
+        "CREATE TABLE records(version INTEGER REFERENCES versions(id), position INTEGER,"+defs.join(",")+",PRIMARY KEY(version,position)) STRICT")
+      db.prepare("INSERT INTO definition VALUES(?)").run(schema)
+    }
+    if(db.prepare("SELECT schema_json FROM definition").get()?.schema_json!==schema)throw Error("Wrong tracker database. Use a separate folder per tracker.")
+    function read(id){
+      const version=db.prepare("SELECT total FROM versions WHERE id=?").get(id)
+      if(!version)throw Error("Version not found.")
+      const records=db.prepare("SELECT * FROM records WHERE version=? ORDER BY position LIMIT 501").all(id)
+      if(records.length!==version.total)throw Error("Incomplete version.")
+      const values=records.map((record,i)=>{
+        if(record.position!==i)throw Error("Invalid record order.")
+        return cols.map((col,j)=>{
+          const value=record[col]
+          if(spec.fields[j].type!=="check")return value
+          if(value!==0&&value!==1)throw Error("Invalid checkbox.")
+          return value===1
+        })
+      })
+      validate(values)
+      return values
+    }
+    let message="Database ready."
+    if(saving){
+      const last=db.prepare("SELECT max(id) AS id FROM versions").get().id
+      const same=last&&JSON.stringify(read(last))===JSON.stringify(rows)
+      if(same)message="Unchanged. Latest version "+last
+      else{
+        const id=db.prepare("INSERT INTO versions(total) VALUES(?)").run(rows.length).lastInsertRowid
+        const insert=db.prepare("INSERT INTO records VALUES(?,?,"+cols.map(()=>"?").join(",")+")")
+        rows.forEach((row,i)=>insert.run(id,i,...row.map(v=>typeof v==="boolean"?Number(v):v)))
+        if(JSON.stringify(read(id))!==JSON.stringify(rows))throw Error("Read-back mismatch.")
+        message="Saved version "+id+" with "+rows.length+" records."
+      }
+    }else if(restoring){
+      const json=JSON.stringify({version:1,spec,rows:read(Number(arg))})
+      if(Buffer.byteLength(json)>2500000)throw Error("Version exceeds the tracker import limit.")
+      writeFileSync(out,json,{flag:"wx",mode:0o600})
+      message="Restored version "+arg+" to a new JSON file."
+    }else if(command==="list")message=JSON.stringify(db.prepare("SELECT id,saved AS utc,total FROM versions ORDER BY id DESC").all())
+    db.exec("COMMIT")
+    console.log(message)
+  }catch(error){
+    if(db.isTransaction)db.exec("ROLLBACK")
+    throw error
+  }finally{db.close()}
+}
+
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
   const output=el("trackerOutput"),root=el("trackerRoot"),source=el("trackerSource")
   let hasRecords=()=>false
   function erase(){
+    el("trackerDatabase").onclick=null
     root.replaceChildren();source.value="";output.hidden=true;hasRecords=()=>false
     el("trackerView").open=false
   }
@@ -491,6 +586,12 @@ function createTracker(el){
     erase()
     hasRecords=mountTracker(root,spec,store,initial)
     source.value=code;output.hidden=false
+    el("trackerDatabase").onclick=()=>{
+      const url=URL.createObjectURL(new Blob([trackerDatabaseSource(spec)],{type:"text/javascript"}))
+      const link=document.createElement("a")
+      link.download="tracker-db.mjs";link.href=url;link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),10000)
+    }
     msg.textContent="Ready to try. The standalone source excludes your records."
   }
   el("trackerOpen").onclick=()=>{
