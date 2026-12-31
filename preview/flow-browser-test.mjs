@@ -4,7 +4,7 @@ import {runInNewContext} from "node:vm"
 import assert from "node:assert/strict"
 const {chromium}=createRequire(import.meta.url)("playwright")
 const read=name=>readFileSync("preview/"+name,"utf8")
-const api=runInNewContext(["acorn.min.js","builder.js","designer.js","testing.js","runtime.js"].map(read).join("\n;")+"\n;({runtimePlan,projectSource,expectedFlow,flowHint,inspectProject,cartRules,cartSample,cartBrief,parseLocalFlow,createDesigner})")
+const api=runInNewContext(["acorn.min.js","builder.js","designer.js","privacy.js","testing.js","runtime.js"].map(read).join("\n;")+"\n;({runtimePlan,projectSource,expectedFlow,flowHint,inspectProject,cartRules,cartSample,cartBrief,parseLocalFlow,privacyReview,createDesigner})")
 const designs=[
   ["list","form","form","success"],
   ["list","detail","success"],
@@ -105,6 +105,23 @@ Choose Colour: Blue, Green
 Choose Size: S, M, L
 Form Extra if Colour = Green: One, Two
 Form More if Size = L: Colour, Pattern`).design
+const resumable=api.parseLocalFlow(`App: Fictional shop
+Save: device
+Choose Method: Delivery, Pickup
+Form Address if Method = Delivery: Street, City
+Form Contact: Name, Phone`).design
+const draftFiles=api.projectSource(resumable)
+const ephemeral=api.projectSource(resumable,true)
+for(const output of [draftFiles,ephemeral]){
+  api.runtimePlan(output,resumable)
+  assert(!api.inspectProject(output,resumable).some(r=>r.state==="Fail"))
+  const review=api.privacyReview(output)
+  assert(!review.rows.some(row=>row.kind==="Action"))
+  assert.equal(review.rows.some(row=>row.title==="Persistent device storage"),output===draftFiles)
+}
+assert(!branchFiles["app.js"].includes("localStorage"))
+assert(!ephemeral["app.js"].includes("localStorage"))
+assert(api.parseLocalFlow("App: Shop\nSave: cloud\nForm Info: One, Two").error)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 try{
  for(const width of [360,1280]){
@@ -145,6 +162,7 @@ try{
   await exercise(designs[1],["catch {memoryOnly=true}","catch {memoryOnly=false}"],"write fallback")
   assert.match(api.flowHint("checkout write"),/storage/)
   assert.match(api.flowHint("summary after screen 3"),/submitted/)
+  await exercise(resumable)
   await exercise(conditional)
   await exercise(mixed)
   await exercise(conditional,["delete answers[rule.step]","void 0"],"branch 5")
@@ -249,6 +267,50 @@ try{
   await click(".back");await click(".back");await click(".back");await choose("Delivery")
   assert.deepEqual(await inputs.evaluateAll(fs=>fs.map(f=>f.value)),["",""])
   console.log(width,"branch switching, hidden field deletion and shared answers passed")
+  assert.equal(await page.locator(".saveDraft").count(),0)
+  exportFiles=draftFiles
+  await page.goto("https://cart.invalid/index.html")
+  const savedDraft=()=>page.evaluate(()=>localStorage.getItem(localStorage.key(0)))
+  await choose("Delivery")
+  await enter("Sample Ave","Example Town")
+  await inputs.first().fill("Demo")
+  assert.equal(await savedDraft(),null)
+  await click(".saveDraft")
+  assert((await savedDraft()).includes("Sample Ave"))
+  await page.reload()
+  assert(!(await page.locator("body").innerText()).includes("Sample Ave"))
+  await click(".resume")
+  assert.equal(await savedDraft(),null)
+  assert.equal(await inputs.first().inputValue(),"Demo")
+  await click(".back");await click(".back");await choose("Pickup")
+  await click(".saveDraft")
+  const snapshot=await savedDraft()
+  assert(!snapshot.includes("Sample Ave")&&!snapshot.includes("Example Town"))
+  await page.reload();await click(".resume")
+  await inputs.nth(1).fill("000");await click(".primary")
+  assert.deepEqual(await page.locator(".answer").allTextContents(),["Pickup","Name · Demo","Phone · 000"])
+  await click(".saveDraft");await page.reload()
+  await page.evaluate(()=>localStorage.setItem(localStorage.key(0),"corrupt"))
+  await click(".resume")
+  assert.match(await page.locator("#status").innerText(),/changed/)
+  await page.reload()
+  assert.equal(await page.locator(".resume").count(),0)
+  page.once("dialog",d=>d.accept())
+  await click(".deleteDraft")
+  assert.equal(await savedDraft(),null)
+  await choose("Delivery")
+  await inputs.first().fill("Keep this")
+  await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error("storage full")}})
+  await click(".saveDraft")
+  assert.equal(await inputs.first().inputValue(),"Keep this")
+  assert.match(await page.locator("#status").innerText(),/Could not save/)
+  await page.addInitScript(()=>{Storage.prototype.getItem=()=>{throw Error("blocked")}})
+  await page.reload()
+  assert.equal(await page.locator(".saveDraft").count(),0)
+  await choose("Pickup")
+  await enter("Guest","111")
+  assert.equal(await page.locator(".answer").count(),3)
+  console.log(width,"explicit pause, reload, resume, branch cleanup, stale draft, deletion and storage failures passed")
   assert.deepEqual(errors,[])
   console.log(width,"named brief to exported receipt passed")
   console.log(width,"four generated routes passed, four injected failures located")

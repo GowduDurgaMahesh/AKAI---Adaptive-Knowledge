@@ -608,7 +608,7 @@
     if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
     designer.mount(parsed.design)
     changed();switchView("design")
-    userMessage.textContent="Review the steps before approval. Local workflow only. No storage or submission."
+    userMessage.textContent=parsed.design.direction.includes("Save: device.")?"Review before approval. Save and pause stores unencrypted answers in this browser. No submission.":"Review the steps before approval. Local workflow only. No storage or submission."
   }
   el("localCart").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||!/\bcart\b/i.test(goal.value))return
