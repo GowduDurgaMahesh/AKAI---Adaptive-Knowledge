@@ -528,7 +528,7 @@ function createConnections(el,api){
     if(!current||current.label!==original?.label||!examples.value.trim()||waiting||api.locked()||probe)return
     try{
       clearDiagnosis()
-      const worker=probe=new Worker("./solve-worker.js?v=6")
+      const worker=probe=new Worker("./solve-worker.js?v=7")
       el("repoTestRun").disabled=true;el("repoTestStop").hidden=false
       outcome.textContent="Checking locally…"
       deadline=setTimeout(()=>{if(probe===worker)stopProbe("Timed out. Reduce the input or function size.")},5000)
@@ -551,6 +551,7 @@ function createConnections(el,api){
             const route=data.calls[i].map(key=>JSON.parse(key).join(" · "))
             header.push("Case "+(i+1)+" reached · "+route.join(" → "))
           }
+          if(diagnosis.missingControl)header.push("Add a passing case that reaches the same min or max call with numeric inputs.")
           if(diagnosis.limited)header.push("Candidate limit reached. Narrow the selection.")
           if(diagnosis.failures.length&&!diagnosis.tests.some(t=>t.ok))header.push("No unique correction passed with a control. Review failing cases.")
         }
