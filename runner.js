@@ -30,6 +30,14 @@ if(window.parent!==window && self.origin==="null"){
         verify("empty cart",app.querySelector(".primary").disabled&&total("0.00"))
         click(".back")
         verify("back to products",screen(0))
+        pending="all catalogue items"
+        for(let i=0;i<project.cart.length;i++)click("#add"+i)
+        click(".primary")
+        const sum=project.cart.reduce((n,item)=>n+item.price,0)
+        verify(pending,app.querySelectorAll(".item").length===project.cart.length&&total((sum/100).toFixed(2))&&
+          project.cart.every(({name,price},i)=>app.querySelectorAll(".item strong")[i].textContent===name+" × 1 · ₹"+(price/100).toFixed(2)))
+        for(let i=0;i<project.cart.length;i++)click("#decrease"+i)
+        click(".back")
         click("#add1");click(".primary");click(".back");click("#add0");click(".primary")
         verify("checkout total",screen(1)&&total("22.25"))
         click(".primary")

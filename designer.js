@@ -21,10 +21,14 @@ function createDesigner(el, notify, dirty, save, busy, onApproval, reviewPending
     for(const [i,s] of d.screens.entries()){
       if(!s||!valid(s.title,56)||!valid(s.action,42)||!valid(s.description,220)||!layouts.includes(s.layout)||
         !Number.isInteger(s.next)||s.next<0||s.next>=d.screens.length||s.next===i||
-        !Array.isArray(s.items)||s.items.length<2||s.items.length>4||s.items.some(x=>!valid(x,80))||
-        (s.note!==undefined&&(typeof s.note!=="string"||s.note.length>400)))return "Check screen "+(i+1)+". Fill all fields, add 2–4 plain text items and choose another destination."
+        !Array.isArray(s.items)||s.items.length<2||s.items.length>(i===0?cartLimit:4)||s.items.some(x=>!valid(x,80))||
+        (s.note!==undefined&&(typeof s.note!=="string"||s.note.length>400)))return "Check screen "+(i+1)+". Fill all fields, add 2–4 items (up to 24 for a cart catalogue) and choose another destination."
       if(names.has(s.title.trim().toLowerCase()))return "Use different screen titles."
       names.add(s.title.trim().toLowerCase())
+    }
+    if(d.screens[0].items.length>4){
+      const plan=behaviorPlan(d)
+      if(plan.kind!=="cart")return plan.reason||"Only shopping cart catalogues can have more than four items."
     }
     return ""
   }
