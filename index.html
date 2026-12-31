@@ -1216,6 +1216,18 @@ Test 3 -> 2</pre>
 <p id="trackerMessage" role="status"></p>
 <div id="trackerOutput" class="stack" hidden>
 <div class="tracker" id="trackerRoot"></div>
+<details id="trackerAPI"><summary>Export a tracker with public API import</summary>
+<div class="stack">
+<p>Use a free, public HTTPS endpoint that permits browser requests. The endpoint and mappings are visible in the downloaded HTML. Never include keys, passwords or private links.</p>
+<label>Public JSON URL<input id="trackerEndpoint" type="url" maxlength="512" autocomplete="off" placeholder="https://example.org/items"></label>
+<label>Array property (optional)<input id="trackerCollection" maxlength="64" autocomplete="off" placeholder="items"></label>
+<small>Leave blank for a top-level array. For {"items":[{"title":"Paper","units":12}]} enter items, then map the tracker fields to title and units.</small>
+<strong>JSON property for each field</strong>
+<div id="trackerMappings" class="stack"></div>
+<small>Every row needs all mapped properties. Use whole numbers for counts, numbers in rupees for money, true or false for checkboxes and YYYY-MM-DD or empty text for dates. Limit 500 records and 2.5 MB. No automatic refresh or uploads.</small>
+<button id="trackerAPIExport" type="button">Download API tracker</button>
+<p id="trackerAPIStatus" role="status"></p>
+</div></details>
 <details id="trackerCloud"><summary>Export an invite-only Supabase tracker</summary>
 <div class="stack">
 <p>Use a separate Supabase project you control. Check free limits first. This export makes no changes to AKAI or your database.</p>
@@ -1409,4 +1421,4 @@ node tracker-db.mjs restore 1 restored.json</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=7"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=15"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=10"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=48"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=7"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=15"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=11"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=48"></script><script src="./chat-shell.js?v=4"></script></body></html>

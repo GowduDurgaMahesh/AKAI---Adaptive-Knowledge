@@ -179,7 +179,7 @@ function trackerDevice(name,context){
 }
 
 // Shared by the preview and the standalone file. No user-supplied script runs.
-function mountTracker(root,spec,store,initial=[],cloud=false){
+function mountTracker(root,spec,store,initial=[],cloud=false,api=null){
   const rows=initial,inputs=[]
   const make=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n}
   const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b}
@@ -452,7 +452,29 @@ function mountTracker(root,spec,store,initial=[],cloud=false){
   tools.append(button("Export CSV",()=>offer("csv")),button("Export JSON",()=>offer("json")),download)
   buttons.append(button("Preview import",preview),append,apply,button("Clear transfer",clearTransfer))
   panel.className="transfer"
-  panel.append(make("summary","Import and export"),make("small","Local files only · 500 records · 2.5 MB. JSON keeps exact values. CSV uses rupees, YYYY-MM-DD and true/false. Formula-like text is prefixed with an apostrophe."),make("p","CSV columns · "+fields.map(f=>f.label).join(", ")),tools,picker,data,info,sample,buttons)
+  panel.append(make("summary","Import and export"),make("small",(api?"Local files and public JSON":"Local files only")+" · 500 records · 2.5 MB. JSON keeps exact values. CSV uses rupees, YYYY-MM-DD and true/false. Formula-like text is prefixed with an apostrophe."),make("p","CSV columns · "+fields.map(f=>f.label).join(", ")),tools,picker,data,info,sample,buttons)
+  if(api){
+    const load=button("Fetch and preview",async()=>{
+      if(load.disabled||data.value&&!exportType&&!confirm("Discard the current import text and fetch fresh records?"))return
+      clearTransfer()
+      const ticket=reading
+      const controller=new AbortController()
+      const timer=setTimeout(()=>controller.abort(),15000)
+      load.disabled=true;info.textContent="Loading public JSON…"
+      try{
+        const incoming=await trackerReadAPI(api,fields,controller.signal)
+        if(ticket!==reading)return
+        const encoded=transfer.encode(incoming,"json")
+        if(new TextEncoder().encode(encoded).length>2500000)throw Error("Mapped records exceed 2.5 MB.")
+        data.value=encoded;preview()
+      }catch(e){
+        if(ticket!==reading)return
+        const reason=controller.signal.aborted?"Request timed out.":e instanceof TypeError?"Check connectivity, browser access (CORS) and UTF-8 encoding.":e.message
+        info.textContent=reason+" Records unchanged."
+      }finally{clearTimeout(timer);load.disabled=false}
+    })
+    panel.append(make("strong","Public JSON import"),make("small","Fetch once from "+api.url+" · Only use a trusted free endpoint. The provider sees your network address. Review before importing."),load)
+  }
   clearTransfer()
   search.oninput=filter
   root.replaceChildren(make("h2",spec.name),nav,heading,...pages,panel,...(cloud?[]:[storage]));show(overview,false)
@@ -472,9 +494,66 @@ function trackerClock(){
   window.addEventListener("pageshow",update)
   update()
 }
-function trackerHTML(spec){
+// Exported only on request. Never send tracker rows, credentials or the current URL.
+function trackerEndpoint(raw,collection,keys){
+  const value=raw.trim()
+  if(value.length>512||!/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9_./~-]*)?$/i.test(value))
+    throw Error("Use a public HTTPS URL without parameters, credentials, ports or fragments.")
+  const url=new URL(value)
+  const host=url.hostname
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||
+     /\.(?:localhost|internal|local|lan|home|arpa)$/.test(host)||url.href!==value&&url.href!==value+"/")
+    throw Error("Use the canonical URL of a public API on a named domain.")
+  collection=collection.trim()
+  const valid=k=>/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(k)&&!["constructor","prototype","__proto__"].includes(k)
+  if(collection&&!valid(collection)||!keys.every(valid)||new Set(keys).size!==keys.length)
+    throw Error("Use distinct JSON property names. Start with a letter or underscore and use letters, digits, underscores or hyphens.")
+  return {url:url.href,collection,keys}
+}
+async function trackerReadAPI(config,fields,signal){
+  const response=await fetch(config.url,{method:"GET",mode:"cors",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal})
+  if(!response.ok)throw Error("HTTP "+response.status)
+  if(!/^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("content-type")||"")||!response.body)
+    throw Error("Expected a JSON response.")
+  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true})
+  let bytes=0,text=""
+  try{
+    while(true){
+      const {value,done}=await reader.read()
+      if(done)break
+      bytes+=value.byteLength
+      if(bytes>2500000)throw Error("Response exceeds 2.5 MB.")
+      text+=decoder.decode(value,{stream:true})
+    }
+    text+=decoder.decode()
+  }finally{await reader.cancel().catch(()=>{})}
+  let payload
+  try{payload=JSON.parse(text)}catch{throw Error("Invalid JSON.")}
+  const list=config.collection?(payload&&Object.hasOwn(payload,config.collection)?payload[config.collection]:null):payload
+  if(!Array.isArray(list)||!list.length||list.length>500)throw Error("Expected an array of 1–500 records.")
+  return list.map((obj,n)=>{
+    const row=fields.map(({type,label},i)=>{
+      const k=config.keys[i]
+      const v=obj&&typeof obj==="object"&&!Array.isArray(obj)&&Object.hasOwn(obj,k)?obj[k]:undefined
+      if(type==="money"){
+        if(typeof v!=="number"||!/^\d{1,9}(?:\.\d{1,2})?$/.test(String(v)))throw Error("Invalid rupee amount at row "+(n+1)+".")
+        return Math.round(v*100)
+      }
+      if(v===undefined||typeof v==="string"&&(v.includes("\0")||!v.isWellFormed()))throw Error("Check "+label+" at row "+(n+1)+".")
+      return v
+    })
+    try{trackerValidate(fields,[row])}catch{throw Error("Invalid field type or value at row "+(n+1)+".")}
+    return row
+  })
+}
+
+function trackerHTML(spec,api=null){
+  const connect=api?"connect-src "+new URL(api.url).origin+"; ":""
+  const helper=api?trackerReadAPI.toString():""
+  const args=api?",undefined,[],false,"+JSON.stringify(api).replaceAll("<","\\u003c"):""
+
   const css=document.getElementById("trackerStyles").textContent
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+buttonFeedback.toString()+')();('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+')</script></html>'
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '+connect+'script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><title>'+spec.name+'</title><style>body{margin:0;--ink:#101411;--panel:white;--bg:#fcfcfb;--line:#d2d6cc;--edge:#c4c9be;--muted:#494f3e;--soft:#f1f3ef;--ring:#536905;--accent:#3d5204;--highlight:#cfed00;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}body.dark{--ink:#f3f3f3;--bg:#131313;--panel:#1d1d1d;--line:#424242;--edge:#555;--muted:#c2c2c2;--soft:#222;--ring:#eee;--accent:#ddd;--highlight:#303030;color-scheme:dark}main{max-width:780px;margin:5vh auto}*{box-sizing:border-box}'+css+'</style><main class="tracker"></main><script>('+buttonFeedback.toString()+')();('+trackerClock.toString()+')();'+trackerSpec.toString()+'\n'+trackerValidate.toString()+'\n'+trackerTransfer.toString()+'\n'+trackerDevice.toString()+'\n'+helper+'\n;('+mountTracker.toString()+')(document.querySelector("main"),'+JSON.stringify(spec).replaceAll("<","\\u003c")+args+')</script></html>'
 }
 // Only the reviewed schema enters the download. No studio state or records.
 function trackerDatabaseSource(spec){
@@ -695,6 +774,10 @@ function createTracker(el){
   const output=el("trackerOutput"),root=el("trackerRoot"),source=el("trackerSource")
   let hasRecords=()=>false
   function erase(){
+    el("trackerAPI").open=false
+    el("trackerEndpoint").value=el("trackerCollection").value=el("trackerAPIStatus").textContent=""
+    el("trackerMappings").replaceChildren()
+    el("trackerAPIExport").onclick=null
     el("trackerCloud").open=false
     for(const id of ["trackerSlug","trackerRef","trackerKey"])el(id).value=""
     el("trackerSQL").onclick=el("trackerAuth").onclick=null
@@ -710,6 +793,27 @@ function createTracker(el){
     erase()
     hasRecords=mountTracker(root,spec,store,initial)
     source.value=code;output.hidden=false
+    const mappings=el("trackerMappings")
+    mappings.replaceChildren()
+    const keys=spec.fields.map(({label,type})=>{
+      const wrapper=document.createElement("label"),input=document.createElement("input")
+      wrapper.textContent=label+" ("+type+")"
+      input.value=label.toLowerCase().replaceAll(" ","_")
+      input.maxLength=64;input.autocomplete="off"
+      wrapper.append(input);mappings.append(wrapper)
+      return input
+    })
+    el("trackerAPIExport").onclick=()=>{
+      const result=el("trackerAPIStatus")
+      try{
+        const api=trackerEndpoint(el("trackerEndpoint").value,el("trackerCollection").value,keys.map(i=>i.value.trim()))
+        const url=URL.createObjectURL(new Blob([trackerHTML(spec,api)],{type:"text/html;charset=utf-8"}))
+        const link=document.createElement("a")
+        link.href=url;link.download="tracker-api.html";link.click()
+        setTimeout(()=>URL.revokeObjectURL(url),10000)
+        result.textContent="Download prepared. Open Import and export in the downloaded app to fetch records."
+      }catch(e){result.textContent=e.message}
+    }
     function cloudDownload(sql){
       try{
         const slug=el("trackerSlug").value.trim()
