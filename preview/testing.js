@@ -279,6 +279,27 @@ function projectLinks(files,design){
     if(!edits.has(file))edits.set(file,[])
     edits.get(file).push({start,end,value})
   }
+  // Repair only the three asset names in an otherwise identical generated page.
+  // Never rewrite custom markup, external URLs or a link to another existing file.
+  const template=expected["index.html"]
+  if(html!==template){
+    const refs=[...markup.matchAll(/(?:href|src)="([a-zA-Z0-9_-]{1,80}\.(?:js|css))"/g)]
+    const targets=["style.css","rules.js","app.js"]
+    if(refs.length===targets.length&&new Set(refs.map(m=>m[1])).size===targets.length){
+      let restored=html
+      for(let i=refs.length-1;i>=0;i--){
+        const m=refs[i],name=m[1],target=targets[i]
+        if(projectFiles.includes(name)||!name.endsWith(target.slice(target.lastIndexOf("."))))continue
+        const start=m.index+m[0].indexOf('"')+1
+        restored=restored.slice(0,start)+target+restored.slice(start+name.length)
+      }
+      if(restored===template){
+        for(const [i,m] of refs.entries())if(m[1]!==targets[i])
+          add("index.html","Asset link · "+targets[i],lineAt(html,m.index),"Restore the generated reference to "+targets[i]+".")
+        patches.set("index.html",restored)
+      }
+    }
+  }
   // A full template line with one differing identifier is a narrow repair.
   // No global substitutions across comments, user content or unrelated lines.
   function anchor(file,text,start,end,want){
