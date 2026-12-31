@@ -498,7 +498,7 @@ function trackerClock(){
 function trackerEndpoint(raw,collection,keys){
   const value=raw.trim()
   if(value.length>512||!/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9_./~-]*)?$/i.test(value))
-    throw Error("Use a public HTTPS URL without parameters, credentials, ports or fragments.")
+    throw Error("Use an HTTPS URL without parameters, credentials, ports or fragments.")
   const url=new URL(value)
   const host=url.hostname
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||
@@ -510,8 +510,8 @@ function trackerEndpoint(raw,collection,keys){
     throw Error("Use distinct JSON property names. Start with a letter or underscore and use letters, digits, underscores or hyphens.")
   return {url:url.href,collection,keys}
 }
-async function trackerReadAPI(config,fields,signal){
-  const response=await fetch(config.url,{method:"GET",mode:"cors",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal})
+async function trackerReadAPI(config,fields,signal,headers={}){
+  const response=await fetch(config.url,{method:"GET",headers,mode:"cors",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal})
   if(!response.ok)throw Error("HTTP "+response.status)
   if(!/^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("content-type")||"")||!response.body)
     throw Error("Expected a JSON response.")
@@ -545,6 +545,42 @@ async function trackerReadAPI(config,fields,signal){
     try{trackerValidate(fields,[row])}catch{throw Error("Invalid field type or value at row "+(n+1)+".")}
     return row
   })
+}
+
+// The generated Node tool is separate from browser exports. Credentials are
+// read at runtime only, after the caller confirms the exact HTTPS host.
+function trackerImportSource(spec,config,mode){
+  if(!["bearer","api-key"].includes(mode))throw Error("Select an authentication method.")
+  return [
+    'import {writeFileSync,existsSync} from "node:fs"',
+    trackerValidate.toString(),trackerReadAPI.toString(),trackerImport.toString(),
+    'try { await trackerImport(...'+JSON.stringify([spec,config,mode])+') }',
+    'catch(error){console.error(error.message);process.exitCode=1}'
+  ].join("\n")
+}
+async function trackerImport(spec,config,mode){
+  const [host,file,...extra]=process.argv.slice(2)
+  const url=new URL(config.url)
+  if(host!==url.hostname||extra.length||!file||!/^[-a-zA-Z0-9_]{1,80}\.json$/.test(file))
+    throw Error("Check the endpoint "+url.href+" before running node tracker-import.mjs "+url.hostname+" new-file.json")
+  if(existsSync(file))throw Error("Choose a new filename. No request sent.")
+  const token=process.env.AKAI_IMPORT_TOKEN
+  delete process.env.AKAI_IMPORT_TOKEN
+  if(!token||!/^[!-~]{1,4096}$/.test(token))throw Error("Set AKAI_IMPORT_TOKEN to a read-only credential in this process environment.")
+  const auth=mode==="bearer"?{Authorization:"Bearer "+token}:{"X-API-Key":token}
+  let rows
+  try{
+    rows=await trackerReadAPI(config,spec.fields,AbortSignal.timeout(15000),auth)
+  }catch(error){
+    const status=/^HTTP [1-5][0-9]{2}$/.test(error.message)?error.message:"Request or field validation failed"
+    throw Error(status+". No records saved. Check the endpoint, access and field mapping.")
+  }
+  const json=JSON.stringify({version:1,spec,rows})
+  if(rows.some(row=>row.some(v=>String(v).includes(token)))||Buffer.byteLength(json)>2500000)
+    throw Error("The response contains the credential or exceeds the import limit. No records saved.")
+  try{writeFileSync(file,json,{flag:"wx",mode:0o600})}
+  catch{throw Error("Cannot create the import file. Choose a new filename in a writable folder.")}
+  console.log("Prepared "+rows.length+" records. Review the JSON in Import and export before applying.")
 }
 
 function trackerHTML(spec,api=null){
@@ -777,7 +813,8 @@ function createTracker(el){
     el("trackerAPI").open=false
     el("trackerEndpoint").value=el("trackerCollection").value=el("trackerAPIStatus").textContent=""
     el("trackerMappings").replaceChildren()
-    el("trackerAPIExport").onclick=null
+    el("trackerAPIExport").onclick=el("trackerPrivateExport").onclick=null
+    el("trackerAuthMode").value="bearer"
     el("trackerCloud").open=false
     for(const id of ["trackerSlug","trackerRef","trackerKey"])el(id).value=""
     el("trackerSQL").onclick=el("trackerAuth").onclick=null
@@ -803,15 +840,18 @@ function createTracker(el){
       wrapper.append(input);mappings.append(wrapper)
       return input
     })
-    el("trackerAPIExport").onclick=()=>{
+    el("trackerAPIExport").onclick=()=>downloadImport(false)
+    el("trackerPrivateExport").onclick=()=>downloadImport(true)
+    function downloadImport(authenticated){
       const result=el("trackerAPIStatus")
       try{
         const api=trackerEndpoint(el("trackerEndpoint").value,el("trackerCollection").value,keys.map(i=>i.value.trim()))
-        const url=URL.createObjectURL(new Blob([trackerHTML(spec,api)],{type:"text/html;charset=utf-8"}))
+        const text=authenticated?trackerImportSource(spec,api,el("trackerAuthMode").value):trackerHTML(spec,api)
+        const url=URL.createObjectURL(new Blob([text],{type:authenticated?"text/javascript":"text/html;charset=utf-8"}))
         const link=document.createElement("a")
-        link.href=url;link.download="tracker-api.html";link.click()
+        link.href=url;link.download=authenticated?"tracker-import.mjs":"tracker-api.html";link.click()
         setTimeout(()=>URL.revokeObjectURL(url),10000)
-        result.textContent="Download prepared. Open Import and export in the downloaded app to fetch records."
+        result.textContent=authenticated?"Verify "+api.url+" before running this in a private folder with Node.js 24.\nnode tracker-import.mjs "+new URL(api.url).hostname+" new-file.json":"Download prepared. Open Import and export in the downloaded app to fetch records."
       }catch(e){result.textContent=e.message}
     }
     function cloudDownload(sql){
