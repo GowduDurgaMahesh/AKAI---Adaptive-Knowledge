@@ -11,6 +11,63 @@ if(window.parent!==window && self.origin==="null"){
     }
     try{
       document.getElementById("design-data").textContent=JSON.stringify(project)
+      if(project.localFlow){
+        const app=document.getElementById("app"),screens=project.screens
+        const all=selector=>Array.from(app.querySelectorAll(selector))
+        const click=selector=>app.querySelector(selector).click()
+        const on=i=>app.querySelector("h1")?.textContent===screens[i].title
+        function verify(step,ok){
+          pending=step
+          if(!ok)throw Error()
+          steps.push(step)
+        }
+        runLocalFlow(project)
+        verify("startup",on(0)&&!app.querySelector(".back"))
+        const expected=[],saved=[]
+        for(const [i,s] of screens.entries()){
+          verify("screen "+(i+1),on(i))
+          if(s.layout==="success")break
+          if(s.layout==="list"){
+            pending="choices "+(i+1)
+            const choices=all(".item")
+            verify(pending,choices.length===s.items.length&&choices.every((b,j)=>b.textContent===s.items[j]))
+            choices.at(-1).click()
+            expected.push(s.items.at(-1))
+          }else{
+            pending="required fields "+(i+1)
+            click(".primary")
+            const fields=all("input")
+            verify(pending,on(i)&&!!app.querySelector('[aria-invalid="true"]')&&fields.length===s.items.length)
+            saved[i]=fields.map((field,j)=>{
+              const info=flowField(s.items[j])
+              if(field.type!==info.type||!field.required)throw Error()
+              const value=info.type==="email"?"demo"+j+"@example.invalid":info.type==="number"?String(10+i+j):"Value "+i+"-"+j
+              field.value=value
+              field.dispatchEvent(new Event("input"))
+              expected.push(info.label+" · "+value)
+              return value
+            })
+            click(".primary")
+          }
+        }
+        const matches=()=>JSON.stringify(all(".answer").map(p=>p.textContent))===JSON.stringify(expected)
+        verify("workflow summary",matches())
+        for(let i=screens.length-2;i>=0;i--){
+          pending="restore step "+(i+1)
+          click(".back")
+          verify(pending,on(i)&&(saved[i]?JSON.stringify(all("input").map(f=>f.value))===JSON.stringify(saved[i]):
+            app.querySelector('[aria-pressed="true"]')?.textContent===screens[i].items.at(-1)))
+        }
+        for(const s of screens.slice(0,-1)){
+          if(s.layout==="list")all(".item").at(-1).click()
+          else click(".primary")
+        }
+        verify("coverage",matches())
+        click(".primary")
+        verify("fresh session",on(0)&&!app.querySelector('.back,[aria-pressed="true"]')&&all("input").every(f=>!f.value))
+        finish("")
+        return
+      }
       if(project.cart){
         const app=document.getElementById("app")
         function verify(step,ok){pending=step;if(!ok)throw Error();steps.push(step)}

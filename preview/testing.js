@@ -67,8 +67,8 @@ function inspectProject(files,design){
       continue
     }
     add(file,"JavaScript syntax",true)
-    if(behavior.kind==="cart"){
-      add(file,"Cart logic",files[file]===projectSource(design)[file],"Regenerate the cart controller and rules before testing.")
+    if(behavior.kind==="workflow"||behavior.kind==="cart"){
+      add(file,behavior.kind==="cart"?"Cart logic":"Workflow logic",files[file]===projectSource(design)[file],"Regenerate the controller and rules before testing.")
       continue
     }
     if(game){
@@ -255,7 +255,7 @@ function createTester(el,designer,coder,busy,open){
 function projectLinks(files,design){
   const findings=[],patches=new Map()
   const expected=projectSource(design)
-  if(["race","cart"].includes(behaviorPlan(design).kind))return {findings,patches}
+  if(["race","cart","workflow"].includes(behaviorPlan(design).kind))return {findings,patches}
   const source=file=>typeof files[file]==="string"&&files[file].length<=100000?files[file]:""
   const html=source("index.html"),js=source("app.js"),rules=source("rules.js")
   const css=source("style.css")

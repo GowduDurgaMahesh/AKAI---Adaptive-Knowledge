@@ -4,7 +4,7 @@ import {runInNewContext} from "node:vm"
 import assert from "node:assert/strict"
 const {chromium}=createRequire(import.meta.url)("playwright")
 const read=name=>readFileSync("preview/"+name,"utf8")
-const api=runInNewContext(["acorn.min.js","builder.js","designer.js","testing.js","runtime.js"].map(read).join("\n;")+"\n;({runtimePlan,projectSource,expectedFlow,flowHint,inspectProject,cartRules,cartSample,cartBrief,createDesigner})")
+const api=runInNewContext(["acorn.min.js","builder.js","designer.js","testing.js","runtime.js"].map(read).join("\n;")+"\n;({runtimePlan,projectSource,expectedFlow,flowHint,inspectProject,cartRules,cartSample,cartBrief,parseLocalFlow,createDesigner})")
 const designs=[
   ["list","form","form","success"],
   ["list","detail","success"],
@@ -67,6 +67,20 @@ oversized.screens[0].items.push("More ₹1")
 assert(validate(oversized))
 const largeFiles=api.projectSource(large)
 assert(!api.inspectProject(largeFiles,large).some(row=>row.state==="Fail"))
+const custom=api.parseLocalFlow(`App: Workshop
+Choose Topic: Drawing, Music
+Choose Slot: Morning, Evening
+Form Details: Name, Seats [number], Contact [email]`).design
+assert.equal(validate(custom),"")
+const customFiles=api.projectSource(custom)
+assert(!api.inspectProject(customFiles,custom).some(row=>row.state==="Fail"))
+const synthetic=JSON.stringify(api.runtimePlan(customFiles,custom))
+assert(!/Workshop|Drawing|Seats|Contact|Music/.test(synthetic))
+assert.throws(()=>api.runtimePlan({...customFiles,"app.js":customFiles["app.js"]+" "},custom),/Custom HTML or app/)
+const maxFlow=api.parseLocalFlow("App: Survey\n"+Array.from({length:7},(_,i)=>"Form Step "+i+": One, Two").join("\n")).design
+assert.equal(maxFlow.screens.length,8)
+for(const step of ["Form A: Only","Choose A: Blue, blue","Form A: Name, Name [email]","Form A: Name, Age [date]","Send: Person, Address","Choose Summary: X, Y","Form X: A, B\nForm X: C, D",Array(8).fill("Choose A: B, C").join("\n")])
+  assert(api.parseLocalFlow("App: Demo\n"+step).error,step)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 try{
  for(const width of [360,1280]){
@@ -107,6 +121,9 @@ try{
   await exercise(designs[1],["catch {memoryOnly=true}","catch {memoryOnly=false}"],"write fallback")
   assert.match(api.flowHint("checkout write"),/storage/)
   assert.match(api.flowHint("summary after screen 3"),/submitted/)
+  await exercise(custom)
+  await exercise(maxFlow)
+  await exercise(custom,['answers.entries()','answers.slice(1).entries()'],"workflow summary")
   await exercise(large)
   await exercise(large,["cart.change(i,1)","cart.change(i===23?0:i,1)"],"all catalogue items")
   await exercise(named.design)
@@ -160,6 +177,31 @@ try{
   assert(await page.locator(".primary").isDisabled())
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   console.log(width,"24 products, search, checkout and reset passed")
+  exportFiles=customFiles
+  await page.goto("https://cart.invalid/index.html")
+  await click(".item:last-child");await click(".item:first-child")
+  const inputs=page.locator("input")
+  await inputs.nth(0).fill("A <fictional> name")
+  await inputs.nth(1).fill("2")
+  await inputs.nth(2).fill("invalid")
+  await click(".primary")
+  assert.equal(await inputs.nth(2).getAttribute("aria-invalid"),"true")
+  await inputs.nth(2).fill("guest@example.invalid")
+  await click(".primary")
+  assert.deepEqual(await page.locator(".answer").allTextContents(),["Music","Morning","Name · A <fictional> name","Seats · 2","Contact · guest@example.invalid"])
+  assert.equal(await page.locator("fictional").count(),0)
+  await click(".back");await click(".back");await click(".item:last-child")
+  assert.equal(await inputs.nth(1).inputValue(),"2")
+  await inputs.nth(1).fill("3")
+  await click(".primary")
+  assert.equal(await page.locator(".answer").nth(1).textContent(),"Evening")
+  assert.equal(await page.locator(".answer").nth(3).textContent(),"Seats · 3")
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await click(".primary")
+  assert.equal(await page.locator('[aria-pressed="true"]').count(),0)
+  await click(".item:first-child");await click(".item:first-child")
+  assert.deepEqual(await inputs.evaluateAll(fs=>fs.map(f=>f.value)),["","",""])
+  console.log(width,"custom workflow, required fields, corrections, summary and reset passed")
   assert.deepEqual(errors,[])
   console.log(width,"named brief to exported receipt passed")
   console.log(width,"four generated routes passed, four injected failures located")
