@@ -81,6 +81,30 @@ const maxFlow=api.parseLocalFlow("App: Survey\n"+Array.from({length:7},(_,i)=>"F
 assert.equal(maxFlow.screens.length,8)
 for(const step of ["Form A: Only","Choose A: Blue, blue","Form A: Name, Name [email]","Form A: Name, Age [date]","Send: Person, Address","Choose Summary: X, Y","Form X: A, B\nForm X: C, D",Array(8).fill("Choose A: B, C").join("\n")])
   assert(api.parseLocalFlow("App: Demo\n"+step).error,step)
+const conditional=api.parseLocalFlow(`App: Fulfilment
+Choose Method: Delivery, Pickup, Locker, Digital
+Form Address if Method = Delivery: Street, City
+Form Pickup if Method = Pickup: Store, Time
+Form Code if Method = Locker: Location, Box [number]
+Form Email if Method = Digital: Recipient, Email [email]
+Form Contact: Name, Phone`).design
+assert.equal(validate(conditional),"")
+const branchFiles=api.projectSource(conditional)
+assert(!api.inspectProject(branchFiles,conditional).some(r=>r.state==="Fail"))
+const branchPlan=api.runtimePlan(branchFiles,conditional)
+assert.equal(branchPlan.project.conditions.length,4)
+assert(!/Fulfilment|Delivery|Street|Phone|Pickup/.test(JSON.stringify(branchPlan)))
+const renamed=structuredClone(conditional)
+renamed.screens[0].items[0]="Post"
+assert.match(validate(renamed),/earlier choice/)
+for(const bad of ["Form City if Method = Missing: A, B","Form City if Future = Pickup: A, B","Choose Town if Method = Pickup: A, B","Form Town if Method: A, B","Form Town if Method == Pickup: A, B"]){
+  assert(api.parseLocalFlow("App: Example\nChoose Method: Pickup, Delivery\n"+bad+"\nChoose Future: Pickup, Other").error,bad)
+}
+const mixed=api.parseLocalFlow(`App: Survey
+Choose Colour: Blue, Green
+Choose Size: S, M, L
+Form Extra if Colour = Green: One, Two
+Form More if Size = L: Colour, Pattern`).design
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 try{
  for(const width of [360,1280]){
@@ -121,6 +145,9 @@ try{
   await exercise(designs[1],["catch {memoryOnly=true}","catch {memoryOnly=false}"],"write fallback")
   assert.match(api.flowHint("checkout write"),/storage/)
   assert.match(api.flowHint("summary after screen 3"),/submitted/)
+  await exercise(conditional)
+  await exercise(mixed)
+  await exercise(conditional,["delete answers[rule.step]","void 0"],"branch 5")
   await exercise(custom)
   await exercise(maxFlow)
   await exercise(custom,['answers.entries()','answers.slice(1).entries()'],"workflow summary")
@@ -202,6 +229,26 @@ try{
   await click(".item:first-child");await click(".item:first-child")
   assert.deepEqual(await inputs.evaluateAll(fs=>fs.map(f=>f.value)),["","",""])
   console.log(width,"custom workflow, required fields, corrections, summary and reset passed")
+  exportFiles=branchFiles
+  await page.goto("https://cart.invalid/index.html")
+  const choose=label=>page.getByRole("button",{name:label,exact:true}).click({timeout:2500})
+  async function enter(a,b){
+    await inputs.nth(0).fill(a);await inputs.nth(1).fill(b);await click(".primary")
+  }
+  await choose("Delivery")
+  await enter("Sample Ave","Example Town")
+  await enter("Test","000")
+  await click(".back");await click(".back")
+  assert.equal(await inputs.nth(0).inputValue(),"Sample Ave")
+  await click(".back");await choose("Pickup")
+  await enter("West","Noon")
+  assert.equal(await inputs.nth(0).inputValue(),"Test")
+  await click(".primary")
+  assert.deepEqual(await page.locator(".answer").allTextContents(),["Pickup","Store · West","Time · Noon","Name · Test","Phone · 000"])
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await click(".back");await click(".back");await click(".back");await choose("Delivery")
+  assert.deepEqual(await inputs.evaluateAll(fs=>fs.map(f=>f.value)),["",""])
+  console.log(width,"branch switching, hidden field deletion and shared answers passed")
   assert.deepEqual(errors,[])
   console.log(width,"named brief to exported receipt passed")
   console.log(width,"four generated routes passed, four injected failures located")

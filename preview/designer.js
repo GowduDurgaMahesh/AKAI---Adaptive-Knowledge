@@ -26,6 +26,12 @@ function createDesigner(el, notify, dirty, save, busy, onApproval, reviewPending
       if(names.has(s.title.trim().toLowerCase()))return "Use different screen titles."
       names.add(s.title.trim().toLowerCase())
     }
+    if(!/^Local workflow\./i.test(d.direction)&&d.screens.some(s=>s.layout==="form"&&/\sif\s.*=/i.test(s.title)))
+      return "Keep “Local workflow.” at the start of Direction to use conditional steps."
+    if(/^Local workflow\./i.test(d.direction)){
+      const plan=behaviorPlan(d)
+      if(plan.reason)return plan.reason
+    }
     if(d.screens[0].items.length>4){
       const plan=behaviorPlan(d)
       if(plan.kind!=="cart")return plan.reason||"Only shopping cart catalogues can have more than four items."

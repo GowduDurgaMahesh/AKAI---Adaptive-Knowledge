@@ -23,6 +23,59 @@ if(window.parent!==window && self.origin==="null"){
         }
         runLocalFlow(project)
         verify("startup",on(0)&&!app.querySelector(".back"))
+        if(project.conditions?.length){
+          // Rotate each list independently through its options and revisit the first.
+          // Each form depends on just one earlier unconditional choice.
+          const visited=new Set(),previous=new Set()
+          for(let pass=0;pass<5;pass++){
+            const expected=[],route=[],choices=[]
+            pending="branch "+(pass+1)
+            for(const [i,s] of screens.entries()){
+              const rule=project.conditions.find(r=>r.step===i)
+              if(rule&&choices[rule.source]!==rule.option)continue
+              if(!on(i))throw Error()
+              visited.add(i)
+              if(s.layout==="success")break
+              route.push(i)
+              if(s.layout==="list"){
+                const option=pass%s.items.length
+                choices[i]=option
+                expected.push(s.items[option])
+                all(".item")[option].click()
+              }else{
+                const inputs=all("input")
+                if(inputs.length!==s.items.length)throw Error()
+                if(!previous.has(i)){
+                  if(inputs.some(f=>f.value))throw Error()
+                  click(".primary")
+                  if(!on(i)||!app.querySelector('[aria-invalid="true"]'))throw Error()
+                }
+                inputs.forEach((f,j)=>{
+                  const {label,type}=flowField(s.items[j])
+                  if(f.type!==type||!f.required)throw Error()
+                  f.value=type==="email"?"test"+pass+"@example.invalid":String(100*pass+10*i+j)
+                  f.dispatchEvent(new Event("input"))
+                  expected.push(label+" · "+f.value)
+                })
+                click(".primary")
+              }
+            }
+            if(JSON.stringify(all(".answer").map(n=>n.textContent))!==JSON.stringify(expected))throw Error()
+            previous.clear()
+            if(pass<4)for(const i of route.reverse()){
+              click(".back")
+              if(!on(i))throw Error()
+              previous.add(i)
+            }
+            steps.push(pending)
+          }
+          for(let i=0;i<screens.length;i++)verify("screen "+(i+1),visited.has(i))
+          verify("coverage",on(screens.length-1))
+          click(".primary")
+          verify("fresh session",on(0)&&!app.querySelector('.back,[aria-pressed="true"]')&&all("input").every(f=>!f.value))
+          finish("")
+          return
+        }
         const expected=[],saved=[]
         for(const [i,s] of screens.entries()){
           verify("screen "+(i+1),on(i))
