@@ -48,7 +48,7 @@ function draftEvaluation(el){
     record(task,route,"checking")
     const finish=(text,passed)=>{record(task,route,passed,true);clear();status.textContent=task.title+" · "+route+" · "+text}
     try{
-      const worker=active=new Worker("./solve-worker.js?v=2")
+      const worker=active=new Worker("./solve-worker.js?v=3")
       status.textContent="Checking the original draft locally…"
       timer=setTimeout(()=>{if(active===worker)finish("Timed out. No score.")},5000)
       worker.onerror=()=>{if(active===worker)finish("Checker unavailable. No score.")}
@@ -59,7 +59,8 @@ function draftEvaluation(el){
         const missed=[]
         task.tests.forEach(([input,expected],i)=>{
           const row=data.rows[i]
-          if(!row||row.error||row.actual!==expected)missed.push(JSON.stringify(input)+" expected "+JSON.stringify(expected))
+          if(!row||row.error||row.actual!==expected)missed.push(
+            JSON.stringify(input)+" expected "+JSON.stringify(expected)+", got "+(!row||row.error?"an error":JSON.stringify(row.actual)))
         })
         finish("Original draft · "+(task.tests.length-missed.length)+"/"+task.tests.length+" passed."+
           (missed.length?" Missed "+missed.join(" · "):""),task.tests.length-missed.length)
