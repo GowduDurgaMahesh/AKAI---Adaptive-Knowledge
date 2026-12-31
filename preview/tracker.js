@@ -179,7 +179,7 @@ function trackerDevice(name,context){
 }
 
 // Shared by the preview and the standalone file. No user-supplied script runs.
-function mountTracker(root,spec,store,initial=[]){
+function mountTracker(root,spec,store,initial=[],cloud=false){
   const rows=initial,inputs=[]
   const make=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n}
   const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b}
@@ -420,11 +420,12 @@ function mountTracker(root,spec,store,initial=[]){
     if(draft()){info.textContent="Save or cancel your unfinished form first.";return}
     const incoming=pending.incoming
     if(add&&incoming.length+rows.length>500)return
-    if(!confirm((add?"Append "+incoming.length+" records?":"Replace "+rows.length+" records with "+incoming.length+" imported records?")+" Device saving will pause. The saved copy stays unchanged."))return
+    if(!confirm((add?"Append "+incoming.length+" records?":"Replace "+rows.length+" records with "+incoming.length+" imported records?")+(cloud?" Your cloud copy stays unchanged until you save.":" Device saving will pause. The saved copy stays unchanged.")))return
     saving=false
     rows.splice(add?rows.length:0,add?0:rows.length,...incoming)
     clearTransfer();selected=null;search.value="";reset();show(overview)
-    status("Import complete · "+rows.length+" total. Changes are temporary until you enable device saving.")
+    if(cloud)info.textContent="Imported locally. Save to your account to keep these changes."
+    else status("Import complete · "+rows.length+" total. Changes are temporary until you enable device saving.")
   }
   data.rows=5;data.autocomplete="off";data.spellcheck=false
   data.setAttribute("aria-label","CSV or JSON data");data.placeholder="Paste CSV or JSON here, or choose a local file"
@@ -454,8 +455,8 @@ function mountTracker(root,spec,store,initial=[]){
   panel.append(make("summary","Import and export"),make("small","Local files only · 500 records · 2.5 MB. JSON keeps exact values. CSV uses rupees, YYYY-MM-DD and true/false. Formula-like text is prefixed with an apostrophe."),make("p","CSV columns · "+fields.map(f=>f.label).join(", ")),tools,picker,data,info,sample,buttons)
   clearTransfer()
   search.oninput=filter
-  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,panel,storage);show(overview,false)
-  return ()=>rows.length>0||draft()||!!data.value
+  root.replaceChildren(make("h2",spec.name),nav,heading,...pages,panel,...(cloud?[]:[storage]));show(overview,false)
+  return ()=>(!cloud&&rows.length>0)||draft()||!!data.value
 }
 // Self-contained downloads have no connection to the studio or its session.
 function trackerClock(){
@@ -569,11 +570,134 @@ function trackerDatabase(spec,moduleURL){
   }finally{db.close()}
 }
 
+// Generated app only. The studio never receives a user's sign-in credentials.
+function trackerCloudSQL(slug){
+  if(!/^[a-z][a-z0-9_]{1,31}$/.test(slug))throw Error("Use a lowercase identifier of 2–32 letters, digits or underscores.")
+  const table="public.akai_"+slug
+  return `-- Run once in a dedicated Supabase project after review. No users are added.
+begin;
+create table ${table} (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  enabled boolean not null default true,
+  version bigint not null default 0,
+  records jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(records)='array' and jsonb_array_length(records)<=500 and octet_length(records::text)<=3000000)
+);
+alter table ${table} enable row level security;
+revoke all on ${table} from public, anon, authenticated;
+grant select on ${table} to authenticated;
+grant update(records) on ${table} to authenticated;
+create policy read_own on ${table} for select to authenticated
+  using (enabled and owner_id=(select auth.uid()));
+create policy write_own on ${table} for update to authenticated
+  using (enabled and owner_id=(select auth.uid()))
+  with check (enabled and owner_id=(select auth.uid()));
+create function ${table}_bump() returns trigger language plpgsql set search_path='' as $$
+begin new.version := old.version+1; return new; end;
+$$;
+revoke execute on function ${table}_bump() from public, anon, authenticated;
+create trigger bump_version before update on ${table} for each row execute function ${table}_bump();
+commit;
+-- After creating an email/password user, replace USER_UUID with their Auth user ID.
+-- Run the following separately for the owner and each invited user.
+-- insert into ${table}(owner_id) values ('USER_UUID');
+-- To suspend future reads and writes, run separately after replacing USER_UUID.
+-- update ${table} set enabled=false where owner_id='USER_UUID';
+`
+}
+function runCloudTracker(spec,base,key,table){
+  const el=id=>document.getElementById(id)
+  const login=el("login"),password=el("password"),root=el("records"),notice=el("notice")
+  const save=el("save"),exit=el("exit"),enter=el("enter")
+  let token="",version=0,timeout,session=0,rows=[],original="",dirty=()=>false
+  function lock(message){
+    const old=token
+    session++;clearTimeout(timeout);token="";rows=[];original="";dirty=()=>false
+    root.replaceChildren();root.hidden=save.hidden=exit.hidden=true
+    login.reset();login.hidden=false;enter.disabled=false;notice.textContent=message
+    if(old)void request("/auth/v1/logout?scope=local","POST",undefined,old).catch(()=>{})
+  }
+  async function request(path,method,body,access){
+    const headers={apikey:key,"Content-Type":"application/json"}
+    if(access)headers.Authorization="Bearer "+access
+    if(method==="PATCH")headers.Prefer="return=representation"
+    const r=await fetch(base+path,{method,headers,body:JSON.stringify(body),cache:"no-store",credentials:"omit",
+      redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)})
+    if(!r.ok)throw Error()
+    return r.status===204?null:r.json()
+  }
+  const route="/rest/v1/"+table
+  login.onsubmit=async event=>{
+    event.preventDefault()
+    if(enter.disabled||token)return
+    const id=++session,email=el("email").value.trim(),secret=password.value
+    password.value="";enter.disabled=true;notice.textContent="Checking sign-in and access…"
+    try{
+      const auth=await request("/auth/v1/token?grant_type=password","POST",{email,password:secret})
+      if(id!==session)return
+      if(!auth?.access_token||!Number.isFinite(auth.expires_in)||auth.expires_in<30)throw Error()
+      token=auth.access_token
+      timeout=setTimeout(()=>lock("Session expired. Sign in again. Unsaved changes were cleared."),Math.min(auth.expires_in-10,3600)*1000)
+      const data=await request(route+"?select=version,records","GET",undefined,token)
+      if(id!==session)return
+      if(!Array.isArray(data)||data.length!==1||!Number.isSafeInteger(data[0].version))throw Error()
+      version=data[0].version;rows=data[0].records
+      trackerValidate(spec.fields,rows)
+      original=JSON.stringify(rows)
+      dirty=mountTracker(root,spec,{known:false},rows,true)
+      login.hidden=true;save.disabled=false;root.hidden=save.hidden=exit.hidden=false
+      notice.textContent="Signed in as "+email+". Save completed records before signing out or leaving. Sessions expire within one hour."
+    }catch{if(id===session)lock("Could not open this tracker. Check your credentials, invitation and connection.")}
+  }
+  save.onclick=async()=>{
+    if(!token||save.disabled)return
+    const snapshot=JSON.stringify(rows),id=session
+    if(snapshot===original){notice.textContent="No record changes to save.";return}
+    if(!confirm("Replace your cloud copy with "+rows.length+" completed records? Unfinished forms are excluded."))return
+    save.disabled=true;notice.textContent="Saving…"
+    try{
+      const data=await request(route+"?version=eq."+version+"&select=version","PATCH",{records:rows},token)
+      if(id!==session)return
+      if(!Array.isArray(data)||data.length!==1||data[0].version!==version+1)throw Error()
+      version++;original=snapshot
+      notice.textContent=snapshot===JSON.stringify(rows)?"Saved to your account.":"Saved earlier changes. New edits still need saving."
+    }catch{
+      if(id===session)notice.textContent="Save unconfirmed. Another tab may have saved or access changed. Export your records before signing in again."
+    }finally{if(id===session)save.disabled=false}
+  }
+  exit.onclick=()=>{
+    if((original!==JSON.stringify(rows)||dirty())&&!confirm("Sign out and discard unsaved records or unfinished input?"))return
+    lock("Signed out on this page.")
+  }
+  window.addEventListener("pagehide",()=>lock("Sign in again."))
+}
+function trackerCloudHTML(spec,slug,ref,key){
+  trackerCloudSQL(slug)
+  if(!/^[a-z0-9]{20}$/.test(ref)||!/^sb_publishable_[A-Za-z0-9_-]{15,150}$/.test(key))
+    throw Error("Use a 20-character project reference and a Supabase publishable key only.")
+  const base="https://"+ref+".supabase.co"
+  const shell=trackerHTML(spec).split('<main class="tracker">')[0].replace("default-src 'none';","default-src 'none'; connect-src "+base+";")
+  const args=JSON.stringify([spec,base,key,"akai_"+slug]).replaceAll("<","\\u003c")
+  return shell+`<style>[hidden]{display:none!important}</style><main><section class="tracker"><h1>${spec.name}</h1>
+<p>Invitation only · Sign in to ${ref}.supabase.co</p>
+<form id="login"><label>Email<input type="email" autocomplete="username" id="email" required></label>
+<label>Password<input type="password" autocomplete="current-password" id="password" required></label>
+<button class="primary" id="enter">Sign in</button></form>
+<p role="status" id="notice"></p><div class="recordActions"><button hidden id="save">Save to my account</button>
+<button hidden id="exit">Sign out</button></div></section>
+<div id="records" class="tracker" hidden></div></main>
+<script>${[trackerValidate,trackerTransfer,mountTracker,trackerClock,buttonFeedback,runCloudTracker].join("\n")}
+trackerClock();buttonFeedback();runCloudTracker(...${args})</script></html>`
+}
+
 function createTracker(el){
   const brief=el("trackerBrief"),name=el("trackerName"),fields=el("trackerFields"),msg=el("trackerMessage")
   const output=el("trackerOutput"),root=el("trackerRoot"),source=el("trackerSource")
   let hasRecords=()=>false
   function erase(){
+    el("trackerCloud").open=false
+    for(const id of ["trackerSlug","trackerRef","trackerKey"])el(id).value=""
+    el("trackerSQL").onclick=el("trackerAuth").onclick=null
     el("trackerDatabase").onclick=null
     root.replaceChildren();source.value="";output.hidden=true;hasRecords=()=>false
     el("trackerView").open=false
@@ -586,6 +710,19 @@ function createTracker(el){
     erase()
     hasRecords=mountTracker(root,spec,store,initial)
     source.value=code;output.hidden=false
+    function cloudDownload(sql){
+      try{
+        const slug=el("trackerSlug").value.trim()
+        const text=sql?trackerCloudSQL(slug):trackerCloudHTML(spec,slug,el("trackerRef").value.trim(),el("trackerKey").value.trim())
+        const link=document.createElement("a")
+        const url=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}))
+        link.href=url;link.download=slug+(sql?".sql":".html");link.click()
+        setTimeout(()=>URL.revokeObjectURL(url),10000)
+        msg.textContent="Prepared "+link.download+". No records included or server changes made."
+      }catch(e){msg.textContent=e.message}
+    }
+    el("trackerSQL").onclick=()=>cloudDownload(true)
+    el("trackerAuth").onclick=()=>cloudDownload(false)
     el("trackerDatabase").onclick=()=>{
       const url=URL.createObjectURL(new Blob([trackerDatabaseSource(spec)],{type:"text/javascript"}))
       const link=document.createElement("a")
