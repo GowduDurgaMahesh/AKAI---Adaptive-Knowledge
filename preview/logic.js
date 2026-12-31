@@ -371,7 +371,19 @@ function inferLogic(inputs,checks,index,actions){
   if(fits(simple))return simple
   const centered=["+",y,["*",["-",key,x],["+",first,["*",second,["-",key,mid]]]]]
   if(fits(centered))return centered
-  throw Error("No consistent linear or quadratic rule. Check the examples or supply a formula.")
+  // A change in slope must be observed at a supplied input, with two
+  // independent examples on either side. Do not guess a missing breakpoint.
+  const tiers=[]
+  for(const [pivot,at] of points.slice(2,-2)){
+    const left=(at-y)/(pivot-x),right=(end-at)/(last-pivot)
+    if(logicEqual(left,right))continue
+    const rate=["if",["<=",key,pivot],left,right]
+    const expr=["+",at,["*",["-",key,pivot],rate]]
+    if(fits(expr))tiers.push(expr)
+  }
+  if(tiers.length===1)return tiers[0]
+  if(tiers.length>1)throw Error("Several rate changes fit. Add distinguishing examples.")
+  throw Error("No consistent linear or quadratic rule or verified rate change. Include the breakpoint and two examples on each side, or supply a formula.")
 }
 function logicTrials({plan,checks}){
   return checks.map(({values,sequence,expected})=>{
@@ -413,6 +425,22 @@ function logicRepair(build){
   for(const [k,expr] of plan.steps)if(!locked.has(k))visit(expr,k)
   for(const [k,,writes] of plan.events)for(const [field,expr] of writes)visit(expr,k+" → "+field)
   if(tried>=160)return {results,reason:"Repair search limit reached. Split the rules into smaller steps."}
+  // A fixed base plus excess can overcharge below the breakpoint.
+  // Keep the original excess term and offer proration only with direct evidence.
+  if(!hits.length&&plan.inputs.length===1&&plan.steps.length===1&&!plan.events.length&&
+     !build.sources.length&&build.checks.length>=5){
+    const [name,expr]=plan.steps[0],key=plan.inputs[0]
+    const excess=expr?.[2],cap=excess?.[1],diff=cap?.[2],pivot=diff?.[2]
+    const xs=build.checks.map(c=>c.values[0])
+    if(expr?.[0]==="+"&&Number.isFinite(expr[1])&&excess?.[0]==="*"&&Number.isFinite(excess[2])&&
+       cap?.[0]==="max"&&cap[1]===0&&diff?.[0]==="-"&&diff[1]===key&&Number.isFinite(pivot)&&pivot>0&&
+       xs.every(x=>x>=0)&&xs.includes(0)&&xs.includes(pivot)&&xs.some(x=>x>0&&x<pivot)&&xs.filter(x=>x>pivot).length>=2){
+      const prorated=["*",["min",key,pivot],expr[1]/pivot]
+      const candidate={...plan,steps:[[name,["+",prorated,excess]]]}
+      if(logicTrials({...build,plan:candidate}).every(t=>t.pass))
+        hits.push({plan:candidate,change:name+" · prorate the first "+pivot+" units instead of charging a flat base"})
+    }
+  }
   if(hits.length!==1)return {results,reason:hits.length?"Multiple fixes fit. Add a distinguishing example.":"No single operator correction passed every example."}
   return {results,proposal:hits[0]}
 }
