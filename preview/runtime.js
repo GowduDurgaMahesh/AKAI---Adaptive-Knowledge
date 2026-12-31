@@ -2,10 +2,11 @@
 function planIssue(kind,message){return Object.assign(new Error(message),{kind})}
 function runtimePlan(files,design){
   if(!Array.isArray(design?.screens)||design.screens.length<2||design.screens.length>8||
-    design.screens.some(s=>!Array.isArray(s?.items)||s.items.length<1||s.items.length>4||
+    design.screens.some((s,i)=>!Array.isArray(s?.items)||s.items.length<1||s.items.length>(i===0?cartLimit:4)||
       !["form","list","detail","success"].includes(s.layout)))throw planIssue("design","Unsupported screen or item count.")
   const behavior=behaviorPlan(design)
   if(behavior.reason)throw planIssue("unsupported",behavior.reason)
+  if(design.screens[0].items.length>4&&behavior.kind!=="cart")throw planIssue("design","Only carts support larger catalogues.")
   const baseline=projectSource(design,true)
   for(const name of projectFiles)if(!files[name]?.trim()||files[name].length>100000)
     throw planIssue("files","Complete the four project files in Code first.")
@@ -149,7 +150,7 @@ function suggestFlowFix(files,design,denied){
 // Independently derive the ordered checks from the approved design.
 function expectedFlow(project){
   const {screens,race,library}=project
-  if(project.cart)return ["startup","screen 1","screen 2","cart quantities","remove item","empty cart","back to products","checkout total","screen 3","coverage","fresh session"]
+  if(project.cart)return ["startup","screen 1","screen 2","cart quantities","remove item","empty cart","back to products","all catalogue items","checkout total","screen 3","coverage","fresh session"]
   if(race)return ["startup","entry","three sixes","capture","safe square","exact finish","screen 1","screen 2",
     ...Array.from({length:race.pieces},(_,i)=>"finish piece "+(i+1)),"screen 3","coverage","restart","fresh session"]
   const steps=["startup","forward","back"],route=[]
@@ -310,7 +311,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=7"
+      frame.src="./runtime.html?v=8"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

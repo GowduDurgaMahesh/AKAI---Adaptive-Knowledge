@@ -134,6 +134,7 @@ function runProject(storageFactory) {
 }
 
 // Compile only declared, bounded behavior. Never use a project name as executable code.
+const cartLimit=24
 function behaviorPlan(design){
   const screens=design?.screens||[]
   const intent=[design?.direction,...screens.flatMap(s=>[s.title,s.description,s.action])].join(" ")
@@ -174,7 +175,7 @@ function behaviorPlan(design){
       seen.add(name.toLowerCase())
       products.push({name,price})
     }
-    if(products.length<2||products.length>4)return blocked("Use two to four products.")
+    if(products.length<2||products.length>cartLimit)return blocked("Use 2–24 products.")
     return {kind:"cart",products}
   }
   const loan=screens.length===3&&screens[0].layout==="list"&&screens[0].next===1&&screens[1].layout==="detail"&&screens[1].next===2&&screens[2].layout==="success"&&screens[2].next===0&&/check[ -]?out|borrow/i.test(screens[1].action)
@@ -382,7 +383,7 @@ function cartSample(){
 // Only explicitly delimited catalogue fields enter a generated project.
 function cartBrief(raw){
   const input=raw.trim().replace(/\r\n?/g,"\n")
-  const hint="Try “Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50”. Use 2–4 products and separate them with commas or new lines."
+  const hint="Try “Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50”. Use 2–24 products and separate them with commas or new lines."
   if(!/\bcart\b/i.test(input)||input.length>2000)return {error:hint}
   if(/^(?:(?:build|create|make|design)(?: me)? )?(?:a )?(?:local |sample |demo )?(?:shopping )?cart(?: app)?[.!]?$/i.test(input))
     return {design:cartSample(),sample:true}
@@ -392,7 +393,7 @@ function cartBrief(raw){
   const label=/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&'’()+-]*$/u
   if(!label.test(brand)||brand.length>40)return {error:"Use a shop name of up to 40 characters. "+hint}
   const rows=match[2].trim().replace(/\.$/,"").split(/[,;]\s*|\n+/)
-  if(rows.length<2||rows.length>4)return {error:hint}
+  if(rows.length<2||rows.length>cartLimit)return {error:hint}
   const items=[]
   for(const [i,row] of rows.entries()){
     const part=row.trim().replace(/^[-•] +/,"").replace(/^and +/i,"")
@@ -438,7 +439,7 @@ function runCart(project){
     parent.append(node)
     return node
   }
-  let page=0
+  let page=0,query=""
   function render(focus=""){
     const screen=project.screens[page],{lines,total}=cart.summary()
     root.replaceChildren()
@@ -452,6 +453,7 @@ function runCart(project){
     const title=add(root,"h1",screen.title)
     title.tabIndex=-1
     add(root,"p",page===2?"Demo receipt · No order sent or payment taken.":"Local demo · Cart resets on reload.")
+    const search=page===0&&items.length>4?add(root,"input",""):null
     const rows=add(root,"div","","rows")
     if(page===0)items.forEach(({name,price},i)=>{
       const row=add(rows,"div","","item bar")
@@ -471,12 +473,32 @@ function runCart(project){
         b.setAttribute("aria-label",(delta===1?"Increase ":count===1?"Remove ":"Decrease ")+name)
       }
     }
+    if(search){
+      search.type="search"
+      search.placeholder="Find a product"
+      search.setAttribute("aria-label","Find a product")
+      search.value=query
+      const results=add(root,"p","","matches")
+      results.setAttribute("role","status")
+      search.oninput=()=>{
+        query=search.value
+        const term=query.trim().toLowerCase()
+        let found=0
+        items.forEach(({name},i)=>{
+          const match=name.toLowerCase().includes(term)
+          rows.children[i].hidden=!match
+          if(match)found++
+        })
+        results.textContent=found?found+" of "+items.length+" products":"No matches. Clear the search to see all products."
+      }
+      search.oninput()
+    }
     if(page===1&&!lines.length)add(rows,"p","Your cart is empty.")
     add(root,"h2","Total "+money(total),"total")
     const actions=add(root,"div","","actions")
     if(page===1)button(actions,"Keep shopping","back",()=>{page=0;render()})
     button(actions,["Review cart","Confirm demo order","New cart"][page],"primary",()=>{
-      if(page===2)cart.clear()
+      if(page===2){cart.clear();query=""}
       page=(page+1)%3
       render()
     },page!==2&&!lines.length)
@@ -542,7 +564,7 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
   if(plan.kind==="cart"){
     files["rules.js"]=cartRules.toString()+"\n"
     files["app.js"]=runCart.toString()+'\nrunCart(JSON.parse(document.getElementById("design-data").textContent))\n'
-    files["style.css"]+="button:disabled{opacity:.55;cursor:default}.item strong{min-width:0;flex:1 1 160px}.bar button{max-width:100%}"
+    files["style.css"]+=".item[hidden]{display:none}.rows{min-width:0}button:disabled{opacity:.55;cursor:default}.item strong{min-width:0;flex:1 1 160px}.bar button{max-width:100%}"
   }
   if(plan.kind==="race"){
     files["style.css"]=raceStyle
