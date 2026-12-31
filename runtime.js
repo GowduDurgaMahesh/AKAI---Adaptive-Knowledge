@@ -19,6 +19,16 @@ function runtimePlan(files,design){
   }))
   if(screens.length<2||screens.length>8||screens.some((s,i)=>!Number.isInteger(s.next)||s.next<0||s.next>=screens.length||s.next===i))
     throw planIssue("design","Review screen links in Design.")
+  if(behavior.kind==="workflow"){
+    if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Workflow files changed. Regenerate or test independently.")
+    for(const [i,s] of screens.entries())if(s.layout==="form"){
+      s.items=s.items.map((item,j)=>{
+        const type=flowField(template.screens[i].items[j]).type
+        return type==="text"?item:item+" ["+type+"]"
+      })
+    }
+    return {project:{brand:"Demo",screens,localFlow:true},decisions:[]}
+  }
   if(behavior.kind==="cart"){
     if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Cart files changed. Regenerate or test independently.")
     const cart=screens[0].items.map((name,i)=>({name,price:1050+i*125}))
@@ -150,6 +160,16 @@ function suggestFlowFix(files,design,denied){
 // Independently derive the ordered checks from the approved design.
 function expectedFlow(project){
   const {screens,race,library}=project
+  if(project.localFlow){
+    const steps=["startup"]
+    screens.forEach((s,i)=>{
+      steps.push("screen "+(i+1))
+      if(s.layout!=="success")steps.push((s.layout==="form"?"required fields ":"choices ")+(i+1))
+    })
+    steps.push("workflow summary")
+    for(let i=screens.length-1;i>0;i--)steps.push("restore step "+i)
+    return [...steps,"coverage","fresh session"]
+  }
   if(project.cart)return ["startup","screen 1","screen 2","cart quantities","remove item","empty cart","back to products","all catalogue items","checkout total","screen 3","coverage","fresh session"]
   if(race)return ["startup","entry","three sixes","capture","safe square","exact finish","screen 1","screen 2",
     ...Array.from({length:race.pieces},(_,i)=>"finish piece "+(i+1)),"screen 3","coverage","restart","fresh session"]
@@ -311,7 +331,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=8"
+      frame.src="./runtime.html?v=9"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

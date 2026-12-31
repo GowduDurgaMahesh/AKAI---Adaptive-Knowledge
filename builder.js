@@ -140,6 +140,18 @@ function behaviorPlan(design){
   const intent=[design?.direction,...screens.flatMap(s=>[s.title,s.description,s.action])].join(" ")
   const game=/\bludo\b/i.test(intent)||/\broll (?:the |a )?(?:die|dice)\b/i.test(intent)&&/\b(?:pieces?|tokens?|pawns?)\b/i.test(intent)
   const blocked=reason=>({kind:"unsupported",reason})
+  if(/^Local workflow\./i.test(design?.direction)){
+    if(screens.length<2||screens.length>8||screens.some((s,i)=>s.next!==(i+1)%screens.length||
+        (i===screens.length-1?s.layout!=="success":!["list","form"].includes(s.layout))))
+      return blocked("Use 1–7 linked list or form steps followed by a summary linked to the start.")
+    if(new Set(screens.map(s=>s.title.trim().toLowerCase())).size!==screens.length)return blocked("Give each step a different title. Summary is reserved.")
+    for(const s of screens.slice(0,-1)){
+      const names=s.items.map(x=>(s.layout==="form"?flowField(x).label:x).trim().toLowerCase())
+      if(names.length<2||names.length>4||new Set(names).size!==names.length||names.some(x=>!x||/[\[\]]/.test(x)))
+        return blocked("Use 2–4 distinct names per step. Only form fields can end with [email] or [number].")
+    }
+    return {kind:"workflow"}
+  }
   if(/\b(?:chess|checkers|sudoku|tic[ -]tac[ -]toe|platformer)\b/i.test(intent))
     return blocked("Unsupported game behavior. Verify the requested rules before release.")
   if(game){
@@ -372,6 +384,106 @@ summary{cursor:pointer}
 `
 
 const projectFiles = ["index.html","style.css","app.js","rules.js"]
+function parseLocalFlow(raw){
+  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+  const brand=lines.shift()?.match(/^app:\s*(.+)$/i)?.[1]
+  const valid=(s,n)=>s&&s.length<=n&&!/[<>\x00-\x1f]/.test(s)
+  const hint="Start with App: Workshop. Add one line per step, such as Choose Topic: Art, Music or Form Details: Name, Seats [number]. A summary is added automatically."
+  if(!valid(brand,40)||!lines.length||lines.length>7||raw.length>2000)return {error:hint}
+  const screens=[]
+  for(const [i,line] of lines.entries()){
+    const parts=line.match(/^(choose|form)\s+([^:]+):\s*(.+)$/i)
+    if(!parts)return {error:"Check step "+(i+1)+". "+hint}
+    const title=parts[2].trim(),items=parts[3].split(",").map(x=>x.trim())
+    if(!valid(title,56)||items.some(x=>!valid(x,80)))return {error:"Check the title and fields in step "+(i+1)+"."}
+    const list=parts[1].toLowerCase()==="choose"
+    screens.push({title,items,layout:list?"list":"form",next:i+1,action:list?"Choose":"Continue",
+      description:list?"Choose one option.":"Complete all fields. Your entries stay on this page."})
+  }
+  screens.push({title:"Summary",layout:"success",description:"Review your answers. Nothing has been sent or saved.",items:["Back to edit","Start over to clear"],action:"Start over",next:0})
+  const design={brand,accent:"indigo",direction:"Local workflow. Required fields and choices, editable summary, no submission.",screens}
+  const plan=behaviorPlan(design)
+  return plan.reason?{error:plan.reason}:{design}
+}
+
+function flowField(label){
+  const type=label.match(/\s+\[(email|number)\]$/i)?.[1]?.toLowerCase()||"text"
+  return {type,label:type==="text"?label:label.slice(0,label.lastIndexOf("[")).trim()}
+}
+
+function runLocalFlow(project){
+  const root=document.getElementById("app"),live=document.getElementById("status")
+  const {screens,brand}=project
+  let at=0
+  const answers=[]
+  function render(){
+    const s=screens[at]
+    root.replaceChildren()
+    live.textContent=""
+    function add(parent,tag,text,cls=""){
+      const node=document.createElement(tag)
+      node.className=cls
+      node.textContent=text
+      parent.append(node)
+      return node
+    }
+    function button(parent,text,cls,act){
+      const b=add(parent,"button",text,cls)
+      b.type="button"
+      b.onclick=()=>{if(root.contains(b))act()}
+      return b
+    }
+    add(root,"strong",brand+" · "+(at+1)+" / "+screens.length,"selection")
+    const title=add(root,"h1",s.title)
+    title.tabIndex=-1
+    add(root,"p",s.description)
+    const rows=add(root,"div","","rows")
+    const actions=add(root,"div","","actions")
+    if(at)button(actions,"Back","back",()=>{at--;render()})
+    if(s.layout==="list"){
+      for(const item of s.items){
+        const b=button(rows,item,"item",()=>{answers[at]=[item];at++;render()})
+        b.setAttribute("aria-pressed",String(answers[at]?.[0]===item))
+      }
+    }else if(s.layout==="form"){
+      const values=answers[at]??=s.items.map(()=>"")
+      const inputs=s.items.map((field,i)=>{
+        const {label,type}=flowField(field)
+        const input=add(add(rows,"label",label),"input","")
+        input.type=type
+        if(type==="number")input.step="any"
+        input.required=true
+        input.maxLength=200
+        input.autocomplete="off"
+        input.value=values[i]
+        input.oninput=()=>{values[i]=input.value;input.removeAttribute("aria-invalid");live.textContent=""}
+        return input
+      })
+      button(actions,s.action,"primary",()=>{
+        for(const [i,input] of inputs.entries()){
+          if(!input.value.trim()||input.value.length>200||!input.validity.valid){
+            live.textContent="Enter a valid value for "+flowField(s.items[i]).label+"."
+            input.setAttribute("aria-invalid","true")
+            input.focus()
+            return
+          }
+          values[i]=input.value.trim()
+        }
+        at++;render()
+      })
+    }else{
+      for(const [i,values] of answers.entries()){
+        const step=screens[i]
+        add(rows,"strong",step.title)
+        values.forEach((value,j)=>add(rows,"p",step.layout==="list"?value:flowField(step.items[j]).label+" · "+value,"answer"))
+      }
+      button(actions,s.action,"primary",()=>{answers.length=0;at=0;render()})
+    }
+    title.focus()
+  }
+  render()
+}
+
 function cartSample(){
   return {brand:"Corner Café",accent:"teal",direction:"Shopping cart with a local demo receipt.",screens:[
     {title:"Menu",layout:"list",description:"Add items and review your total.",items:["Tea ₹15","Coffee ₹22.50","Toast ₹35"],action:"Review cart",next:1},
@@ -561,6 +673,11 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
     "app.js":(persist?loanStorage.toString()+"\n":"")+runProject.toString()+"\nrunProject("+(persist?"loanStorage":"null")+")\n",
     "rules.js":decide.toString()+"\n"
   }
+  if(plan.kind==="workflow"){
+    files["rules.js"]=flowField.toString()+"\n"
+    files["app.js"]=runLocalFlow.toString()+'\nrunLocalFlow(JSON.parse(document.getElementById("design-data").textContent))\n'
+    files["style.css"]+='[aria-pressed="true"]{border:2px solid var(--accent);color:var(--accent)}[aria-invalid="true"]{border:2px solid #a32b31}.rows>*{min-width:0}.answer{margin:0 0 8px}'
+  }
   if(plan.kind==="cart"){
     files["rules.js"]=cartRules.toString()+"\n"
     files["app.js"]=runCart.toString()+'\nrunCart(JSON.parse(document.getElementById("design-data").textContent))\n'
@@ -637,7 +754,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("fileStatus").textContent=stale()?"Design changed. Save any old edits as text before rebuilding.":(designer.value?.brand||"Project")+" · v"+designer.revision+" · "+count+" of 4 files ready"
     if(designer.approved){
       const plan=behaviorPlan(designer.value)
-      el("fileStatus").textContent+=" · "+(plan.reason||({cart:"Local demo cart · No payments",loan:"Lending",navigation:"Screen navigation only",race:"Local dice race · "+plan.players+" players · "+plan.pieces+" pieces each"})[plan.kind])
+      el("fileStatus").textContent+=" · "+(plan.reason||({workflow:"Local workflow · No submission",cart:"Local demo cart · No payments",loan:"Lending",navigation:"Screen navigation only",race:"Local dice race · "+plan.players+" players · "+plan.pieces+" pieces each"})[plan.kind])
     }
     tabs.forEach((b,i)=>{
       const name=projectFiles[i]
@@ -653,7 +770,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("saveFile").disabled=locked||!files[path]
     source.readOnly=locked||stale()||!!candidate.value
     el("fileLabel").textContent=path
-    el("aiFile").hidden=path==="index.html"||stale()||["cart","race"].includes(behaviorPlan(designer.value).kind)
+    el("aiFile").hidden=path==="index.html"||stale()||["cart","race","workflow"].includes(behaviorPlan(designer.value).kind)
     el("targetFile").textContent="Request a replacement for "+path
     el("proposal").hidden=!candidate.value
     prompt.disabled=consent.disabled=locked||!!candidate.value

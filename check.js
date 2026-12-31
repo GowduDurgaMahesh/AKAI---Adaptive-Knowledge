@@ -450,6 +450,8 @@
     el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
+    el("localFlow").hidden=view!=="chat"||!!designer.value||!/^\s*app:/i.test(goal.value)
+    el("localFlow").disabled=busy||closed||workflow.active
     el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
     if(!el("localCart").hidden){
       const parsed=cartBrief(goal.value)
@@ -599,6 +601,14 @@
     el("logicPanel").open=true
     el("logicPanel").scrollIntoView?.({block:"start"})
     userMessage.textContent=loaded?"Local build only. Review checks in Code.":"Existing local draft kept. Clear it before using a different brief."
+  }
+  el("localFlow").onclick=()=>{
+    if(busy||closed||designer.value||workflow.active)return
+    const parsed=parseLocalFlow(goal.value)
+    if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
+    designer.mount(parsed.design)
+    changed();switchView("design")
+    userMessage.textContent="Review the steps before approval. Local workflow only. No storage or submission."
   }
   el("localCart").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||!/\bcart\b/i.test(goal.value))return
