@@ -1216,17 +1216,24 @@ Test 3 -> 2</pre>
 <p id="trackerMessage" role="status"></p>
 <div id="trackerOutput" class="stack" hidden>
 <div class="tracker" id="trackerRoot"></div>
-<details id="trackerAPI"><summary>Export a tracker with public API import</summary>
+<details id="trackerAPI"><summary>Import from a JSON API</summary>
 <div class="stack">
-<p>Use a free, public HTTPS endpoint that permits browser requests. The endpoint and mappings are visible in the downloaded HTML. Never include keys, passwords or private links.</p>
-<label>Public JSON URL<input id="trackerEndpoint" type="url" maxlength="512" autocomplete="off" placeholder="https://example.org/items"></label>
+<p>Use a free HTTPS endpoint. The address and mappings are visible in the download. Never paste credentials or private links here.</p>
+<label>JSON endpoint URL<input id="trackerEndpoint" type="url" maxlength="512" autocomplete="off" placeholder="https://example.org/items"></label>
 <label>Array property (optional)<input id="trackerCollection" maxlength="64" autocomplete="off" placeholder="items"></label>
 <small>Leave blank for a top-level array. For {"items":[{"title":"Paper","units":12}]} enter items, then map the tracker fields to title and units.</small>
 <strong>JSON property for each field</strong>
 <div id="trackerMappings" class="stack"></div>
 <small>Every row needs all mapped properties. Use whole numbers for counts, numbers in rupees for money, true or false for checkboxes and YYYY-MM-DD or empty text for dates. Limit 500 records and 2.5 MB. No automatic refresh or uploads.</small>
+<strong>Public API</strong>
+<small>For endpoints that allow browser requests without credentials.</small>
 <button id="trackerAPIExport" type="button">Download API tracker</button>
-<p id="trackerAPIStatus" role="status"></p>
+<strong>Authenticated API</strong>
+<small>Use the same mapping above. The tool makes one GET request on your computer and saves the first response page as a new JSON file. Check the host and free quota before running it.</small>
+<label>Credential format<select id="trackerAuthMode"><option value="bearer">Bearer token</option><option value="api-key">X-API-Key</option></select></label>
+<button id="trackerPrivateExport" type="button">Download local importer</button>
+<small>Provide a provider-specific read-only token using the AKAI_IMPORT_TOKEN environment variable in a temporary terminal session. Keep credentials out of commands and source files. Close the session after use. Preview the resulting file under Import and export in the matching tracker. The JSON file is unencrypted.</small>
+<p id="trackerAPIStatus" style="white-space:pre-wrap;overflow-wrap:anywhere" role="status"></p>
 </div></details>
 <details id="trackerCloud"><summary>Export an invite-only Supabase tracker</summary>
 <div class="stack">
@@ -1421,4 +1428,4 @@ node tracker-db.mjs restore 1 restored.json</pre>
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=7"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=15"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=11"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=48"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=5"></script><script src="./builder.js?v=9"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=7"></script><script src="./privacy.js?v=5"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=10"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=15"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=12"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=48"></script><script src="./chat-shell.js?v=4"></script></body></html>
