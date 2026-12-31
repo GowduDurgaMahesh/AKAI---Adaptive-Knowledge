@@ -27,7 +27,7 @@ function runtimePlan(files,design){
         return type==="text"?item:item+" ["+type+"]"
       })
     }
-    return {project:{brand:"Demo",screens,localFlow:true},decisions:[]}
+    return {project:{brand:"Demo",screens,localFlow:true,conditions:behavior.conditions},decisions:[]}
   }
   if(behavior.kind==="cart"){
     if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Cart files changed. Regenerate or test independently.")
@@ -160,6 +160,8 @@ function suggestFlowFix(files,design,denied){
 // Independently derive the ordered checks from the approved design.
 function expectedFlow(project){
   const {screens,race,library}=project
+  if(project.localFlow&&project.conditions?.length)return ["startup",...Array.from({length:5},(_,i)=>"branch "+(i+1)),
+    ...screens.map((_,i)=>"screen "+(i+1)),"coverage","fresh session"]
   if(project.localFlow){
     const steps=["startup"]
     screens.forEach((s,i)=>{
@@ -209,6 +211,7 @@ function expectedFlow(project){
   return [...steps,"fresh session"]
 }
 function flowHint(step){
+  if(/^branch /.test(step))return "Check form conditions, Back navigation and whether hidden answers were cleared."
   if(/summary/.test(step))return "Compare the success screen with submitted fields in app.js. Look for missing, truncated or reordered values."
   if(/reverse|history|restore form|back/.test(step))return "Check Back navigation and field restoration in app.js. Replay the route in reverse."
   if(/write|reload|storage|temporary|saved loan/.test(step))return "Check loan storage and fallback in app.js. Save a loan, reopen it, then return it."
@@ -331,7 +334,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=9"
+      frame.src="./runtime.html?v=10"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

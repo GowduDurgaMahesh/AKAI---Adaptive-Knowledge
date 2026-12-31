@@ -40,7 +40,7 @@ function inspectProject(files,design){
       n=next
     }
     add("index.html","Screen navigation",good&&seen.size===screens.length,"Check the design-data JSON. Each next must point to another screen and every screen must be reachable from the first.",line)
-    const match=good&&JSON.stringify(data.cart)===JSON.stringify(ref.cart)&&JSON.stringify(data.race)===JSON.stringify(ref.race)&&data.brand===ref.brand&&data.library===ref.library&&screens.length===ref.screens.length&&ref.screens.every((s,i)=>{
+    const match=good&&JSON.stringify(data.conditions)===JSON.stringify(ref.conditions)&&JSON.stringify(data.cart)===JSON.stringify(ref.cart)&&JSON.stringify(data.race)===JSON.stringify(ref.race)&&data.brand===ref.brand&&data.library===ref.library&&screens.length===ref.screens.length&&ref.screens.every((s,i)=>{
       const actual=screens[i]
       return Object.keys(s).every(k=>k==="items"
         ?Array.isArray(actual.items)&&s.items.length===actual.items.length&&s.items.every((item,j)=>item===actual.items[j])

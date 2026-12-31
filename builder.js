@@ -150,7 +150,19 @@ function behaviorPlan(design){
       if(names.length<2||names.length>4||new Set(names).size!==names.length||names.some(x=>!x||/[\[\]]/.test(x)))
         return blocked("Use 2–4 distinct names per step. Only form fields can end with [email] or [number].")
     }
-    return {kind:"workflow"}
+    const conditions=[]
+    for(const [i,s] of screens.entries()){
+      if(!/(?:\sif(?:\s|$)|=)/i.test(s.title))continue
+      const match=s.title.match(/^(.+?)\s+if\s+([^=]+?)\s*=\s*([^=]+)$/i)
+      const error="Step "+(i+1)+" needs an earlier choice and an exact option. Example: Form Address if Method = Delivery: Street, City."
+      if(!match||s.layout!=="form"||/\sif\s|=/i.test(match[1]))return blocked(error)
+      const source=screens.findIndex(step=>step.title.trim().toLowerCase()===match[2].trim().toLowerCase())
+      if(source<0||source>=i||screens[source].layout!=="list")return blocked(error)
+      const option=screens[source].items.findIndex(item=>item.trim().toLowerCase()===match[3].trim().toLowerCase())
+      if(option<0)return blocked(error)
+      conditions.push({step:i,source,option})
+    }
+    return {kind:"workflow",conditions}
   }
   if(/\b(?:chess|checkers|sudoku|tic[ -]tac[ -]toe|platformer)\b/i.test(intent))
     return blocked("Unsupported game behavior. Verify the requested rules before release.")
@@ -416,6 +428,14 @@ function runLocalFlow(project){
   const {screens,brand}=project
   let at=0
   const answers=[]
+  const enabled=i=>{
+    const rule=project.conditions?.find(r=>r.step===i)
+    return !rule||answers[rule.source]?.[0]===screens[rule.source].items[rule.option]
+  }
+  function move(delta){
+    do{at+=delta}while(!enabled(at))
+    render()
+  }
   function render(){
     const s=screens[at]
     root.replaceChildren()
@@ -439,10 +459,16 @@ function runLocalFlow(project){
     add(root,"p",s.description)
     const rows=add(root,"div","","rows")
     const actions=add(root,"div","","actions")
-    if(at)button(actions,"Back","back",()=>{at--;render()})
+    if(at)button(actions,"Back","back",()=>move(-1))
     if(s.layout==="list"){
       for(const item of s.items){
-        const b=button(rows,item,"item",()=>{answers[at]=[item];at++;render()})
+        const b=button(rows,item,"item",()=>{
+          answers[at]=[item]
+          for(const rule of project.conditions||[]){
+            if(rule.source===at&&!enabled(rule.step))delete answers[rule.step]
+          }
+          move(1)
+        })
         b.setAttribute("aria-pressed",String(answers[at]?.[0]===item))
       }
     }else if(s.layout==="form"){
@@ -469,10 +495,11 @@ function runLocalFlow(project){
           }
           values[i]=input.value.trim()
         }
-        at++;render()
+        move(1)
       })
     }else{
       for(const [i,values] of answers.entries()){
+        if(!values||!enabled(i))continue
         const step=screens[i]
         add(rows,"strong",step.title)
         values.forEach((value,j)=>add(rows,"p",step.layout==="list"?value:flowField(step.items[j]).label+" · "+value,"answer"))
@@ -627,7 +654,7 @@ function projectSource(design, temporary=false) {
   const plan=behaviorPlan(design)
   const library=plan.kind==="loan"
   const persist=library&&!temporary
-  const data={brand,library,...(plan.kind==="cart"?{cart:plan.products}:{}),...(plan.kind==="race"?{race:plan}:{}),screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
+  const data={brand,library,...(plan.conditions?.length?{conditions:plan.conditions}:{}),...(plan.kind==="cart"?{cart:plan.products}:{}),...(plan.kind==="race"?{race:plan}:{}),screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
   const json=JSON.stringify(data,null,2).replaceAll("<","\\u003c")
   const name=brand.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
   const files={
