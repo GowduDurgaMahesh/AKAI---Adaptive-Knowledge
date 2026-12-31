@@ -179,7 +179,7 @@ function trackerDevice(name,context){
 }
 
 // Shared by the preview and the standalone file. No user-supplied script runs.
-function mountTracker(root,spec,store,initial=[],cloud=false,api=null){
+function mountTracker(root,spec,store,initial=[],cloud=false,api=null,sessionSignal=null,changed=()=>{}){
   const rows=initial,inputs=[]
   const make=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n}
   const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b}
@@ -193,6 +193,7 @@ function mountTracker(root,spec,store,initial=[],cloud=false,api=null){
     enable.textContent=device.known?"Resume device saving":"Enable device saving"
   }
   function persist(){
+    if(cloud)changed()
     if(exportType)clearTransfer()
     if(pending){invalidate();info.textContent="Records changed. Preview the import again."}
     if(!saving)return
@@ -424,7 +425,7 @@ function mountTracker(root,spec,store,initial=[],cloud=false,api=null){
     saving=false
     rows.splice(add?rows.length:0,add?0:rows.length,...incoming)
     clearTransfer();selected=null;search.value="";reset();show(overview)
-    if(cloud)info.textContent="Imported locally. Save to your account to keep these changes."
+    if(cloud){changed();info.textContent="Imported locally. Save to your account to keep these changes."}
     else status("Import complete · "+rows.length+" total. Changes are temporary until you enable device saving.")
   }
   data.rows=5;data.autocomplete="off";data.spellcheck=false
@@ -462,13 +463,14 @@ function mountTracker(root,spec,store,initial=[],cloud=false,api=null){
       const timer=setTimeout(()=>controller.abort(),15000)
       load.disabled=true;info.textContent="Loading public JSON…"
       try{
-        const incoming=await trackerReadAPI(api,fields,controller.signal)
-        if(ticket!==reading)return
+        const signal=sessionSignal?AbortSignal.any([controller.signal,sessionSignal]):controller.signal
+        const incoming=await trackerReadAPI(api,fields,signal)
+        if(ticket!==reading||sessionSignal?.aborted)return
         const encoded=transfer.encode(incoming,"json")
         if(new TextEncoder().encode(encoded).length>2500000)throw Error("Mapped records exceed 2.5 MB.")
         data.value=encoded;preview()
       }catch(e){
-        if(ticket!==reading)return
+        if(ticket!==reading||sessionSignal?.aborted)return
         const reason=controller.signal.aborted?"Request timed out.":e instanceof TypeError?"Check connectivity, browser access (CORS) and UTF-8 encoding.":e.message
         info.textContent=reason+" Records unchanged."
       }finally{clearTimeout(timer);load.disabled=false}
@@ -720,12 +722,14 @@ commit;
 -- update ${table} set enabled=false where owner_id='USER_UUID';
 `
 }
-function runCloudTracker(spec,base,key,table){
+function runCloudTracker(spec,base,key,table,api){
+  let lifetime
   const el=id=>document.getElementById(id)
   const login=el("login"),password=el("password"),root=el("records"),notice=el("notice")
   const save=el("save"),exit=el("exit"),enter=el("enter")
   let token="",version=0,timeout,session=0,rows=[],original="",dirty=()=>false
   function lock(message){
+    lifetime?.abort();lifetime=null
     const old=token
     session++;clearTimeout(timeout);token="";rows=[];original="";dirty=()=>false
     root.replaceChildren();root.hidden=save.hidden=exit.hidden=true
@@ -759,7 +763,11 @@ function runCloudTracker(spec,base,key,table){
       version=data[0].version;rows=data[0].records
       trackerValidate(spec.fields,rows)
       original=JSON.stringify(rows)
-      dirty=mountTracker(root,spec,{known:false},rows,true)
+      lifetime=new AbortController()
+      dirty=mountTracker(root,spec,{known:false},rows,true,api,lifetime.signal,()=>{
+        if(id===session&&save.disabled===false)notice.textContent=original===JSON.stringify(rows)?
+          "Records match the loaded copy.":"Changes are local. Choose Save to my account to keep them."
+      })
       login.hidden=true;save.disabled=false;root.hidden=save.hidden=exit.hidden=false
       notice.textContent="Signed in as "+email+". Save completed records before signing out or leaving. Sessions expire within one hour."
     }catch{if(id===session)lock("Could not open this tracker. Check your credentials, invitation and connection.")}
@@ -786,13 +794,14 @@ function runCloudTracker(spec,base,key,table){
   }
   window.addEventListener("pagehide",()=>lock("Sign in again."))
 }
-function trackerCloudHTML(spec,slug,ref,key){
+function trackerCloudHTML(spec,slug,ref,key,api=null){
   trackerCloudSQL(slug)
   if(!/^[a-z0-9]{20}$/.test(ref)||!/^sb_publishable_[A-Za-z0-9_-]{15,150}$/.test(key))
     throw Error("Use a 20-character project reference and a Supabase publishable key only.")
   const base="https://"+ref+".supabase.co"
-  const shell=trackerHTML(spec).split('<main class="tracker">')[0].replace("default-src 'none';","default-src 'none'; connect-src "+base+";")
-  const args=JSON.stringify([spec,base,key,"akai_"+slug]).replaceAll("<","\\u003c")
+  const external=api?" "+new URL(api.url).origin:""
+  const shell=trackerHTML(spec).split('<main class="tracker">')[0].replace("default-src 'none';","default-src 'none'; connect-src "+base+external+";")
+  const args=JSON.stringify([spec,base,key,"akai_"+slug,api]).replaceAll("<","\\u003c")
   return shell+`<style>[hidden]{display:none!important}</style><main><section class="tracker"><h1>${spec.name}</h1>
 <p>Invitation only · Sign in to ${ref}.supabase.co</p>
 <form id="login"><label>Email<input type="email" autocomplete="username" id="email" required></label>
@@ -801,7 +810,7 @@ function trackerCloudHTML(spec,slug,ref,key){
 <p role="status" id="notice"></p><div class="recordActions"><button hidden id="save">Save to my account</button>
 <button hidden id="exit">Sign out</button></div></section>
 <div id="records" class="tracker" hidden></div></main>
-<script>${[trackerValidate,trackerTransfer,mountTracker,trackerClock,buttonFeedback,runCloudTracker].join("\n")}
+<script>${[trackerValidate,trackerTransfer,mountTracker,trackerClock,buttonFeedback,...(api?[trackerReadAPI]:[]),runCloudTracker].join("\n")}
 trackerClock();buttonFeedback();runCloudTracker(...${args})</script></html>`
 }
 
@@ -816,6 +825,7 @@ function createTracker(el){
     el("trackerAPIExport").onclick=el("trackerPrivateExport").onclick=null
     el("trackerAuthMode").value="bearer"
     el("trackerCloud").open=false
+    el("trackerCloudAPI").checked=false
     for(const id of ["trackerSlug","trackerRef","trackerKey"])el(id).value=""
     el("trackerSQL").onclick=el("trackerAuth").onclick=null
     el("trackerDatabase").onclick=null
@@ -842,10 +852,11 @@ function createTracker(el){
     })
     el("trackerAPIExport").onclick=()=>downloadImport(false)
     el("trackerPrivateExport").onclick=()=>downloadImport(true)
+    const mappedEndpoint=()=>trackerEndpoint(el("trackerEndpoint").value,el("trackerCollection").value,keys.map(i=>i.value.trim()))
     function downloadImport(authenticated){
       const result=el("trackerAPIStatus")
       try{
-        const api=trackerEndpoint(el("trackerEndpoint").value,el("trackerCollection").value,keys.map(i=>i.value.trim()))
+        const api=mappedEndpoint()
         const text=authenticated?trackerImportSource(spec,api,el("trackerAuthMode").value):trackerHTML(spec,api)
         const url=URL.createObjectURL(new Blob([text],{type:authenticated?"text/javascript":"text/html;charset=utf-8"}))
         const link=document.createElement("a")
@@ -857,7 +868,8 @@ function createTracker(el){
     function cloudDownload(sql){
       try{
         const slug=el("trackerSlug").value.trim()
-        const text=sql?trackerCloudSQL(slug):trackerCloudHTML(spec,slug,el("trackerRef").value.trim(),el("trackerKey").value.trim())
+        const api=!sql&&el("trackerCloudAPI").checked?mappedEndpoint():null
+        const text=sql?trackerCloudSQL(slug):trackerCloudHTML(spec,slug,el("trackerRef").value.trim(),el("trackerKey").value.trim(),api)
         const link=document.createElement("a")
         const url=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}))
         link.href=url;link.download=slug+(sql?".sql":".html");link.click()
