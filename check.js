@@ -450,6 +450,8 @@
     el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
+    el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
+    el("localCart").disabled=busy||closed||workflow.active
     el("localGame").disabled=busy||closed||workflow.active
     el("newChat").disabled=busy||closed||workflow.active||runtime.running
     el("pending").hidden=view==="chat"||!turn.value.trim()
@@ -593,6 +595,12 @@
     el("logicPanel").open=true
     el("logicPanel").scrollIntoView?.({block:"start"})
     userMessage.textContent=loaded?"Local build only. Review checks in Code.":"Existing local draft kept. Clear it before using a different brief."
+  }
+  el("localCart").onclick=()=>{
+    if(busy||closed||designer.value||workflow.active||!/\bcart\b/i.test(goal.value))return
+    designer.mount(cartSample())
+    changed();switchView("design")
+    userMessage.textContent="Edit the sample products and rupee prices in Design before approval. Local demo only. No payments or orders are sent."
   }
   el("localGame").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||! /\bludo\b/i.test(goal.value))return

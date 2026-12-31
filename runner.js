@@ -11,6 +11,35 @@ if(window.parent!==window && self.origin==="null"){
     }
     try{
       document.getElementById("design-data").textContent=JSON.stringify(project)
+      if(project.cart){
+        const app=document.getElementById("app")
+        function verify(step,ok){pending=step;if(!ok)throw Error();steps.push(step)}
+        const click=selector=>app.querySelector(selector).click()
+        const total=price=>app.querySelector(".total").textContent==="Total ₹"+price
+        const screen=i=>app.querySelector("h1").textContent===project.screens[i].title
+        runCart(project)
+        verify("startup",screen(0)&&app.querySelector(".primary").disabled&&total("0.00"))
+        verify("screen 1",screen(0))
+        click("#add0");click("#add1");click(".primary")
+        verify("screen 2",screen(1))
+        click("#increase0")
+        verify("cart quantities",screen(1)&&total("32.75"))
+        click("#decrease0");click("#decrease1")
+        verify("remove item",total("10.50")&&!app.querySelector("#increase1"))
+        click("#decrease0")
+        verify("empty cart",app.querySelector(".primary").disabled&&total("0.00"))
+        click(".back")
+        verify("back to products",screen(0))
+        click("#add1");click(".primary");click(".back");click("#add0");click(".primary")
+        verify("checkout total",screen(1)&&total("22.25"))
+        click(".primary")
+        verify("screen 3",screen(2))
+        verify("coverage",screen(2)&&total("22.25")&&!app.querySelector(".increase")&&app.querySelectorAll(".item").length===2)
+        click(".primary")
+        verify("fresh session",screen(0)&&total("0.00")&&app.querySelector(".primary").disabled)
+        finish("")
+        return
+      }
       if(project.race){
         const config=project.race
         if(!Number.isInteger(config.players)||config.players<2||config.players>4||

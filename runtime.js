@@ -18,6 +18,11 @@ function runtimePlan(files,design){
   }))
   if(screens.length<2||screens.length>8||screens.some((s,i)=>!Number.isInteger(s.next)||s.next<0||s.next>=screens.length||s.next===i))
     throw planIssue("design","Review screen links in Design.")
+  if(behavior.kind==="cart"){
+    if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Cart files changed. Regenerate or test independently.")
+    const cart=screens[0].items.map((name,i)=>({name,price:1050+i*125}))
+    return {project:{brand:"Demo",screens,cart},decisions:[]}
+  }
   if(behavior.kind==="race"){
     if(projectFiles.some(name=>files[name]!==baseline[name]))throw planIssue("custom","Game files differ from the verified source. Regenerate or test independently.")
     return {project:{brand:"Demo",screens,race:behavior},decisions:[]}
@@ -144,6 +149,7 @@ function suggestFlowFix(files,design,denied){
 // Independently derive the ordered checks from the approved design.
 function expectedFlow(project){
   const {screens,race,library}=project
+  if(project.cart)return ["startup","screen 1","screen 2","cart quantities","remove item","empty cart","back to products","checkout total","screen 3","coverage","fresh session"]
   if(race)return ["startup","entry","three sixes","capture","safe square","exact finish","screen 1","screen 2",
     ...Array.from({length:race.pieces},(_,i)=>"finish piece "+(i+1)),"screen 3","coverage","restart","fresh session"]
   const steps=["startup","forward","back"],route=[]
@@ -304,7 +310,7 @@ function createRuntime(el,designer,coder,busy,open,notify=()=>{}){
       frame.onload=()=>{
         if(active?.frame===frame)frame.contentWindow.postMessage(plan,"*",[port2])
       }
-      frame.src="./runtime.html?v=6"
+      frame.src="./runtime.html?v=7"
       el("runtimeBox").append(frame)
     }catch{finish("Test unavailable in this browser. Use static checks.","unavailable")}
   }

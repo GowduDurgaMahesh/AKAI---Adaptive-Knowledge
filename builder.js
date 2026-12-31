@@ -160,6 +160,23 @@ function behaviorPlan(design){
   }
   if(/\b(?:roll (?:the |a )?(?:die|dice)|playable game|start game|play game)\b/i.test(intent))
     return blocked("No verified rules for this game. The screen prototype cannot be released as a game.")
+  if(/\b(?:shopping cart|add to cart|view cart|review cart|cart|basket checkout)\b/i.test(intent)){
+    if(screens.length!==3||!screens.every((s,i)=>s.next===(i+1)%3&&s.layout===["list","detail","success"][i]))
+      return blocked("Link List → Detail → Success → List for a shopping cart.")
+    if(/\b(?:stripe|razorpay|upi|paypal|payments?|shipping|tax|gst|discounts?|coupons?|inventory)\b/i.test(intent.replace(/\b(?:no|without) (?:real )?payments?\b/gi,"")))
+      return blocked("Only a local demo cart with item totals is supported. Remove payment, stock or pricing extras.")
+    const products=[],seen=new Set()
+    for(const item of screens[0].items){
+      const match=item.match(/^(.+?)\s+₹(\d{1,6})(?:\.(\d{1,2}))?$/u)
+      const name=match?.[1].trim(),price=match&&Number(match[2])*100+Number((match[3]||"").padEnd(2,"0"))
+      if(!name||name.includes("₹")||!price||seen.has(name.toLowerCase()))
+        return blocked("Use distinct product names and positive prices, for example Notebook ₹49.50.")
+      seen.add(name.toLowerCase())
+      products.push({name,price})
+    }
+    if(products.length<2||products.length>4)return blocked("Use two to four products.")
+    return {kind:"cart",products}
+  }
   const loan=screens.length===3&&screens[0].layout==="list"&&screens[0].next===1&&screens[1].layout==="detail"&&screens[1].next===2&&screens[2].layout==="success"&&screens[2].next===0&&/check[ -]?out|borrow/i.test(screens[1].action)
   return {kind:loan?"loan":"navigation"}
 }
@@ -354,13 +371,97 @@ summary{cursor:pointer}
 `
 
 const projectFiles = ["index.html","style.css","app.js","rules.js"]
+function cartSample(){
+  return {brand:"Corner Café",accent:"teal",direction:"Shopping cart with a local demo receipt.",screens:[
+    {title:"Menu",layout:"list",description:"Add items and review your total.",items:["Tea ₹15","Coffee ₹22.50","Toast ₹35"],action:"Review cart",next:1},
+    {title:"Your cart",layout:"detail",description:"Adjust quantities or remove items.",items:["Line totals","Cart total"],action:"Confirm demo order",next:2},
+    {title:"Receipt",layout:"success",description:"Local example only.",items:["Order summary","No payment taken"],action:"New cart",next:0}
+  ]}
+}
+
+function cartRules(products){
+  const counts=products.map(()=>0)
+  function change(i,delta){
+    if(!Number.isInteger(i)||i<0||i>=counts.length||![1,-1].includes(delta))return false
+    const next=counts[i]+delta
+    if(next<0||next>99)return false
+    counts[i]=next
+    return true
+  }
+  function summary(){
+    const lines=products.flatMap(({name,price},i)=>counts[i]?[{i,name,count:counts[i],amount:price*counts[i]}]:[])
+    return {lines,total:lines.reduce((sum,line)=>sum+line.amount,0)}
+  }
+  return {change,summary,clear:()=>counts.fill(0)}
+}
+
+function runCart(project){
+  const root=document.getElementById("app"),live=document.getElementById("status")
+  const items=project.cart,cart=cartRules(items)
+  const money=n=>"₹"+Math.floor(n/100)+"."+String(n%100).padStart(2,"0")
+  function add(parent,tag,text,cls=""){
+    const node=document.createElement(tag)
+    node.textContent=text
+    node.className=cls
+    parent.append(node)
+    return node
+  }
+  let page=0
+  function render(focus=""){
+    const screen=project.screens[page],{lines,total}=cart.summary()
+    root.replaceChildren()
+    function button(parent,label,cls,click,disabled=false){
+      const b=add(parent,"button",label,cls)
+      b.disabled=disabled
+      b.onclick=()=>{if(root.contains(b)&&!b.disabled)click()}
+      return b
+    }
+    add(root,"strong",project.brand,"selection")
+    const title=add(root,"h1",screen.title)
+    title.tabIndex=-1
+    add(root,"p",page===2?"Demo receipt · No order sent or payment taken.":"Local demo · Cart resets on reload.")
+    const rows=add(root,"div","","rows")
+    if(page===0)items.forEach(({name,price},i)=>{
+      const row=add(rows,"div","","item bar")
+      add(row,"strong",name+" · "+money(price))
+      const count=lines.find(line=>line.i===i)?.count||0
+      const b=button(row,"Add ("+count+")","add",()=>{cart.change(i,1);render("add"+i)},count===99)
+      b.id="add"+i
+      b.setAttribute("aria-label","Add "+name+" · "+count+" in cart")
+    })
+    else for(const {i,name,count,amount} of lines){
+      const row=add(rows,"div","","item bar")
+      add(row,"strong",name+" × "+count+" · "+money(amount))
+      if(page===1)for(const delta of [-1,1]){
+        const cls=delta===1?"increase":"decrease"
+        const b=button(row,delta===1?"+":count===1?"Remove":"−",cls,()=>{cart.change(i,delta);render(cls+i)},delta===1&&count===99)
+        b.id=cls+i
+        b.setAttribute("aria-label",(delta===1?"Increase ":count===1?"Remove ":"Decrease ")+name)
+      }
+    }
+    if(page===1&&!lines.length)add(rows,"p","Your cart is empty.")
+    add(root,"h2","Total "+money(total),"total")
+    const actions=add(root,"div","","actions")
+    if(page===1)button(actions,"Keep shopping","back",()=>{page=0;render()})
+    button(actions,["Review cart","Confirm demo order","New cart"][page],"primary",()=>{
+      if(page===2)cart.clear()
+      page=(page+1)%3
+      render()
+    },page!==2&&!lines.length)
+    live.textContent=page===2?"Demo complete.":lines.reduce((n,l)=>n+l.count,0)+" items · "+money(total)
+    const target=document.getElementById(focus)
+    ;(target&&!target.disabled?target:title).focus()
+  }
+  render()
+}
+
 function projectSource(design, temporary=false) {
   const {brand,screens,accent}=design
   const colors={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
   const plan=behaviorPlan(design)
   const library=plan.kind==="loan"
   const persist=library&&!temporary
-  const data={brand,library,...(plan.kind==="race"?{race:plan}:{}),screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
+  const data={brand,library,...(plan.kind==="cart"?{cart:plan.products}:{}),...(plan.kind==="race"?{race:plan}:{}),screens:screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
   const json=JSON.stringify(data,null,2).replaceAll("<","\\u003c")
   const name=brand.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
   const files={
@@ -405,6 +506,11 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
 `,
     "app.js":(persist?loanStorage.toString()+"\n":"")+runProject.toString()+"\nrunProject("+(persist?"loanStorage":"null")+")\n",
     "rules.js":decide.toString()+"\n"
+  }
+  if(plan.kind==="cart"){
+    files["rules.js"]=cartRules.toString()+"\n"
+    files["app.js"]=runCart.toString()+'\nrunCart(JSON.parse(document.getElementById("design-data").textContent))\n'
+    files["style.css"]+="button:disabled{opacity:.55;cursor:default}.item strong{min-width:0;flex:1 1 160px}.bar button{max-width:100%}"
   }
   if(plan.kind==="race"){
     files["style.css"]=raceStyle
@@ -477,7 +583,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("fileStatus").textContent=stale()?"Design changed. Save any old edits as text before rebuilding.":(designer.value?.brand||"Project")+" · v"+designer.revision+" · "+count+" of 4 files ready"
     if(designer.approved){
       const plan=behaviorPlan(designer.value)
-      el("fileStatus").textContent+=" · "+(plan.reason||({loan:"Lending",navigation:"Screen navigation only",race:"Local dice race · "+plan.players+" players · "+plan.pieces+" pieces each"})[plan.kind])
+      el("fileStatus").textContent+=" · "+(plan.reason||({cart:"Local demo cart · No payments",loan:"Lending",navigation:"Screen navigation only",race:"Local dice race · "+plan.players+" players · "+plan.pieces+" pieces each"})[plan.kind])
     }
     tabs.forEach((b,i)=>{
       const name=projectFiles[i]
@@ -493,7 +599,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("saveFile").disabled=locked||!files[path]
     source.readOnly=locked||stale()||!!candidate.value
     el("fileLabel").textContent=path
-    el("aiFile").hidden=path==="index.html"||stale()||behaviorPlan(designer.value).kind==="race"
+    el("aiFile").hidden=path==="index.html"||stale()||["cart","race"].includes(behaviorPlan(designer.value).kind)
     el("targetFile").textContent="Request a replacement for "+path
     el("proposal").hidden=!candidate.value
     prompt.disabled=consent.disabled=locked||!!candidate.value
