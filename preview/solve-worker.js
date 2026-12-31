@@ -2,18 +2,18 @@
 importScripts("./acorn.min.js?v=1")
 const scalar=x=>x===null||typeof x==="boolean"||Number.isFinite(x)||typeof x==="string"&&x.length<=256
 function requireForm(ok){if(!ok)throw Error("Unsupported syntax. Use a pure solve(data) with simple expressions, an array filter or a single counting loop.")}
-function buildSolve(source,repository=false,link=null){
+function buildSolve(source,repository=false,link=null,observe=null){
   requireForm(typeof source==="string"&&source.length<=12000)
   const body=acorn.parse(source,{ecmaVersion:2023}).body,fn=body[0],guards=[]
   requireForm(body.length===1&&fn.type==="FunctionDeclaration"&&fn.id&&!fn.async&&!fn.generator&&fn.params.length===1&&fn.params[0].type==="Identifier")
   const parameter=fn.params[0].name
-  requireForm(repository?!["Number","Array","arguments","eval"].includes(parameter)&&!["Number","Array"].includes(fn.id.name):fn.id.name==="solve"&&parameter==="data")
+  requireForm(repository?!["Number","Array","Math","arguments","eval"].includes(parameter)&&!["Number","Array","Math"].includes(fn.id.name):fn.id.name==="solve"&&parameter==="data")
   const names=new Set([parameter])
   const ops=new Map([["===", (a,b)=>a===b],["!==",(a,b)=>a!==b],["<",(a,b)=>a<b],["<=",(a,b)=>a<=b],[">",(a,b)=>a>b],[">=",(a,b)=>a>=b],["+",(a,b)=>a+b],["-",(a,b)=>a-b],["*",(a,b)=>a*b],["%",(a,b)=>a%b],["/",(a,b)=>a/b]])
   const id=(n,name)=>n?.type==="Identifier"&&n.name===name
   const member=(n,k)=>n?.type==="MemberExpression"&&!n.computed&&id(n.property,k)
   const declare=n=>{
-    requireForm(n?.type==="Identifier"&&!names.has(n.name)&&!["Array","Number","solve","arguments"].includes(n.name))
+    requireForm(n?.type==="Identifier"&&!names.has(n.name)&&!["Array","Number","Math","solve","arguments"].includes(n.name))
     names.add(n.name)
     return n.name
   }
@@ -40,13 +40,17 @@ function buildSolve(source,repository=false,link=null){
       const a=sub(n.argument)
       return env=>n.operator==="!"?!a(env):n.operator==="-"?-a(env):typeof a(env)
     }
-    // Only direct two-operand min/max in standalone drafts. Never resolve a caller-supplied method.
-    if(!repository&&n.type==="CallExpression"&&n.arguments.length===2&&id(n.callee.object,"Math")){
+    // Only direct two-operand min/max in drafts and linked modules. Never resolve a caller-supplied method.
+    if((!repository||link)&&n.type==="CallExpression"&&n.arguments.length===2&&id(n.callee.object,"Math")){
       const c=n.callee
       requireForm(!names.has("Math")&&(member(c,"min")||member(c,"max")))
       const operation=member(c,"min")?Math.min:Math.max
       const left=sub(n.arguments[0]),right=sub(n.arguments[1])
-      return env=>operation(left(env),right(env))
+      return env=>{
+        const a=left(env),b=right(env)
+        if(observe&&Number.isFinite(a)&&Number.isFinite(b))observe(c.property.start)
+        return operation(a,b)
+      }
     }
     if(n.type==="CallExpression"&&n.arguments.length===1){
       const c=n.callee,arg=sub(n.arguments[0])
@@ -241,7 +245,7 @@ function checkModules(files,entry,cases){
       defs.set(name,source.slice(fn.start,fn.end))
       if(stmt!==fn)exports.set(stmt.type==="ExportDefaultDeclaration"?"default":name,name)
     }
-    for(const key of ["Array","Number"])if(imports.has(key)||defs.has(key))throw Error(path+" · Shadowed built-in is unsupported.")
+    for(const key of ["Array","Number","Math"])if(imports.has(key)||defs.has(key))throw Error(path+" · Shadowed built-in is unsupported.")
     loading.delete(path);modules.set(path,mod)
     return mod
   }
@@ -259,7 +263,7 @@ function checkModules(files,entry,cases){
       if(!mod.defs.has(name))throw Error(mod.path+" · Unresolved function "+name+".")
       trace.push(mod.path+" · "+name)
       let program
-      try{program=buildSolve(mod.defs.get(name),true,other=>compile(mod,other))}
+      try{program=buildSolve(mod.defs.get(name),true,other=>compile(mod,other),offset=>calls.at(-1).add(JSON.stringify([mod.path,name,offset])))}
       catch(e){
         if(e.message.startsWith("Unsupported syntax"))throw Error(mod.path+" · Unsupported function "+name+".")
         throw e
@@ -280,12 +284,14 @@ function checkModules(files,entry,cases){
   return {rows,trace,modules:modules.size,calls:calls.map(set=>[...set])}
 }
 
-// Mutate only numeric comparisons in functions reached by a failed case.
+// Try numeric edits only in functions reached by a failed case.
 // Reinterpret each candidate against the entire original input set.
 function diagnoseModules(data,cases,result){
   const failures=result.rows.flatMap((row,i)=>row.ok?[]:[i])
   const reached=new Set(failures.flatMap(i=>result.calls[i]))
+  const controls=new Set(result.rows.flatMap((row,i)=>row.ok?result.calls[i]:[]))
   const changed=[]
+  let missingControl=false
   if(failures.length){
     for(const file of data.files){
       if(!/\.m?js$/.test(file.path))continue
@@ -297,6 +303,16 @@ function diagnoseModules(data,cases,result){
         const queue=[fn.body]
         while(queue.length){
           const n=queue.pop()
+          const c=n.callee
+          if(n.type==="CallExpression"&&n.arguments.length===2&&c.type==="MemberExpression"&&!c.computed&&
+             c.object.type==="Identifier"&&c.object.name==="Math"&&["min","max"].includes(c.property.name)){
+            const p=c.property,key=JSON.stringify([file.path,fn.id.name,p.start-fn.start])
+            if(reached.has(key)&&file.text.slice(p.start,p.end)===p.name){
+              if(!controls.has(key))missingControl=true
+              else changed.push({path:file.path,start:p.start,end:p.end,line:p.loc.start.line,
+                before:p.name,after:p.name==="min"?"max":"min",why:"Check whether this formula needs a lower or upper limit."})
+            }
+          }
           if(n.type==="BinaryExpression"&&["<","<=",">",">=","+","-"].includes(n.operator)&&
              (Number.isFinite(n.left.value)||Number.isFinite(n.right.value))){
             const mid=file.text.slice(n.left.end,n.right.start)
@@ -364,7 +380,7 @@ function diagnoseModules(data,cases,result){
   if(winners.length>1||candidates.length>20){
     for(const t of winners){t.ok=false;t.text+=winners.length>1?" · Multiple fixes fit. Add distinguishing cases.":" · Too many candidates. Narrow the selection."}
   }
-  return {tests,limited,failures}
+  return {tests,limited,failures,missingControl}
 }
 
 self.onmessage=({data})=>{
@@ -373,6 +389,7 @@ self.onmessage=({data})=>{
       const cases=JSON.parse(data.cases)
       const result=checkModules(data.files,data.entry,cases)
       if(data.edits)result.diagnosis=diagnoseModules(data,cases,result)
+      result.calls=result.calls.map(keys=>keys.filter(key=>JSON.parse(key).length===2))
       if(data.baseline){
         try{result.before=checkModules(data.baseline,data.entry,cases).rows}
         catch{result.baselineError=true}

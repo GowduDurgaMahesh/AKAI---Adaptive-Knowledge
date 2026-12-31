@@ -89,3 +89,51 @@ const matches=result.diagnosis.tests.filter(t=>t.ok)
 assert.equal(matches.length,1)
 assert.equal(matches[0].edit.parts.length,3)
 console.log("Three linked sign corrections with passing control checked")
+
+const rates=[
+  {path:"print.js",text:'import {base as sheets} from "./base.js"; import {extra} from "./extra.js"; export function price(n){return sheets(n)*3+extra(n)*2}'},
+  {path:"base.js",text:'export function base(n){return Math.max(n,10)}'},
+  {path:"extra.js",text:'export function extra(n){return Math.min(n-10,0)}'}
+]
+function quote(files,cases,baseline=null){
+  context.self.onmessage({data:{mode:"modules",files,baseline,edits:[],entry:{path:"print.js",name:"price"},cases:JSON.stringify(cases)}})
+  return result
+}
+const examples=[{input:4,expected:12},{input:10,expected:30},{input:12,expected:34}]
+const review=quote(rates,examples)
+assert(!review.error,review.error)
+const passing=r=>r.diagnosis.tests.filter(t=>t.ok)
+assert.equal(passing(review).length,1)
+const fixes=passing(review)[0].edit.parts
+assert.equal(fixes.length,2)
+assert.equal(review.rows.filter(r=>r.ok).length,1)
+assert(review.calls.flat().every(key=>JSON.parse(key).length===2))
+const repaired=rates.map(file=>{
+  const edit=fixes.find(e=>e.path===file.path)
+  if(!edit)return file
+  assert.equal(file.text.slice(edit.start,edit.end),edit.before)
+  return {...file,text:file.text.slice(0,edit.start)+edit.after+file.text.slice(edit.end)}
+})
+const independent=[0,1,9,11,20,100,250].map(input=>({input,expected:input<=10?3*input:30+2*(input-10)}))
+const checked=quote(repaired,independent,rates)
+assert(checked.rows.every(row=>row.ok))
+assert(checked.before.every(row=>!row.ok))
+assert.equal(passing(checked).length,0)
+assert.equal(passing(quote(rates,examples.filter(c=>c.input!==10))).length,0)
+const single=text=>[{path:"print.js",text}]
+const cap=[{input:10,expected:10},{input:15,expected:10}]
+const unrelated=quote(single('export function price(n){return n===10?n:Math.max(n,10)}'),cap)
+assert(unrelated.diagnosis.missingControl)
+assert.equal(passing(unrelated).length,0)
+assert.equal(passing(quote(single('export function price(n){return Math.max(n,10)}'),cap)).length,1)
+assert.equal(passing(quote(single('export function price(n){return Math.max(n,10)+Math.max(n,10)}'),[{input:10,expected:20},{input:15,expected:25}])).length,0)
+for(const source of [
+  'function Math(n){return n} export function price(n){return Math.min(n,10)}',
+  'export function price(Math){return Math.max(Math,10)}',
+  'export function price(n){const Math=n;return Math.min(n,10)}',
+  'export function price(n){return Math["min"](n,10)}',
+  'export function price(n){return Math.pow(n,10)}',
+  'export function price(n){return Math.min(n,10,12)}',
+  'import {base as Math} from "./base.js"; export function price(n){return Math.min(n,10)}'
+])assert(quote([...single(source),rates[1]],cap).error,source)
+console.log("Print pricing 1/3 before, two linked corrections, 7/7 independent cases. Control, ambiguity and syntax gates passed.")
