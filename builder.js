@@ -379,6 +379,38 @@ function cartSample(){
   ]}
 }
 
+// Only explicitly delimited catalogue fields enter a generated project.
+function cartBrief(raw){
+  const input=raw.trim().replace(/\r\n?/g,"\n")
+  const hint="Try “Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50”. Use 2–4 products and separate them with commas or new lines."
+  if(!/\bcart\b/i.test(input)||input.length>2000)return {error:hint}
+  if(/^(?:(?:build|create|make|design)(?: me)? )?(?:a )?(?:local |sample |demo )?(?:shopping )?cart(?: app)?[.!]?$/i.test(input))
+    return {design:cartSample(),sample:true}
+  const match=input.match(/^(?:(?:build|create|make|design)(?: me)? )?(?:a )?(?:local )?(?:shopping )?cart(?: app)?(?: (?:for|called|named) ([^:\n,;]+?))?(?: *: *| +(?:with|selling) +| *\n)([\s\S]+)$/i)
+  if(!match)return {error:hint}
+  const brand=match[1]?.trim()||"My shop"
+  const label=/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&'’()+-]*$/u
+  if(!label.test(brand)||brand.length>40)return {error:"Use a shop name of up to 40 characters. "+hint}
+  const rows=match[2].trim().replace(/\.$/,"").split(/[,;]\s*|\n+/)
+  if(rows.length<2||rows.length>4)return {error:hint}
+  const items=[]
+  for(const [i,row] of rows.entries()){
+    const part=row.trim().replace(/^[-•] +/,"").replace(/^and +/i,"")
+    const price=part.match(/^(.+?)\s+(?:₹|INR\b|Rs\.?)\s*(\d{1,6}(?:\.\d{1,2})?)$/i)
+    const name=price?.[1].trim()
+    if(!name||!label.test(name)||(name+" ₹"+price[2]).length>80)
+      return {error:"Check product "+(i+1)+". Enter its name and a rupee price, for example Pen ₹10.50. Local carts support item totals only."}
+    items.push(name+" ₹"+price[2])
+  }
+  const design=cartSample()
+  design.brand=brand
+  design.screens[0].title="Products"
+  design.screens[0].items=items
+  const plan=behaviorPlan(design)
+  if(plan.kind!=="cart")return {error:plan.reason||hint}
+  return {design,sample:false}
+}
+
 function cartRules(products){
   const counts=products.map(()=>0)
   function change(i,delta){

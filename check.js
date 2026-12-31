@@ -451,6 +451,10 @@
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
     el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
+    if(!el("localCart").hidden){
+      const parsed=cartBrief(goal.value)
+      el("localCart").textContent=(parsed.sample?"Try sample cart":parsed.error?"Check cart brief":"Build cart from brief")+" · No AI request"
+    }
     el("localCart").disabled=busy||closed||workflow.active
     el("localGame").disabled=busy||closed||workflow.active
     el("newChat").disabled=busy||closed||workflow.active||runtime.running
@@ -598,9 +602,11 @@
   }
   el("localCart").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||!/\bcart\b/i.test(goal.value))return
-    designer.mount(cartSample())
+    const parsed=cartBrief(goal.value)
+    if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
+    designer.mount(parsed.design)
     changed();switchView("design")
-    userMessage.textContent="Edit the sample products and rupee prices in Design before approval. Local demo only. No payments or orders are sent."
+    userMessage.textContent=parsed.sample?"Edit the sample products and rupee prices in Design before approval. Local demo only. No payments or orders are sent.":"Review your products and prices in Design before approval. This local demo does not take payments or send orders."
   }
   el("localGame").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||! /\bludo\b/i.test(goal.value))return
