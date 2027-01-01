@@ -43,6 +43,7 @@
     byId(id).addEventListener("click",()=>actions(false))
   byId("findToggle").addEventListener("click",()=>byId("historyQuery").focus())
   for(const [id,prompt] of Object.entries({
+    startJourney:"Build a 5-screen app called Campus Day. On Attendance, choose between In person and Online. On Travel, collect city and address for In person. On Profile, collect name and email. On Session, choose between Morning and Afternoon. Finish with a summary.",
     startEvent:"Build an event registration app",
     startShop:"Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50",
     startGame:"Build a Ludo game for 2 players with 4 pieces each"
