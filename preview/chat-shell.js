@@ -18,7 +18,7 @@
   function closeDrawers(){if(mobile.matches){toggle(false);recent(false)}}
   menu.onclick=()=>{if(mobile.matches)toggle(false);recent(projects.hidden)}
   tools.onclick=()=>{if(mobile.matches)recent(false);toggle(side.hidden)}
-  mobile.addEventListener('change',()=>{toggle(!mobile.matches);recent(!mobile.matches)})
+  mobile.addEventListener('change',()=>{toggle(false);recent(!mobile.matches)})
   side.addEventListener('click',event=>{
     if(mobile.matches&&event.target.closest('#views button')){
       closeDrawers();tools.focus();window.scrollTo(0,0)
@@ -32,7 +32,28 @@
   })
   byId('desk').addEventListener('pointerdown',closeDrawers)
   byId('backChat').onclick=()=>byId('chat').click()
+  function actions(open){
+    byId("chatActions").hidden=!open
+    byId("chatTools").setAttribute("aria-expanded",String(open))
+    studio.classList.toggle("toolsVisible",open)
+    if(!open&&byId("flowBody").hidden)byId("flowMenu").open=false
+  }
+  byId("chatTools").onclick=()=>actions(byId("chatActions").hidden)
+  for(const id of ["projectToggle","linksToggle","findToggle","quickPlan","quickExport","quickModel"])
+    byId(id).addEventListener("click",()=>actions(false))
+  byId("findToggle").addEventListener("click",()=>byId("historyQuery").focus())
+  for(const [id,prompt] of Object.entries({
+    startEvent:"Build an event registration app",
+    startShop:"Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50",
+    startGame:"Build a Ludo game for 2 players with 4 pieces each"
+  }))byId(id).onclick=()=>{
+    if(goal.disabled||goal.value.trim()||history.childElementCount)return
+    goal.value=prompt
+    goal.dispatchEvent(new Event("input",{bubbles:true}))
+    goal.focus()
+  }
   function focusChat(){
+    actions(false)
     closeDrawers()
     layout()
     window.scrollTo(0,0)
@@ -62,6 +83,7 @@
   function layout(){
     tools.hidden=menu.hidden=studio.hidden
     byId("backChat").hidden=!chat.hidden
+    if(chat.hidden)actions(false)
     const started=!!history.childElementCount
     const first=!started&&!chat.hidden
     const slot=byId(first?'firstBrief':'briefSlot')
@@ -79,5 +101,5 @@
   watcher.observe(history,{childList:true})
   watcher.observe(byId('review'),{childList:true})
   goal.addEventListener('input',layout)
-  recent(!mobile.matches);toggle(!mobile.matches);layout()
+  recent(!mobile.matches);toggle(false);layout()
 })()
