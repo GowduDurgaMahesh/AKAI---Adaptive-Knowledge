@@ -626,8 +626,10 @@ function runLocalFlow(project,draft=null,records=null){
       })
       return
     }
-    add(root,"strong",brand+" · "+(at+1)+" / "+screens.length,"selection")
-    const title=add(root,"h1",s.title)
+    const heading=step=>step.title.replace(/\s+if\s+.+?\s*=.+$/i,"")
+    const route=screens.map((_,i)=>i).filter(enabled)
+    add(root,"strong",brand+" · "+(route.indexOf(at)+1)+" / "+route.length,"selection")
+    const title=add(root,"h1",heading(s))
     title.tabIndex=-1
     add(root,"p",s.description)
     const rows=add(root,"div","","rows")
@@ -674,7 +676,8 @@ function runLocalFlow(project,draft=null,records=null){
       for(const [i,values] of answers.entries()){
         if(!values||!enabled(i))continue
         const step=screens[i]
-        add(rows,"strong",step.title)
+        add(rows,"strong",heading(step))
+        button(rows,"Edit "+heading(step),"editStep",()=>{at=i;render()})
         values.forEach((value,j)=>add(rows,"p",step.layout==="list"?value:flowField(step.items[j]).label+" · "+value,"answer"))
       }
       button(actions,s.action,"primary",()=>{answers.length=0;at=0;render()})
@@ -892,6 +895,7 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
     files["rules.js"]=flowField.toString()+"\n"
     const allowDraft=!temporary&&/^Local workflow\. Save: device\./i.test(design.direction)
     files["app.js"]=allowDraft?workflowDraft.toString()+"\n"+runLocalFlow.toString()+'\nconst project=JSON.parse(document.getElementById("design-data").textContent)\nrunLocalFlow(project,workflowDraft(project))\n':runLocalFlow.toString()+'\nrunLocalFlow(JSON.parse(document.getElementById("design-data").textContent))\n'
+    files["style.css"]+=".editStep{justify-self:start;padding:6px 14px;min-height:40px;color:var(--accent);font-size:14px}"
     if(/^Local workflow\. Save: responses\./i.test(design.direction)){
       files["app.js"]=[temporary?"":responseDatabase.toString(),responsePanel.toString(),runLocalFlow.toString(),
         'const project=JSON.parse(document.getElementById("design-data").textContent)',

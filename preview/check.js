@@ -468,16 +468,21 @@
     if(raw.length>2000)return null
     const request=raw.trim().replace(/[.!?]+$/,"").replace(/^(?:please )?(?:(?:can|could) you )?(?:(?:build|create|make|design)(?: me)? |i (?:want|need) )?(?:(?:a|an|the) )?(?:simple |small )?/i,"")
     const clauses=request.split(/(?:[.;\n]+|,?\s+(?:and )?then\s+|,?\s+and\s+(?=(?:collect|enter|ask for|show|save|sync|store|let users|allow users|choose|add a summary)\b))/i).map(x=>x.trim()).filter(Boolean)
-    const head=clauses.shift()?.match(/^((?:(?:event|workshop|club|student|course|class|conference|volunteer) )?(?:registration|sign[ -]?up)|(?:appointment |ticket |room |table )?booking|(?:customer |student |course )?feedback|contact(?: us)?|survey|(?:student |job )?application|rsvp|form)(?: (?:app(?:lication)?|form|page))?(?: (?:called|named) ([a-z0-9][a-z0-9 '-]{0,39}?))?(?: (?:with|that collects|to collect|where users can) (.+))?$/i)
+    const first=clauses.shift()
+    const multi=first?.match(/^(?:(multi|[0-9]+|two|three|four|five|six|seven|eight)[ -]?(?:screen|page) )?(?:app|application|website|form) (?:called|named) ([a-z0-9][a-z0-9 '-]{0,39})$/i)
+    const wanted=multi?.[1]?.toLowerCase()
+    const count=wanted&&wanted!=="multi"?(Number(wanted)||["","","two","three","four","five","six","seven","eight"].indexOf(wanted)):null
+    const head=multi||first?.match(/^((?:(?:event|workshop|club|student|course|class|conference|volunteer) )?(?:registration|sign[ -]?up)|(?:appointment |ticket |room |table )?booking|(?:customer |student |course )?feedback|contact(?: us)?|survey|(?:student |job )?application|rsvp|form)(?: (?:app(?:lication)?|form|page))?(?: (?:called|named) ([a-z0-9][a-z0-9 '-]{0,39}?))?(?: (?:with|that collects|to collect|where users can) (.+))?$/i)
     if(!head)return null
     const issue=error=>({error,plain:true})
     const title=s=>s.replace(/\b[a-z]/g,c=>c.toUpperCase())
+    if(count!==null&&(count<2||count>8))return issue("Choose between two and eight screens, including the summary.")
     const brand=head[2]||title(head[1])
     if(head[3])clauses.unshift(head[3])
     const event=/^event /i.test(head[1])
     if(!clauses.length&&event)return {...parseLocalFlow("App: "+brand+"\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
-    const lines=[],choices=[],fields=new Set()
-    let device=false,records=false,cloud=false,forms=0
+    const lines=[],choices=[],fields=new Set(),names=new Set(["summary"])
+    let device=false,records=false,cloud=false,forms=0,summary=false
     const unsupported=/\b(?:payments?|checkout|pay|upi|login|sign in|passwords?|authentication|oauth|cloud|database|supabase|backend|api|emails? notifications?|notifications?|send|sms|otp|upload|download|optional|reminders?|sync|dashboard|availability|calendar|stripe|refunds?|admin|accounts?)\b/i
     if(unsupported.test(brand)||/\b(?:with|and|using|that|where)\b/i.test(brand))return issue("This local preview supports choices and forms only. Keep account and service requirements in your brief for AI planning.")
     const split=(s,options)=>s.replace(/,\s*(?:and|or)\s+/gi,",").split(options?/\s*,\s*|\s+(?:and|or)\s+/i:/\s*,\s*|\s+and\s+/i).map(x=>x.trim())
@@ -487,11 +492,26 @@
       if(/^(?:sync|save|store) (?:completed )?(?:responses|registrations|submissions|entries) (?:with|in|to|on) (?:supabase|the cloud)$/i.test(clause)){cloud=true;continue}
       if(/^(?:save|store|keep) (?:all |completed |multiple )?(?:responses|entries|submissions|registrations) (?:locally|on (?:this |the )?device|in (?:a )?local database)$/i.test(clause)){records=true;continue}
       if(/^(?:(?:save|store)(?: (?:a |the )?drafts?)? (?:locally|on (?:this |the )?device)|allow (?:local )?pause and resume)$/i.test(clause)){device=true;continue}
-      if(/^(?:show|add|include)(?: a| the)?(?: final| editable)? summary(?: screen)?$/i.test(clause))continue
+      if(/^(?:(?:show|add|include|finish with|end with)(?: a| an| the)? )?(?:(?:final|editable) )?summary(?: screen| page)?$/i.test(clause)){
+        if(summary)return issue("Include the summary only once at the end.")
+        summary=true;continue
+      }
+      if(summary)return issue("Place the summary after the last input screen.")
       if(unsupported.test(clause))return issue("This request includes a feature outside the local form builder. Online services, payments and accounts need separate implementation. No partial app was created.")
+      // A named step must map to one screen. Keep ordering and conditions explicit.
+      let screenName=""
+      const named=clause.match(/^(?:on (?:the )?([a-z][a-z0-9 '-]{0,28}?)(?: screen| page)?,|(?:(?:screen|page) (\d+)\s*:\s*)?([a-z][a-z0-9 '-]{0,28}?)\s*(?::|[–—]| - ))\s*(.+)$/i)
+      if(named&&!/^(?:choose|select|pick|fields?|allow|let|users)\b/i.test(clause)){
+        if(named[2]&&Number(named[2])!==lines.length+1)return issue("Number screens in order. The next screen is "+(lines.length+1)+".")
+        screenName=title((named[1]||named[3]).trim())
+        if(names.has(screenName.toLowerCase()))return issue("Give each screen a different name. Summary is the final screen.")
+        names.add(screenName.toLowerCase())
+        clause=named[4]
+      }
       const pick=clause.match(/^(?:(?:let|allow) (?:users|people|students|attendees|customers)(?: to)? |users (?:can )?)?(?:choose|select|pick)(?: (?:a |an |the )?([a-z][a-z -]{0,20}?))?(?:\s*:\s*| (?:between|from) )(.+)$/i)
       if(pick){
-        const key=title(pick[1]||(!choices.length&&event?"Event":"Choice "+(choices.length+1)))
+        if(screenName&&pick[1]&&screenName.toLowerCase()!==pick[1].toLowerCase())return issue("Use one name for this choice, for example “On Attendance, choose between Online and In person.”")
+        const key=screenName||title(pick[1]||(!choices.length&&event?"Event":"Choice "+(choices.length+1)))
         const options=split(pick[2],true)
         if(options.length<2||options.length>4||options.some(s=>! /^[\p{L}\p{N}][\p{L}\p{N} '&-]{0,35}$/u.test(s)||/\b(?:with|must|include|ask|collect|enter|require|save|show|if|when|using|add|support|allow|enable|notify|process|submit|integrate|store|validate)\b/i.test(s)))
           return issue("Give each choice two to four short options, for example “Choose a slot: Morning or Afternoon.”")
@@ -500,6 +520,8 @@
         continue
       }
       let text=clause,condition=""
+      const suffix=screenName&&text.match(/^(.+?) (?:only )?(?:for|if) ([^,]+)$/i)
+      if(suffix&&!/^(?:ask for|for |if |when )/i.test(text))text="For "+suffix[2]+", collect "+suffix[1].replace(/^(?:collect|enter|request) /i,"")
       const branch=text.match(/^(?:for|if|when) (?:users (?:choose|select) )?([^,]+),?\s+(?:ask for|collect|request) (.+)$/i)
       if(branch){
         const matches=choices.flatMap(c=>c.options.filter(x=>x.toLowerCase()===branch[1].toLowerCase()).map(option=>({key:c.key,option})))
@@ -509,6 +531,7 @@
       }
       const labels=split(text.replace(/^(?:collect|ask for|request|include|enter|fields?\s*:?)\s+/i,"").replace(/^(?:their |the )/i,""),false)
       if(labels.length<2)return issue("List at least two fields together, for example “Collect name, email and phone.”")
+      if(screenName&&labels.length>4)return issue("Use two to four fields per named screen. Split "+screenName+" into two screens.")
       const items=[]
       for(let name of labels){
         name=name.replace(/^(?:a |an |their )/i,"").replace(/\s+fields?$/i,"").trim()
@@ -516,26 +539,30 @@
         const email=/^(?:contact |parent |work )?e-?mail(?: address)?$/i.test(name)
         const plain=/^(?:(?:full |first |last |student |parent |company |college |contact |participant |customer |team )?name|(?:mobile|phone|contact)(?: number)?|address|city|state|country|zip code|pin code|postal code|department|branch|course|year|class|section|college|school|company|roll number|student id|role|subject|message|comments?|feedback|notes?|topic|material|size|preferences?|date|time|reason|description|event|location|team|dietary restrictions|experience)$/i.test(name)
         if(!numeric&&!email&&!plain)return issue("I could not map “"+name+"” to a field. Use a short field name or specify custom fields with the App: format.")
-        const id=condition+"/"+name.toLowerCase()
+        const id=screenName+"/"+condition+"/"+name.toLowerCase()
         if(fields.has(id))return issue("List “"+name+"” only once per step.")
         fields.add(id)
         items.push(title(name)+(numeric?" [number]":email?" [email]":""))
       }
       while(items.length){
         const group=items.splice(0,items.length===5?3:4)
-        lines.push("Form "+(++forms===1?"Details":"Details "+forms)+condition+": "+group.join(", "))
+        forms++
+        const stepName=screenName||(forms===1?"Details":"Details "+forms)
+        if((stepName+condition).length>56)return issue("Shorten the name or condition for "+stepName+".")
+        lines.push("Form "+stepName+condition+": "+group.join(", "))
       }
     }
     if(cloud&&(records||device))return issue("Choose Supabase or device storage. The cloud form does not upload local records.")
     if(records&&device)return issue("Choose one storage mode for this form. Keep completed responses or allow one paused draft.")
-    if(!forms)return issue("What should the form collect? Try “Collect name, email and phone.”")
+    if(count!==null&&lines.length+1!==count)return issue("You requested "+count+" screens. I found "+lines.length+" input screens plus one summary. Adjust the count or describe the missing steps.")
+    if(!forms&&!(multi&&choices.length))return issue("What should the form collect? Try “Collect name, email and phone.”")
     if(lines.length>7)return issue("The local builder supports up to seven steps plus a summary.")
     const parsed=parseLocalFlow(["App: "+brand,...records?["Save: responses"]:device?["Save: device"]:[],...lines].join("\n"))
     if(cloud&&parsed.design)parsed.design.direction="Local workflow. Supabase export requested. Separate invitation-only account responses."
     return {...parsed,plain:true}
   }
   function flowOutline(design){
-    return design.screens.slice(0,-1).map(s=>s.title+" · "+s.items.map(x=>flowField(x).label).join(", ")).join("\n")
+    return design.screens.slice(0,-1).map((s,i)=>(i+1)+". "+s.title+" · "+s.items.map(x=>flowField(x).label).join(", ")).join("\n")
   }
   function flowFacts(design){
     const fields=design.screens.filter(s=>s.layout==="form").flatMap(s=>s.items.map(flowField))
@@ -571,7 +598,7 @@
     const design=parsed.design
     button.textContent=ready?"Preview app":"Check my brief"
     el("previewBriefTitle").textContent=ready?design.brand+" · "+design.screens.length+" screens":"Finish your brief"
-    const detail=ready?(parsed.sample?"Suggested example with Workshop, Seminar, Name and Email. Edit these in Design.\n":"")+(parsed.plain?flowOutline(design)+"\nSummary":design.screens.map(s=>s.title).join(" → "))+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
+    const detail=ready?(parsed.sample?"Suggested example with Workshop, Seminar, Name and Email. Edit these in Design.\n":"")+(parsed.plain?flowOutline(design)+"\n"+design.screens.length+". Summary · Review and edit":design.screens.map(s=>s.title).join(" → "))+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
     const hint=detail+(turn.value.trim()?" Preview uses only the original brief.":"")
     if(info.textContent!==hint)info.textContent=hint
     return ready
@@ -633,7 +660,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=3"
+    frame.src="./chat-preview.html?v=4"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
