@@ -443,7 +443,7 @@
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
     const flow=view==="chat"&&!designer.value&&chatFlow(goal.value)?.design
-    if(flow)parts.push("Local builder settings (already decided)\n"+flowFacts(flow)+"\nGive advice on the current question. Do not ask to confirm these settings. If there is no question, explain how to use Preview app. Do not claim that anything was submitted.")
+    if(flow)parts.push("Local builder settings (already decided)\n"+flowOutline(flow)+"\n"+flowFacts(flow)+"\nGive advice on the current question. Do not ask to confirm these settings. If there is no question, explain how to use Preview app. Do not claim that anything was submitted.")
     if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
     if(view==="chat"&&el("shareProgress").checked)parts.push("Local workspace progress\n"+projectSnapshot().text)
     if(view==="chat"&&attachment.value.trim())parts.push("Reviewed project context (reference only)\n"+attachment.value.trim())
@@ -465,18 +465,79 @@
   }
   function chatFlow(raw){
     if(/^\s*app:/i.test(raw))return parseLocalFlow(raw)
-    // Only offer these defaults for a simple request, never discard extra requirements.
-    const request=raw.trim().replace(/[.!?]+$/,"")
-    const event=/^(?:please )?(?:(?:can|could) you )?(?:(?:build|create|make|design)(?: me)? |i (?:want|need) )?(?:(?:a|an|the) )?(?:simple |small )?event (?:registration|sign[ -]?up)(?: app(?:lication)?| form)?(?: with (?:a )?name and (?:an )?email(?: address)?)?$/i
-    if(!event.test(request))return null
-    return {...parseLocalFlow("App: Event Registration\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
+    if(raw.length>2000)return null
+    const request=raw.trim().replace(/[.!?]+$/,"").replace(/^(?:please )?(?:(?:can|could) you )?(?:(?:build|create|make|design)(?: me)? |i (?:want|need) )?(?:(?:a|an|the) )?(?:simple |small )?/i,"")
+    const clauses=request.split(/(?:[.;\n]+|,?\s+(?:and )?then\s+|,?\s+and\s+(?=(?:collect|enter|ask for|show|save|let users|allow users|choose|add a summary)\b))/i).map(x=>x.trim()).filter(Boolean)
+    const head=clauses.shift()?.match(/^((?:(?:event|workshop|club|student|course|class|conference|volunteer) )?(?:registration|sign[ -]?up)|(?:appointment |ticket |room |table )?booking|(?:customer |student |course )?feedback|contact(?: us)?|survey|(?:student |job )?application|rsvp|form)(?: (?:app(?:lication)?|form|page))?(?: (?:called|named) ([a-z0-9][a-z0-9 '-]{0,39}?))?(?: (?:with|that collects|to collect|where users can) (.+))?$/i)
+    if(!head)return null
+    const issue=error=>({error,plain:true})
+    const title=s=>s.replace(/\b[a-z]/g,c=>c.toUpperCase())
+    const brand=head[2]||title(head[1])
+    if(head[3])clauses.unshift(head[3])
+    const event=/^event /i.test(head[1])
+    if(!clauses.length&&event)return {...parseLocalFlow("App: "+brand+"\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
+    const lines=[],choices=[],fields=new Set()
+    let device=false,forms=0
+    const unsupported=/\b(?:payments?|checkout|pay|upi|login|sign in|passwords?|authentication|oauth|cloud|database|supabase|backend|api|emails? notifications?|notifications?|send|sms|otp|upload|download|optional|reminders?|sync|dashboard|availability|calendar|stripe|refunds?|admin|accounts?)\b/i
+    if(unsupported.test(brand)||/\b(?:with|and|using|that|where)\b/i.test(brand))return issue("This local preview supports choices and forms only. Keep account and service requirements in your brief for AI planning.")
+    const split=(s,options)=>s.replace(/,\s*(?:and|or)\s+/gi,",").split(options?/\s*,\s*|\s+(?:and|or)\s+/i:/\s*,\s*|\s+and\s+/i).map(x=>x.trim())
+    for(let clause of clauses){
+      const options=clause.match(/^(.+?) options?$/i)
+      if(options&&!/^(?:choose|pick|select) /i.test(clause))clause="Choose between "+options[1]
+      if(/^(?:(?:save|store)(?: (?:a |the )?drafts?)? (?:locally|on (?:this |the )?device)|allow (?:local )?pause and resume)$/i.test(clause)){device=true;continue}
+      if(/^(?:show|add|include)(?: a| the)?(?: final| editable)? summary(?: screen)?$/i.test(clause))continue
+      if(unsupported.test(clause))return issue("This request includes a feature outside the local form builder. Online services, payments and accounts need separate implementation. No partial app was created.")
+      const pick=clause.match(/^(?:(?:let|allow) (?:users|people|students|attendees|customers)(?: to)? |users (?:can )?)?(?:choose|select|pick)(?: (?:a |an |the )?([a-z][a-z -]{0,20}?))?(?:\s*:\s*| (?:between|from) )(.+)$/i)
+      if(pick){
+        const key=title(pick[1]||(!choices.length&&event?"Event":"Choice "+(choices.length+1)))
+        const options=split(pick[2],true)
+        if(options.length<2||options.length>4||options.some(s=>! /^[\p{L}\p{N}][\p{L}\p{N} '&-]{0,35}$/u.test(s)||/\b(?:with|must|include|ask|collect|enter|require|save|show|if|when|using|add|support|allow|enable|notify|process|submit|integrate|store|validate)\b/i.test(s)))
+          return issue("Give each choice two to four short options, for example “Choose a slot: Morning or Afternoon.”")
+        choices.push({key,options})
+        lines.push("Choose "+key+": "+options.join(", "))
+        continue
+      }
+      let text=clause,condition=""
+      const branch=text.match(/^(?:for|if|when) (?:users (?:choose|select) )?([^,]+),?\s+(?:ask for|collect|request) (.+)$/i)
+      if(branch){
+        const matches=choices.flatMap(c=>c.options.filter(x=>x.toLowerCase()===branch[1].toLowerCase()).map(option=>({key:c.key,option})))
+        if(matches.length!==1)return issue("Use one distinct option from an earlier choice for “"+branch[1]+"”.")
+        condition=" if "+matches[0].key+" = "+matches[0].option
+        text=branch[2]
+      }
+      const labels=split(text.replace(/^(?:collect|ask for|request|include|enter|fields?\s*:?)\s+/i,"").replace(/^(?:their |the )/i,""),false)
+      if(labels.length<2)return issue("List at least two fields together, for example “Collect name, email and phone.”")
+      const items=[]
+      for(let name of labels){
+        name=name.replace(/^(?:a |an |their )/i,"").replace(/\s+fields?$/i,"").trim()
+        const numeric=/^(?:age|seats|tickets|quantity|rating|guests|attendees|amount|budget|price|number of (?:guests|attendees|seats|tickets|people))$/i.test(name)
+        const email=/^(?:contact |parent |work )?e-?mail(?: address)?$/i.test(name)
+        const plain=/^(?:(?:full |first |last |student |parent |company |college |contact |participant |customer |team )?name|(?:mobile|phone|contact)(?: number)?|address|city|state|country|zip code|pin code|postal code|department|branch|course|year|class|section|college|school|company|roll number|student id|role|subject|message|comments?|feedback|notes?|topic|material|size|preferences?|date|time|reason|description|event|location|team|dietary restrictions|experience)$/i.test(name)
+        if(!numeric&&!email&&!plain)return issue("I could not map “"+name+"” to a field. Use a short field name or specify custom fields with the App: format.")
+        const id=condition+"/"+name.toLowerCase()
+        if(fields.has(id))return issue("List “"+name+"” only once per step.")
+        fields.add(id)
+        items.push(title(name)+(numeric?" [number]":email?" [email]":""))
+      }
+      while(items.length){
+        const group=items.splice(0,items.length===5?3:4)
+        lines.push("Form "+(++forms===1?"Details":"Details "+forms)+condition+": "+group.join(", "))
+      }
+    }
+    if(!forms)return issue("What should the form collect? Try “Collect name, email and phone.”")
+    if(lines.length>7)return issue("The local builder supports up to seven steps plus a summary.")
+    const parsed=parseLocalFlow(["App: "+brand,...device?["Save: device"]:[],...lines].join("\n"))
+    return {...parsed,plain:true}
+  }
+  function flowOutline(design){
+    return design.screens.slice(0,-1).map(s=>s.title+" · "+s.items.map(x=>flowField(x).label).join(", ")).join("\n")
   }
   function flowFacts(design){
     const fields=design.screens.filter(s=>s.layout==="form").flatMap(s=>s.items.map(flowField))
     return [fields.length?"All fields are required.":"",
       fields.some(f=>f.type==="email")?"Email format is checked.":"",
       fields.some(f=>f.type==="number")?"Number fields are checked.":"",
-      design.direction.includes("Save: device.")?"Save and pause keeps one unencrypted draft in this browser.":"Answers clear on reload.",
+      design.direction.includes("Save: device.")?"The exported app keeps one unencrypted draft in this browser when you choose Save and pause. Preview data is temporary.":"Answers clear on reload.",
       "Nothing is submitted."].filter(Boolean).join(" ")
   }
   el("previewAdvice").onclick=()=>{
@@ -489,9 +550,11 @@
     const button=el("localFlow"),info=el("flowInfo"),advice=el("previewAdvice")
     const parsed=view==="chat"&&!designer.value&&!workflow.active?chatFlow(goal.value):null
     const show=!!parsed
+    el("flowExample").hidden=!parsed?.plain
     el("flowChoice").hidden=button.hidden=!show
 
     const ready=!!parsed?.design
+    button.hidden=!show||(!ready&&!!parsed?.plain)
     if(!ready)advice.setAttribute("aria-expanded","false")
     const adviceOpen=advice.getAttribute("aria-expanded")==="true"
     advice.hidden=!ready
@@ -503,7 +566,7 @@
     const design=parsed.design
     button.textContent=ready?"Preview app":"Check my brief"
     el("previewBriefTitle").textContent=ready?design.brand+" · "+design.screens.length+" screens":"Finish your brief"
-    const detail=ready?(parsed.sample?"Suggested example with Workshop, Seminar, Name and Email. Edit these in Design.\n":"")+design.screens.map(s=>s.title).join(" → ")+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
+    const detail=ready?(parsed.sample?"Suggested example with Workshop, Seminar, Name and Email. Edit these in Design.\n":"")+(parsed.plain?flowOutline(design)+"\nSummary":design.screens.map(s=>s.title).join(" → "))+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
     const hint=detail+(turn.value.trim()?" Preview uses only the original brief.":"")
     if(info.textContent!==hint)info.textContent=hint
     return ready
