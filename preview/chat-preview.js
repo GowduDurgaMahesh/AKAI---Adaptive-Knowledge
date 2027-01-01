@@ -43,11 +43,17 @@ if(parent!==window&&self.origin==="null"){
         renderLayout(html,css)
         port.postMessage(true);return
       }
+      function syncMode(message){
+        if(message.source!==parent||message.origin!==location.origin)return
+        const mode=message.data?.akaiMode
+        if(mode==="day"||mode==="night")document.documentElement.dataset.akaiMode=mode
+      }
+      syncMode(event)
+      window.addEventListener("message",syncMode)
       const plan=behaviorPlan(design)
       if(!["teal","rust","indigo","blue"].includes(design.accent))throw Error()
       const project={brand:design.brand,screens:design.screens,conditions:plan.conditions,cart:plan.products,library:plan.kind==="loan"}
-      document.getElementById("appearance").textContent=typeof css==="string"?css:projectSource(design,true)["style.css"]+
-        " body{margin:0;padding:8px}main{margin:0 auto;padding:14px;max-width:100%;box-sizing:border-box}h1{font-size:1.35rem;margin:8px 0}input{min-width:0}#status{margin:8px;overflow-wrap:anywhere} @media(max-width:420px){main p{margin:6px 0 12px}.actions:not(:empty){margin-top:12px;gap:6px}.actions button{width:auto;padding:8px 10px}.rows input{padding:8px 10px;margin-top:2px}}"
+      document.getElementById("appearance").textContent=typeof css==="string"?css:projectSource(design,true)["style.css"]
       if(plan.kind==="workflow")runLocalFlow(project,null,/^Local workflow\. Save: responses\./i.test(design.direction)?responsePanel(null):null)
       else if(plan.kind==="cart")runCart(project)
       else if(plan.kind==="race")playRace(project,raceRules(plan))

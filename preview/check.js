@@ -655,12 +655,17 @@
   }
   el("viewClose").onclick=closeFileView
   el("fileView").oncancel=e=>{e.preventDefault();closeFileView()}
+  const previewMode=()=>document.body.classList.contains("dark")?"night":"day"
+  new MutationObserver(()=>{
+    for(const frame of document.querySelectorAll("#appFrame iframe,#viewBody iframe"))
+      frame.contentWindow?.postMessage({akaiMode:previewMode()},"*")
+  }).observe(document.body,{attributes:true,attributeFilter:["class"]})
   function previewFrame(payload,title,done){
     const frame=document.createElement("iframe"),channel=new MessageChannel()
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=4"
+    frame.src="./chat-preview.html?v=5"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
@@ -670,7 +675,7 @@
     channel.port1.onmessage=e=>finish(e.data===true)
     frame.onload=()=>{
       frame.onload=null
-      frame.contentWindow.postMessage(payload,"*",[channel.port2])
+      frame.contentWindow.postMessage({...payload,akaiMode:previewMode()},"*",[channel.port2])
     }
     return frame
   }

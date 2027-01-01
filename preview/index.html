@@ -606,10 +606,14 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #chatEdit small{display:block;line-height:1.5}
 #chatEdit button{margin-top:8px}
 #inlineApp{border:1px solid var(--line);border-radius:22px;background:var(--panel);margin:10px 0;padding:12px;min-width:0;scroll-margin-top:82px}
+#inlineApp #toggleApp{flex:none;width:auto}
+#inlineApp #appNotice{font-size:12px;line-height:1.45}
 #inlineApp .row{justify-content:space-between;gap:6px}
 #inlineApp button{font-size:13px;padding:8px 12px;min-height:40px}
 #appHeading{overflow-wrap:anywhere;flex:1}
-#appFrame iframe{display:block;background:white;width:100%;height:clamp(340px,55dvh,600px);border:1px solid var(--line);border-radius:14px;margin:10px 0}
+body.dark #appFrame iframe,body.dark #viewBody iframe{color-scheme:dark}
+#appFrame iframe,#viewBody iframe{color-scheme:light}
+#appFrame iframe{display:block;background:white;width:100%;height:clamp(360px,60dvh,640px);border:1px solid var(--line);border-radius:14px;margin:10px 0}
 #appNotice{display:block;margin:8px 0;line-height:1.5}
 #fileView{margin:auto;width:min(96vw,1060px);max-height:94dvh;border:1px solid var(--line);border-radius:22px;padding:14px;background:var(--panel);color:var(--ink)}
 #fileView::backdrop{background:#1119}
@@ -1556,4 +1560,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=17"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=17"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=64"></script><script src="./chat-shell.js?v=6"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=18"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=18"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=65"></script><script src="./chat-shell.js?v=6"></script></body></html>
