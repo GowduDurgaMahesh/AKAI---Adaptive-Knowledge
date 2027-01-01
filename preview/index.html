@@ -477,7 +477,7 @@ body #studio.grid{grid-template-columns:var(--recent) minmax(0,1fr) var(--tools)
 #chatBar{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #chatBar button,#toolToggle{font-size:14px;min-height:38px;background:var(--panel);border:1px solid var(--line);border-radius:22px;color:var(--ink)}
 #newChat{margin-left:auto}
-#studio #quick,#studio #launch,#studio:not(.conversation) #follow:not([open]){display:none!important}
+#studio #quick,#studio #launch,#studio:not(.conversation) .previewOnly #follow:not([open]){display:none!important}
 #studio #welcome{padding-top:clamp(32px,12vh,124px)}
 #studio.conversation #chatPane{min-width:0}
 #desk #flowMenu>summary{text-align:left;color:var(--ink)}
@@ -556,7 +556,15 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #logicPanel pre,#logicPreview{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
 #logicPanel input:not([type=checkbox]),#logicPanel output{display:block;width:100%;max-width:100%;padding:10px;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px}
 #logicPanel .stack{min-width:0;overflow-wrap:anywhere}
-#flowChoice{display:grid;gap:6px;margin:10px 0;text-align:center;overflow-wrap:anywhere}
+#flowChoice{display:grid;gap:10px;padding:16px;border-radius:22px;background:var(--soft);border:1px solid var(--line);overflow-wrap:anywhere;min-width:0}
+#flowInfo{white-space:pre-line;line-height:1.55}
+#previewAdvice{background:transparent;color:var(--ink);font-size:14px}
+#studio.chatting #controls.localOnly > :not(#flowChoice){display:none}
+#studio.chatting:has(#send.flowChat) :is(#welcome,#quick){display:none}
+#studio.chatting:has(#send.flowChat):not(.conversation) .previewOnly #follow:not([open]){display:none}
+#studio.chatting #desk:has(#send.flowChat):has(.previewOnly #follow:not([open])) #controls:before{height:4px}
+#canvas:focus{outline:none}
+#canvas{scroll-margin-top:86px}
 #flowChoice[hidden]{display:none}
 #flowChoice button{min-height:44px;white-space:normal}
 #studio.chatting #desk #send.flowChat{position:static;width:100%;height:auto;min-height:44px;font-size:14px;border-radius:24px;padding:10px}
@@ -883,10 +891,6 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div id="quick" role="group" aria-label="Project shortcuts">
 <button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
 </div>
-<div id="flowChoice" hidden>
-<button type="button" class="primary" id="localFlow" aria-describedby="flowInfo" hidden>Build locally</button>
-<small id="flowInfo" role="status"></small>
-</div>
 <div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
 <div id="researchPane" class="stack" hidden>
@@ -955,7 +959,8 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <button id="reviewNeeded" hidden>Review project documents first</button>
 <button id="sample">Start with a local example</button>
 <details id="guidance" hidden><summary>Compare with your saved app flow and design brief</summary><div class="output" id="guide"></div></details>
-<div id="canvas" class="stack" hidden>
+<div id="canvas" class="stack" tabindex="-1" hidden>
+<p class="sub" id="previewGuide" hidden>Tap each numbered screen below the preview, then choose <strong>Approve design</strong>. The preview shows navigation only. Field checks and saving work in the generated app.</p>
 <div class="row"><label>Viewport<select id="device"><option value="phone">Phone</option><option value="wide">Wide</option></select></label>
 <label>Preview state<select id="variant"><option value="normal">Normal</option><option value="empty">Empty</option><option value="loading">Loading</option><option value="error">Error</option></select></label></div>
 <div id="stage">
@@ -1402,7 +1407,13 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <label>Proposed source · untested<textarea id="candidate" readonly spellcheck="false" rows="10"></textarea></label>
 <div class="row"><button id="acceptFile" class="primary">Apply proposal</button><button id="rejectFile">Discard proposal</button></div>
 </div></div></section>
-<div class="stack" id="controls"><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
+<div class="stack" id="controls">
+<div id="flowChoice" hidden>
+<strong id="previewBriefTitle"></strong>
+<small id="flowInfo" role="status"></small>
+<button type="button" class="primary" id="localFlow" aria-describedby="flowInfo" hidden>Preview app</button>
+<button type="button" id="previewAdvice" aria-expanded="false">Ask AI instead</button>
+</div><small id="attachment" hidden></small><small id="pending" hidden>Your unsent chat message is excluded. Send it in Chat or add it to the brief first.</small>
 <details><summary id="summary">Review outgoing text</summary><div class="output" id="review"></div></details>
 <label><input type="checkbox" id="consent">I reviewed the text and agree to send it once to OpenRouter and the provider for <strong id="activeRoute"></strong>. They may log it. No private data or credentials.</label>
 <button id="send" title="Send after reviewing and consenting" class="primary" disabled>Send to coordinator</button>
@@ -1445,4 +1456,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=53"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=54"></script><script src="./chat-shell.js?v=4"></script></body></html>

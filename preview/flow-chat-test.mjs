@@ -4,6 +4,8 @@ import assert from "node:assert/strict"
 const {chromium}=createRequire(import.meta.url)("playwright")
 const read=file=>readFileSync("preview/"+file,"utf8")
 const html=read("index.html"),code=read("check.js")
+const ids=Array.from(html.matchAll(/ id="([^"]+)"/g),m=>m[1])
+assert.equal(new Set(ids).size,ids.length,"Duplicate control IDs")
 function section(start,end){
   const a=code.indexOf(start),b=code.indexOf(end,a+1)
   assert(a>=0&&b>a,start)
@@ -13,6 +15,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["
 try{
   for(const width of [360,1280]){
     const page=await browser.newPage({bypassCSP:true,viewport:{width,height:800}})
+    const errors=[];page.on("pageerror",e=>errors.push(e.message))
     await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,""))
     const requests=[]
     await page.route("**/*",route=>{requests.push(route.request().url());return route.abort()})
@@ -26,8 +29,10 @@ try{
       el("intro").hidden=true
       el("side").hidden=el("projects").hidden=true
       function changed(){consent.checked=false;render()}
-      function switchView(v){window.mode=v}
-      ${section("  function syncFlowChoice()","  function sync(){")}
+      function switchView(v){view=window.mode=v;el("designPane").hidden=el("canvas").hidden=false}
+      const sync=render,notes={value:""},attachment={value:""},selectedNotes=()=>[],messages=[]
+      ${section("  function context()","  function flowFacts(")}
+      ${section("  function flowFacts(","  function sync(){")}
       function render(){
         const flowReady=syncFlowChoice(),text=goal.value
         ${section('    send.textContent=busy?', '    for(const field of [goal,notes,turn,consent')}
@@ -41,8 +46,14 @@ try{
     await page.fill("#goal","App: Demo\nChoose Topic: Art")
     assert.match(await page.innerText("#flowInfo"),/distinct/)
     await page.fill("#goal","App: Club Signup\nSave: device\nChoose Club: Art, Music\nForm Member: Alias, Contact [email]")
-    assert.equal(await build.innerText(),"Build Club Signup locally")
-    assert.match(await page.innerText("#flowInfo"),/3 screens.*one draft/)
+    assert.equal(await build.innerText(),"Preview app")
+    assert.match(await page.innerText("#previewBriefTitle"),/Club Signup.*3 screens/)
+    assert(await send.isHidden())
+    assert(await page.locator("#consent").isHidden())
+    assert.match(await page.evaluate(()=>context().text),/Email format is checked/)
+    assert((await build.boundingBox()).y>(await page.locator("#goal").boundingBox()).y)
+    await page.click("#previewAdvice")
+    assert.match(await page.innerText("#flowInfo"),/Email format is checked.*one unencrypted draft/)
     assert(await send.isDisabled())
     assert.equal(await send.innerText(),"Ask AI for advice only")
     const rect=await build.boundingBox()
@@ -50,6 +61,9 @@ try{
     assert((await send.boundingBox()).y>(await page.locator("#consent").boundingBox()).y)
     await page.check("#consent")
     assert(await send.isEnabled())
+    await page.click("#previewAdvice")
+    assert(await send.isDisabled())
+    assert(!(await page.isChecked("#consent")))
     await page.evaluate(()=>bubble("AKAI","1. **Validation:** <img src=x>"))
     assert.equal(await page.innerText("#history strong"),"Validation:")
     assert.equal(await page.locator("#history img").count(),0)
@@ -58,6 +72,7 @@ try{
     assert(await build.isHidden())
     assert(!(await page.isChecked("#consent")))
     assert.deepEqual(requests,[])
+    assert.deepEqual(errors,[])
     console.log(width,"local build, AI consent, layout and reply formatting passed")
     await page.close()
   }
