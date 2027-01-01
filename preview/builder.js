@@ -399,8 +399,9 @@ const projectFiles = ["index.html","style.css","app.js","rules.js"]
 function parseLocalFlow(raw){
   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
   const brand=lines.shift()?.match(/^app:\s*(.+)$/i)?.[1]
+  const records=/^Save:\s*responses$/i.test(lines[0]||"")
   const device=/^Save:\s*device$/i.test(lines[0]||"")
-  if(device)lines.shift()
+  if(device||records)lines.shift()
   const valid=(s,n)=>s&&s.length<=n&&!/[<>\x00-\x1f]/.test(s)
   const hint="Start with App: Workshop. Add one line per step, such as Choose Topic: Art, Music or Form Details: Name, Seats [number]. A summary is added automatically."
   if(!valid(brand,40)||!lines.length||lines.length>7||raw.length>2000)return {error:hint}
@@ -415,7 +416,7 @@ function parseLocalFlow(raw){
       description:list?"Choose one option.":"Complete all fields. Your entries stay on this page."})
   }
   screens.push({title:"Summary",layout:"success",description:"Review your answers. Nothing has been submitted.",items:["Back to edit","Start over to clear"],action:"Start over",next:0})
-  const design={brand,accent:"indigo",direction:device?"Local workflow. Save: device. Optional local pause and resume.":"Local workflow. Required fields and choices, editable summary, no submission.",screens}
+  const design={brand,accent:"indigo",direction:records?"Local workflow. Save: responses. Completed responses in this browser only.":device?"Local workflow. Save: device. Optional local pause and resume.":"Local workflow. Required fields and choices, editable summary, no submission.",screens}
   const plan=behaviorPlan(design)
   return plan.reason?{error:plan.reason}:{design}
 }
@@ -481,7 +482,90 @@ function workflowDraft(project){
   return {get,validate,remove,save}
 }
 
-function runLocalFlow(project,draft=null){
+// Exported only for forms that explicitly request completed responses on this device.
+function responseDatabase(project){
+  const name="akai.responses.v1:"+JSON.stringify([location.pathname,project.brand,project.screens,project.conditions||[]])
+  return (action,value)=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open(name,1)
+    request.onupgradeneeded=()=>request.result.createObjectStore("responses",{keyPath:"id",autoIncrement:true})
+    request.onerror=()=>reject()
+    request.onsuccess=()=>{
+      const db=request.result
+      try{
+        const tx=db.transaction("responses",action==="list"?"readonly":"readwrite")
+        const store=tx.objectStore("responses")
+        let result,full=false
+        tx.onabort=()=>reject(full?"full":"storage")
+        tx.oncomplete=()=>resolve(result)
+        const read=()=>{const all=store.getAll();all.onsuccess=()=>{result=all.result}}
+        if(action==="add"){
+          const count=store.count()
+          count.onsuccess=()=>{
+            if(count.result>=100){full=true;tx.abort();return}
+            store.add(value);read()
+          }
+        }else{
+          if(action==="delete")store.delete(value)
+          read()
+        }
+      }catch{reject()}
+      finally{db.close()}
+    }
+  })
+}
+
+function responsePanel(store){
+  let rows=[],serial=0,pending=false
+  const memory=async(action,value)=>{
+    if(action==="add"){
+      if(rows.length>=100)throw "full"
+      return [...rows,{...value,id:++serial}]
+    }
+    return action==="delete"?rows.filter(row=>row.id!==value):rows
+  }
+  return ({root,live,summary,add,button,reset})=>{
+    const panel=add(root,"section","","responses")
+    add(panel,"p",store?"Responses stay unencrypted in this browser for this form version. Anyone using this browser profile or site may read them. Use only non-sensitive data.":"Temporary responses only. Closing or reloading clears them.")
+    const list=add(panel,"div","","rows")
+    async function change(action,value){
+      if(pending||!root.contains(panel))return
+      pending=true
+      const controls=Array.from(root.querySelectorAll("button,input")).filter(x=>!x.disabled)
+      controls.forEach(x=>x.disabled=true)
+      try{
+        rows=await (store||memory)(action,value)
+        if(!root.contains(panel))return
+        if(action==="add"){
+          reset()
+          live.textContent=store?"Response saved in this browser.":"Response added temporarily."
+          return
+        }
+        list.replaceChildren()
+        add(list,"strong",rows.length+" of 100 responses")
+        for(const row of [...rows].reverse()){
+          const item=add(list,"details","","item")
+          add(item,"summary","Response "+row.id+" · "+new Date(row.time).toLocaleString())
+          for(const field of row.fields)add(item,"p",field)
+          button(item,"Delete response","removeResponse",()=>{
+            if(confirm("Delete this response?"))change("delete",row.id)
+          })
+        }
+        live.textContent=action==="delete"?"Response deleted.":""
+      }catch(error){
+        live.textContent=error==="full"?"This form has 100 responses. Delete one to make room.":"Could not access responses. Check browser storage. The form has not been cleared."
+      }finally{pending=false;controls.forEach(x=>x.disabled=false)}
+    }
+    if(summary){
+      const fields=Array.from(root.querySelectorAll(".rows > strong,.answer"),x=>x.textContent)
+      button(panel,store?"Save response on this device":"Add temporary response","addResponse",()=>{
+        if(!store||confirm("Save this response unencrypted in this browser?"))change("add",{time:Date.now(),fields})
+      })
+    }
+    button(panel,"View responses","viewResponses",()=>change("list"))
+  }
+}
+
+function runLocalFlow(project,draft=null,records=null){
   let checkpoint=null,storageFailed=false
   if(draft)try{checkpoint=draft.get()}catch{storageFailed=true;draft=null}
   const root=document.getElementById("app"),live=document.getElementById("status")
@@ -595,6 +679,7 @@ function runLocalFlow(project,draft=null){
       }
       button(actions,s.action,"primary",()=>{answers.length=0;at=0;render()})
     }
+    if(records)records({root,live,summary:s.layout==="success",add,button,reset:()=>{answers.length=0;at=0;render()}})
     if(draft){
       const panel=add(root,"div","","draft")
       add(panel,"p","Save unencrypted answers in this browser only. Anyone with access to this browser profile or site may read them. Avoid shared devices and sensitive information.")
@@ -807,6 +892,12 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
     files["rules.js"]=flowField.toString()+"\n"
     const allowDraft=!temporary&&/^Local workflow\. Save: device\./i.test(design.direction)
     files["app.js"]=allowDraft?workflowDraft.toString()+"\n"+runLocalFlow.toString()+'\nconst project=JSON.parse(document.getElementById("design-data").textContent)\nrunLocalFlow(project,workflowDraft(project))\n':runLocalFlow.toString()+'\nrunLocalFlow(JSON.parse(document.getElementById("design-data").textContent))\n'
+    if(/^Local workflow\. Save: responses\./i.test(design.direction)){
+      files["app.js"]=[temporary?"":responseDatabase.toString(),responsePanel.toString(),runLocalFlow.toString(),
+        'const project=JSON.parse(document.getElementById("design-data").textContent)',
+        'runLocalFlow(project,null,responsePanel('+(temporary?'null':'responseDatabase(project)')+'))',''].join("\n")
+      files["style.css"]+=".responses{margin-top:16px;border-top:1px solid #ccd}.responses button{margin:6px 6px 0 0}.responses summary{cursor:pointer}.responses .rows{max-height:45vh;overflow:auto}"
+    }
     files["style.css"]+='[aria-pressed="true"]{border:2px solid var(--accent);color:var(--accent)}[aria-invalid="true"]{border:2px solid #a32b31}.rows>*{min-width:0}.answer{margin:0 0 8px}'
   }
   if(plan.kind==="cart"){

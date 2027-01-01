@@ -477,13 +477,14 @@
     const event=/^event /i.test(head[1])
     if(!clauses.length&&event)return {...parseLocalFlow("App: "+brand+"\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
     const lines=[],choices=[],fields=new Set()
-    let device=false,forms=0
+    let device=false,records=false,forms=0
     const unsupported=/\b(?:payments?|checkout|pay|upi|login|sign in|passwords?|authentication|oauth|cloud|database|supabase|backend|api|emails? notifications?|notifications?|send|sms|otp|upload|download|optional|reminders?|sync|dashboard|availability|calendar|stripe|refunds?|admin|accounts?)\b/i
     if(unsupported.test(brand)||/\b(?:with|and|using|that|where)\b/i.test(brand))return issue("This local preview supports choices and forms only. Keep account and service requirements in your brief for AI planning.")
     const split=(s,options)=>s.replace(/,\s*(?:and|or)\s+/gi,",").split(options?/\s*,\s*|\s+(?:and|or)\s+/i:/\s*,\s*|\s+and\s+/i).map(x=>x.trim())
     for(let clause of clauses){
       const options=clause.match(/^(.+?) options?$/i)
       if(options&&!/^(?:choose|pick|select) /i.test(clause))clause="Choose between "+options[1]
+      if(/^(?:save|store|keep) (?:all |completed |multiple )?(?:responses|entries|submissions|registrations) (?:locally|on (?:this |the )?device|in (?:a )?local database)$/i.test(clause)){records=true;continue}
       if(/^(?:(?:save|store)(?: (?:a |the )?drafts?)? (?:locally|on (?:this |the )?device)|allow (?:local )?pause and resume)$/i.test(clause)){device=true;continue}
       if(/^(?:show|add|include)(?: a| the)?(?: final| editable)? summary(?: screen)?$/i.test(clause))continue
       if(unsupported.test(clause))return issue("This request includes a feature outside the local form builder. Online services, payments and accounts need separate implementation. No partial app was created.")
@@ -524,9 +525,10 @@
         lines.push("Form "+(++forms===1?"Details":"Details "+forms)+condition+": "+group.join(", "))
       }
     }
+    if(records&&device)return issue("Choose one storage mode for this form. Keep completed responses or allow one paused draft.")
     if(!forms)return issue("What should the form collect? Try “Collect name, email and phone.”")
     if(lines.length>7)return issue("The local builder supports up to seven steps plus a summary.")
-    const parsed=parseLocalFlow(["App: "+brand,...device?["Save: device"]:[],...lines].join("\n"))
+    const parsed=parseLocalFlow(["App: "+brand,...records?["Save: responses"]:device?["Save: device"]:[],...lines].join("\n"))
     return {...parsed,plain:true}
   }
   function flowOutline(design){
@@ -537,7 +539,7 @@
     return [fields.length?"All fields are required.":"",
       fields.some(f=>f.type==="email")?"Email format is checked.":"",
       fields.some(f=>f.type==="number")?"Number fields are checked.":"",
-      design.direction.includes("Save: device.")?"The exported app keeps one unencrypted draft in this browser when you choose Save and pause. Preview data is temporary.":"Answers clear on reload.",
+      design.direction.includes("Save: responses.")?"The export can store 100 unencrypted responses in this browser. Preview records are temporary.":design.direction.includes("Save: device.")?"The exported app keeps one unencrypted draft in this browser when you choose Save and pause. Preview data is temporary.":"Answers clear on reload.",
       "Nothing is submitted."].filter(Boolean).join(" ")
   }
   el("previewAdvice").onclick=()=>{
@@ -626,7 +628,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=2"
+    frame.src="./chat-preview.html?v=3"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){

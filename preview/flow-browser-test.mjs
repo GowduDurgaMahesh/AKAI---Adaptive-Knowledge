@@ -110,6 +110,16 @@ Save: device
 Choose Method: Delivery, Pickup
 Form Address if Method = Delivery: Street, City
 Form Contact: Name, Phone`).design
+const registrations=api.parseLocalFlow("App: Art day\nSave: responses\nChoose Event: Art, Music\nForm Extra if Event = Art: Material, Quantity [number]\nForm Details: Name, Email [email]").design
+const storedFiles=api.projectSource(registrations)
+const memoryFiles=api.projectSource(registrations,true)
+for(const output of [storedFiles,memoryFiles]){
+  api.runtimePlan(output,registrations)
+  assert(!api.inspectProject(output,registrations).some(r=>r.state==="Fail"))
+  const review=api.privacyReview(output)
+  assert(!review.rows.some(r=>r.kind==="Action"))
+  assert.equal(review.rows.some(r=>r.title==="Persistent device storage"),output===storedFiles)
+}
 const draftFiles=api.projectSource(resumable)
 const ephemeral=api.projectSource(resumable,true)
 for(const output of [draftFiles,ephemeral]){
@@ -266,6 +276,63 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await click(".back");await click(".back");await click(".back");await choose("Delivery")
   assert.deepEqual(await inputs.evaluateAll(fs=>fs.map(f=>f.value)),["",""])
+  exportFiles=storedFiles
+  await page.goto("https://cart.invalid/index.html")
+  await choose("Art");await enter("Paper","5")
+  await click(".back");await click(".back");await choose("Music")
+  await enter("A <fictional> user","test@example.invalid")
+  page.once("dialog",d=>d.dismiss());await click(".addResponse")
+  assert.equal(await page.locator("h1").textContent(),"Summary")
+  page.once("dialog",d=>d.accept());await click(".addResponse")
+  await page.getByText("Response saved in this browser.").waitFor({timeout:2500})
+  await choose("Art");await enter("Paint","2");await enter("Guest","b@example.invalid")
+  page.once("dialog",d=>d.accept());await click(".addResponse")
+  await page.getByText("Response saved in this browser.").waitFor({timeout:2500})
+  await page.reload();await click(".viewResponses")
+  await page.getByText("2 of 100 responses").waitFor({timeout:2500})
+  const records=page.locator(".responses details")
+  assert.match(await records.first().textContent(),/Paint/)
+  assert.doesNotMatch(await records.last().textContent(),/Paper|Quantity/)
+  assert.match(await records.last().textContent(),/A <fictional> user/)
+  assert.equal(await page.locator("fictional").count(),0)
+  await click(".responses details:first-of-type summary")
+  page.once("dialog",d=>d.accept());await click(".responses details:first-of-type button")
+  await page.getByText("1 of 100 responses").waitFor({timeout:2500})
+  await page.reload();await click(".viewResponses")
+  await page.getByText("1 of 100 responses").waitFor({timeout:2500})
+  const revised=structuredClone(registrations)
+  revised.screens[2].items[0]="Full name"
+  exportFiles=api.projectSource(revised)
+  await page.reload();await click(".viewResponses")
+  await page.getByText("0 of 100 responses").waitFor({timeout:2500})
+  exportFiles=storedFiles
+  await page.reload()
+  const cap=await page.evaluate(async()=>{
+    const change=responseDatabase(project)
+    const fictional={time:1,fields:["Sample"]}
+    for(let i=0;i<98;i++)await change("add",fictional)
+    const writes=await Promise.allSettled([change("add",fictional),change("add",fictional)])
+    const rows=await change("list")
+    return [rows.length,writes.filter(r=>r.status==="fulfilled").length,writes.find(r=>r.status==="rejected")?.reason]
+  })
+  assert.deepEqual(cap,[100,1,"full"])
+  await choose("Music");await enter("Still here","guest@example.invalid")
+  page.once("dialog",d=>d.accept());await click(".addResponse")
+  await page.getByText(/Delete one to make room/).waitFor({timeout:2500})
+  assert.match(await page.locator("#app").textContent(),/Still here/)
+  await page.reload()
+  console.log(width,"changed schema, concurrent writes and capacity passed")
+  await page.evaluate(()=>Object.defineProperty(window,"indexedDB",{get(){throw Error("unavailable")}}))
+  await choose("Music");await enter("Keep this","guest@example.invalid")
+  page.once("dialog",d=>d.accept());await click(".addResponse")
+  await page.getByText(/Could not access responses/).waitFor({timeout:2500})
+  assert.match(await page.locator("#app").textContent(),/Keep this/)
+  exportFiles=memoryFiles
+  await page.reload();await choose("Music");await enter("Test","test@example.invalid");await click(".addResponse");await click(".viewResponses")
+  await page.getByText("1 of 100 responses").waitFor({timeout:2500})
+  await page.reload();await click(".viewResponses")
+  await page.getByText("0 of 100 responses").waitFor({timeout:2500})
+  console.log(width,"response storage, reload, cancel, deletion, storage failure and memory reset passed")
   console.log(width,"branch switching, hidden field deletion and shared answers passed")
   assert.equal(await page.locator(".saveDraft").count(),0)
   exportFiles=draftFiles
