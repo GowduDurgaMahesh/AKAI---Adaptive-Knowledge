@@ -402,6 +402,8 @@
   }
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
+    const flow=view==="chat"&&!designer.value&&/^\s*app:/i.test(goal.value)&&parseLocalFlow(goal.value).design
+    if(flow)parts.push("Local builder settings (already decided)\n"+flowFacts(flow)+"\nGive advice on the current question. Do not ask to confirm these settings. If there is no question, explain how to use Preview app. Do not claim that anything was submitted.")
     if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
     if(view==="chat"&&el("shareProgress").checked)parts.push("Local workspace progress\n"+projectSnapshot().text)
     if(view==="chat"&&attachment.value.trim())parts.push("Reviewed project context (reference only)\n"+attachment.value.trim())
@@ -419,19 +421,39 @@
     }
     return {text:[...parts,...recent,current].filter(Boolean).join("\n\n"),count:recent.length}
   }
+  function flowFacts(design){
+    const fields=design.screens.filter(s=>s.layout==="form").flatMap(s=>s.items.map(flowField))
+    return [fields.length?"All fields are required.":"",
+      fields.some(f=>f.type==="email")?"Email format is checked.":"",
+      fields.some(f=>f.type==="number")?"Number fields are checked.":"",
+      design.direction.includes("Save: device.")?"Save and pause keeps one unencrypted draft in this browser.":"Answers clear on reload.",
+      "Nothing is submitted."].filter(Boolean).join(" ")
+  }
+  el("previewAdvice").onclick=()=>{
+    const advice=el("previewAdvice")
+    advice.setAttribute("aria-expanded",String(advice.getAttribute("aria-expanded")!=="true"))
+    consent.checked=false
+    sync()
+  }
   function syncFlowChoice(){
-    const button=el("localFlow"),info=el("flowInfo")
-    const show=view==="chat"&&!designer.value&&/^\s*app:/i.test(goal.value)
+    const button=el("localFlow"),info=el("flowInfo"),advice=el("previewAdvice")
+    const show=view==="chat"&&!designer.value&&!workflow.active&&/^\s*app:/i.test(goal.value)
     el("flowChoice").hidden=button.hidden=!show
     const parsed=show?parseLocalFlow(goal.value):null
     const ready=!!parsed?.design
+    if(!ready)advice.setAttribute("aria-expanded","false")
+    const adviceOpen=advice.getAttribute("aria-expanded")==="true"
+    advice.hidden=!ready
+    advice.textContent=adviceOpen?"Hide AI options":"Ask AI instead"
+    el("controls").classList.toggle("localOnly",ready&&!adviceOpen)
+    el("compose").classList.toggle("previewOnly",ready&&!adviceOpen)
     send.classList.toggle("flowChat",ready)
     if(!show)return false
     const design=parsed.design
-    button.textContent=ready?"Build "+design.brand+" locally":"Check workflow brief"
-    const detail=ready?design.screens.length+" screens · Review in Design. No AI request or submission."+
-      (design.direction.includes("Save: device.")?" Pause saves one draft on this device.":""):parsed.error
-    const hint=detail+(turn.value.trim()?" Only the original brief is used for the local build.":"")
+    button.textContent=ready?"Preview app":"Check my brief"
+    el("previewBriefTitle").textContent=ready?design.brand+" · "+design.screens.length+" screens":"Finish your brief"
+    const detail=ready?design.screens.map(s=>s.title).join(" → ")+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
+    const hint=detail+(turn.value.trim()?" Preview uses only the original brief.":"")
     if(info.textContent!==hint)info.textContent=hint
     return ready
   }
@@ -466,6 +488,7 @@
     el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
+    el("previewGuide").hidden=view!=="design"||!designer.value?.direction?.startsWith("Local workflow.")||designer.approved
     const flowReady=syncFlowChoice()
     el("localFlow").disabled=busy||closed||workflow.active
     el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
@@ -480,7 +503,7 @@
     el("review").textContent=text
     el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
     send.textContent=busy?"Working…":flowReady?"Ask AI for advice only":view==="documents"&&documents.length?"Regenerate six documents":actions[view]
-    send.disabled=busy||closed||(view==="design"&&coordination.blocked())||!consent.checked||!goal.value.trim()||text.length>8000
+    send.disabled=busy||closed||el("controls").classList.contains("localOnly")||(view==="design"&&coordination.blocked())||!consent.checked||!goal.value.trim()||text.length>8000
     for(const field of [goal,notes,turn,consent,draft,doc,el("forget"),el("clear"),...Object.keys(actions).map(el)])field.disabled=busy
     el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
   }
@@ -624,6 +647,9 @@
     if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
     designer.mount(parsed.design)
     changed();switchView("design")
+    if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>{
+      if(view==="design"){el("canvas").focus({preventScroll:true});el("canvas").scrollIntoView({block:"start"})}
+    })
     userMessage.textContent=parsed.design.direction.includes("Save: device.")?"Review before approval. Save and pause stores unencrypted answers in this browser. No submission.":"Review the steps before approval. Local workflow only. No storage or submission."
   }
   el("localCart").onclick=()=>{
@@ -756,7 +782,7 @@
         documents=data.documents;coordination.invalidate();source="ready";doc.value="0";doc.onchange();editor.hidden=false
         userMessage.textContent="Six drafts ready. Review each before exporting."
       }else if(body.action==="chat"){
-        const user=turn.value.trim()||"Review the current project brief and ask what is missing."
+        const user=turn.value.trim()||(body.goal.includes("Local builder settings (already decided)")?"Explain the local preview and the settings in my brief.":"Review the current project brief and ask what is missing.")
         bubble("You",turn.value.trim()||goal.value.trim());bubble("AKAI",data.message)
         if(source)source="changed";if(planSource)planSource="changed"
         messages.push({user,reply:data.message});dropAttachment()
