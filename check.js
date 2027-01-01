@@ -419,6 +419,22 @@
     }
     return {text:[...parts,...recent,current].filter(Boolean).join("\n\n"),count:recent.length}
   }
+  function syncFlowChoice(){
+    const button=el("localFlow"),info=el("flowInfo")
+    const show=view==="chat"&&!designer.value&&/^\s*app:/i.test(goal.value)
+    el("flowChoice").hidden=button.hidden=!show
+    const parsed=show?parseLocalFlow(goal.value):null
+    const ready=!!parsed?.design
+    send.classList.toggle("flowChat",ready)
+    if(!show)return false
+    const design=parsed.design
+    button.textContent=ready?"Build "+design.brand+" locally":"Check workflow brief"
+    const detail=ready?design.screens.length+" screens · Review in Design. No AI request or submission."+
+      (design.direction.includes("Save: device.")?" Pause saves one draft on this device.":""):parsed.error
+    const hint=detail+(turn.value.trim()?" Only the original brief is used for the local build.":"")
+    if(info.textContent!==hint)info.textContent=hint
+    return ready
+  }
   function sync(){
     if(!el("projectBox").hidden)paintProject()
     el("shareRow").hidden=view!=="chat"||!(documents.length||designer.value||answer.textContent||taskBoard.state()?.length)
@@ -450,7 +466,7 @@
     el("localRules").hidden=view!=="chat"||!(/\b(?:inputs?|ask for|start|infer|calculate)\b/i.test(goal.value)&&/\b(?:test|expect|gives)\b/i.test(goal.value))
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
-    el("localFlow").hidden=view!=="chat"||!!designer.value||!/^\s*app:/i.test(goal.value)
+    const flowReady=syncFlowChoice()
     el("localFlow").disabled=busy||closed||workflow.active
     el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
     if(!el("localCart").hidden){
@@ -463,7 +479,7 @@
     el("pending").hidden=view==="chat"||!turn.value.trim()
     el("review").textContent=text
     el("summary").textContent="Review outgoing text · "+count+" of "+messages.length+" prior exchanges"
-    send.textContent=busy?"Working…":view==="documents"&&documents.length?"Regenerate six documents":actions[view]
+    send.textContent=busy?"Working…":flowReady?"Ask AI for advice only":view==="documents"&&documents.length?"Regenerate six documents":actions[view]
     send.disabled=busy||closed||(view==="design"&&coordination.blocked())||!consent.checked||!goal.value.trim()||text.length>8000
     for(const field of [goal,notes,turn,consent,draft,doc,el("forget"),el("clear"),...Object.keys(actions).map(el)])field.disabled=busy
     el("download").disabled=busy||documents.length!==6||documents.some(d=>!d.trim())
@@ -660,7 +676,18 @@
   function bubble(who,text){
     const item=document.createElement("div"),title=document.createElement("b")
     item.className=who==="You"?"bubble mine":"bubble"
-    title.textContent=who;item.append(title,text)
+    title.textContent=who;item.append(title)
+    if(who!=="AKAI"||text.includes("`"))item.append(text)
+    else{
+      let offset=0
+      for(const match of text.matchAll(/\*\*([^*\r\n]{1,120})\*\*/g)){
+        const strong=document.createElement("strong")
+        strong.textContent=match[1]
+        item.append(text.slice(offset,match.index),strong)
+        offset=match.index+match[0].length
+      }
+      item.append(text.slice(offset))
+    }
     const copy=document.createElement("button")
     copy.textContent="Copy";copy.className="copyText"
     copy.onclick=async()=>{

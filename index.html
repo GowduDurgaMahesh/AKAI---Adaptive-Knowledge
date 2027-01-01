@@ -556,6 +556,12 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #logicPanel pre,#logicPreview{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
 #logicPanel input:not([type=checkbox]),#logicPanel output{display:block;width:100%;max-width:100%;padding:10px;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px}
 #logicPanel .stack{min-width:0;overflow-wrap:anywhere}
+#flowChoice{display:grid;gap:6px;margin:10px 0;text-align:center;overflow-wrap:anywhere}
+#flowChoice[hidden]{display:none}
+#flowChoice button{min-height:44px;white-space:normal}
+#studio.chatting #desk #send.flowChat{position:static;width:100%;height:auto;min-height:44px;font-size:14px;border-radius:24px;padding:10px}
+#studio.chatting #desk #send.flowChat:after{display:none}
+#studio.chatting #desk:has(#send.flowChat) #compose{padding-inline:20px}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -871,12 +877,15 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
 <button id="localProgress" hidden>Answer from project · Local</button>
 <button id="localRules" hidden>Build from examples · Local</button>
-<button id="localFlow" hidden>Build workflow · No AI request</button>
 <button id="localCart" hidden>Try sample cart · No AI request</button>
 <button id="localGame" hidden>Build local Ludo · No AI request</button>
 <div id="history" role="log" aria-label="Conversation"></div>
 <div id="quick" role="group" aria-label="Project shortcuts">
 <button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
+</div>
+<div id="flowChoice" hidden>
+<button type="button" class="primary" id="localFlow" aria-describedby="flowInfo" hidden>Build locally</button>
+<small id="flowInfo" role="status"></small>
 </div>
 <div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
@@ -1436,4 +1445,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=52"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=53"></script><script src="./chat-shell.js?v=4"></script></body></html>
