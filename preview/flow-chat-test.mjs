@@ -31,16 +31,31 @@ try{
       function changed(){consent.checked=false;render()}
       function switchView(v){view=window.mode=v;el("designPane").hidden=el("canvas").hidden=false}
       const sync=render,notes={value:""},attachment={value:""},selectedNotes=()=>[],messages=[]
-      ${section("  function context()","  function flowFacts(")}
+      ${section("  let activeChat=","  function flowFacts(")}
       ${section("  function flowFacts(","  function sync(){")}
       function render(){
-        const flowReady=syncFlowChoice(),text=goal.value
+        replyControls()
+        const flowReady=syncFlowChoice(),text=context().text
+        el("review").textContent=text
+        goal.disabled=turn.disabled=consent.disabled=busy
         ${section('    send.textContent=busy?', '    for(const field of [goal,notes,turn,consent')}
       }
-      goal.oninput=turn.oninput=changed
+      goal.oninput=turn.oninput=()=>{retrying=false;changed()}
       consent.onchange=render
       ${section('  el("localFlow").onclick=', '  el("localCart").onclick=')}
-      ${section('  function bubble(', '  async function ask(')}
+      const expire=()=>false,reviewBrief={clear(){}},acquisition={clear(){}},gaps={render(){}},facts=[],headers={}
+      let source="",planSource=""
+      coordination.selection=()=>null;coordination.receipt=()=>{}
+      function discard(){}
+      function dropAttachment(){attachment.value=""}
+      window.calls=[]
+      window.fetch=async(url,options)=>{
+        calls.push(JSON.parse(options.body))
+        if(window.abortTest)return new Promise((resolve,reject)=>options.signal.addEventListener("abort",()=>reject(options.signal.reason)))
+        if(window.delay)return new Promise(resolve=>{window.late=()=>resolve({ok:true,json:async()=>({message:"Too late"})});window.signal=options.signal})
+        return {ok:true,json:async()=>({message:"Answer "+calls.length})}
+      }
+      ${section('  function bubble(', '  memory=createMemory(')}
     `})
     page.setDefaultTimeout(3000)
     await page.addScriptTag({content:read("chat-shell.js")})
@@ -101,6 +116,49 @@ try{
     assert.equal(await page.evaluate(()=>window.mode),"design")
     assert(await build.isHidden())
     assert(!(await page.isChecked("#consent")))
+    await page.evaluate(()=>{
+      view="chat";designer.value=null;historyBox.replaceChildren()
+      turn.value="";goal.value="Plan a fictional library";attachment.value="Temporary excerpt";changed()
+    })
+    const submit=async()=>{await page.check("#consent");await send.click()}
+    await submit()
+    const retry=page.locator("[data-retry]")
+    await retry.click()
+    assert.equal(await page.evaluate(()=>calls.length),1)
+    assert(await send.isDisabled())
+    assert.doesNotMatch(await page.innerText("#review"),/Answer 1|Temporary excerpt/)
+    await page.click("#replyCancel")
+    assert(await page.locator("#replyState").isHidden())
+    await page.fill("#turn","Add a reading list")
+    await retry.click()
+    assert.equal(await page.inputValue("#turn"),"Add a reading list")
+    await submit()
+    await retry.click()
+    assert.match(await page.innerText("#review"),/Answer 1/)
+    assert.doesNotMatch(await page.innerText("#review"),/Answer 2/)
+    await submit()
+    assert.equal(await page.evaluate(()=>messages.length),2)
+    assert.equal(await page.evaluate(()=>calls[2].goal),await page.evaluate(()=>calls[1].goal))
+    assert.equal(await page.locator("[data-retry]").count(),1)
+    await page.fill("#turn","Keep my draft")
+    await page.evaluate(()=>window.delay=true)
+    await submit()
+    await page.getByRole("button",{name:"Stop",exact:true}).click()
+    assert(await page.evaluate(()=>window.signal.aborted))
+    await page.evaluate(()=>window.late())
+    await page.locator("#replyState").waitFor({state:"hidden"})
+    assert.equal(await page.inputValue("#turn"),"Keep my draft")
+    assert.equal(await page.evaluate(()=>calls.length),4)
+    assert(!(await page.isChecked("#consent")))
+    assert.doesNotMatch(await page.innerText("#history"),/Too late/)
+    console.log(width,"retry review, temporary context removal, stop and late response passed")
+    await page.evaluate(()=>window.abortTest=true)
+    await submit()
+    await page.click("#replyCancel")
+    await page.locator("#replyState").waitFor({state:"hidden"})
+    assert.match(await page.textContent("#message"),/Stopped waiting/)
+    assert.equal(await page.evaluate(()=>calls.length),5)
+    assert.equal(await page.inputValue("#turn"),"Keep my draft")
     assert.deepEqual(requests,[])
     assert.deepEqual(errors,[])
     console.log(width,"local build, AI consent, layout and reply formatting passed")

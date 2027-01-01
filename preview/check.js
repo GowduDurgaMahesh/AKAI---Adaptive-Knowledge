@@ -405,6 +405,41 @@
   function selectedNotes(){
     return facts.filter(f=>f.box.checked).map(f=>f.text)
   }
+  let activeChat=null,retrying=false
+  function replyControls(){
+    const pending=!!activeChat
+    el("replyState").hidden=!pending&&!retrying
+    el("replyLabel").textContent=pending?"Waiting for AKAI…":"New answer using the current brief. Review what will be sent."
+    el("replyCancel").textContent=pending?"Stop":"Cancel"
+    const retry=historyBox.querySelector("[data-retry]")
+    if(retry)retry.disabled=busy||closed||workflow.active||retrying
+  }
+  el("replyCancel").onclick=()=>{
+    if(activeChat){
+      activeChat.abort()
+      userMessage.textContent="Stopped waiting. The provider may still process the sent request."
+    }else if(retrying){
+      retrying=false;changed()
+      userMessage.textContent="Retry cancelled. Nothing sent."
+    }
+  }
+  function offerRetry(){
+    historyBox.querySelector("[data-retry]")?.remove()
+    const button=document.createElement("button")
+    button.dataset.retry="";button.className="copyText";button.textContent="Try again"
+    button.onclick=()=>{
+      if(busy||closed||workflow.active||view!=="chat"||!messages.length)return
+      if(turn.value.trim()){userMessage.textContent="Keep or clear your unsent message first.";turn.focus();return}
+      retrying=true
+      if(!el("previewAdvice").hidden)el("previewAdvice").setAttribute("aria-expanded","true")
+      changed()
+      el("review").parentElement.open=true
+      el("summary").focus()
+      userMessage.textContent="Review the current context and consent before sending. Previous attachments are not restored."
+    }
+    historyBox.lastElementChild.append(button)
+    historyBox.scrollTop=historyBox.scrollHeight
+  }
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
     const flow=view==="chat"&&!designer.value&&chatFlow(goal.value)?.design
@@ -415,10 +450,12 @@
     const refs=selectedNotes()
     if(refs.length)parts.push("Reviewed sources\n"+refs.join("\n"))
     let room=8000-parts.join("\n\n").length-2
-    const current=view==="chat"&&turn.value.trim()?"New message\n"+turn.value.trim():""
+    const redo=view==="chat"&&retrying&&messages.length
+    const prompt=redo?messages.at(-1).prompt:turn.value.trim()
+    const current=view==="chat"&&prompt?"New message\n"+prompt:""
     room-=current.length+2
     const recent=[]
-    for(const m of messages.slice(-4).reverse()){
+    for(const m of (redo?messages.slice(-5,-1):messages.slice(-4)).reverse()){
       const pair="User\n"+m.user+"\nAKAI\n"+m.reply
       if(pair.length+2>room)break
       recent.unshift(pair)
@@ -503,6 +540,7 @@
     el("localRules").disabled=busy||closed||workflow.active
     el("localGame").hidden=view!=="chat"||!!designer.value||!(/\bludo\b/i.test(goal.value))
     el("previewGuide").hidden=view!=="design"||!designer.value?.direction?.startsWith("Local workflow.")||designer.approved
+    replyControls()
     const flowReady=syncFlowChoice()
     el("localFlow").disabled=busy||closed||workflow.active
     el("localCart").hidden=view!=="chat"||!!designer.value||!/\bcart\b/i.test(goal.value)
@@ -532,6 +570,7 @@
     acquisition.expire();gaps.closeMemory()
     solo.invalidate()
     if(mode!=="chat"){panels();dropAttachment()}
+    if(mode!=="chat")retrying=false
     view=mode
     if(view==="design")showGuide()
     el("deliveryPane").hidden=mode!=="delivery"
@@ -562,6 +601,7 @@
   el("research").onclick=()=>switchView("research")
   for(const name of Object.keys(actions))el(name).onclick=()=>switchView(name)
   for(const field of [goal,turn,notes])field.oninput=()=>{
+    if(field===goal||field===turn)retrying=false
     if(field===goal){
       dropAttachment();acquisition.clear();taskBoard.changed();solo.invalidate()
       if(documents.length)coordination.invalidate()
@@ -599,6 +639,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
+    retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
@@ -777,12 +818,18 @@
       else if(selected&&selected.id!=="nvidia/nemotron-3.5-lightning:free")body={...body,approvedModel:selected.id}
     }
     const used=guided||body.action==="code"?[]:facts.filter(f=>f.box.checked)
+    const chat=body.action==="chat"&&!guided?new AbortController():null
+    const redo=chat&&retrying
+    const prompt=redo?messages.at(-1).prompt:turn.value.trim()
+    if(chat)activeChat=chat
     busy=true;sync()
+    if(chat)el("replyState").scrollIntoView({block:"nearest"})
+    const timeout=chat?setTimeout(()=>chat.abort(new DOMException("Timeout","TimeoutError")),85000):null
     userMessage.textContent=body.action==="catalog"?"Reading public prices without a model key…":body.action==="quota"?"Checking model prices and free quota…":body.action==="research"?"Checking official sources…":body.action==="session"?"Verifying invitation…":"Checking free access and preparing a response…"
     try{
-      const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:AbortSignal.timeout(85000)})
+      const res=await fetch(origin+"/functions/v1/coordinator",{method:"POST",headers,redirect:"error",cache:"no-store",body:JSON.stringify(body),signal:chat?.signal??AbortSignal.timeout(85000)})
       const data=await res.json()
-      if(closed)return
+      if(closed||chat?.signal.aborted)return
       if(body.action==="catalog")coordination.catalogResult(data)
       if(body.action==="quota")coordination.quotaResult(data)
       if(!res.ok){
@@ -825,10 +872,15 @@
         documents=data.documents;coordination.invalidate();source="ready";doc.value="0";doc.onchange();editor.hidden=false
         userMessage.textContent="Six drafts ready. Review each before exporting."
       }else if(body.action==="chat"){
-        const user=turn.value.trim()||(body.goal.includes("Local builder settings (already decided)")?"Explain the local preview and the settings in my brief.":"Review the current project brief and ask what is missing.")
-        bubble("You",turn.value.trim()||goal.value.trim());bubble("AKAI",data.message)
+        if(!data.message.trim())throw Error()
+        const user=prompt||(body.goal.includes("Local builder settings (already decided)")?"Explain the local preview and the settings in my brief.":"Review the current project brief and ask what is missing.")
+        if(!redo)bubble("You",prompt||goal.value.trim())
+        bubble("AKAI",data.message)
+        if(redo)historyBox.lastElementChild.querySelector("b").textContent="AKAI · New answer"
         if(source)source="changed";if(planSource)planSource="changed"
-        messages.push({user,reply:data.message});dropAttachment()
+        if(redo)messages.pop()
+        messages.push({user,prompt,reply:data.message})
+        retrying=false;offerRetry();dropAttachment()
         turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
       }else{
         answer.textContent=data.message;answer.hidden=false;planSource="ready"
@@ -840,7 +892,13 @@
       }
       return true
     }catch{if(body.action==="catalog")coordination.catalogResult({});if(body.action==="quota")coordination.quotaResult({});if(!closed)userMessage.textContent="Response unconfirmed. No automatic retry."}
-    finally{busy=false;changed()}
+    finally{
+      if(chat){
+        clearTimeout(timeout);activeChat=null
+        if(!closed&&!studio.hidden&&chat.signal.aborted)userMessage.textContent=chat.signal.reason?.name==="TimeoutError"?"Reply timed out. No automatic retry.":"Stopped waiting. The provider may still process the sent request."
+      }
+      busy=false;changed()
+    }
   }
   send.onclick=()=>{
     if(workflow.active||expire()||!Object.hasOwn(actions,view)||send.disabled||busy||closed||!consent.checked||!goal.value.trim())return
