@@ -116,7 +116,7 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
     working=true
     try{
       const plain=encoder.encode(JSON.stringify(next))
-      if(next.length>20||plain.length>1048576){status.textContent="History is full (20 copies or 1 MiB). Delete a copy before saving.";return}
+      if(next.length>20||plain.length>1048576){status.textContent="History is full (20 chats or 1 MiB). Delete a copy before saving.";return}
       const iv=crypto.getRandomValues(new Uint8Array(12))
       const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad},key,plain)
       const value=JSON.stringify({v:1,salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(encrypted))})
@@ -136,13 +136,6 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       })
     }catch{if(current(id))status.textContent="Could not update browser storage. Check available space."}
     finally{if(id===generation)working=false}
-  }
-  el("saveConversation").onclick=()=>{
-    if(working||!key||!allowed())return
-    const entry=snapshot()
-    if(!valid(entry)){status.textContent="Enter a brief first. Up to 200 exchanges fit in a copy.";return}
-    if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(entry))){status.textContent="Remove the private revision key before saving.";return}
-    return write([entry,...entries],"Saved in this browser.")
   }
   close.newChat=()=>{linked=null;if(key)signal("Auto-save on")}
   close.auto=async()=>{
