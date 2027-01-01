@@ -467,7 +467,7 @@
     if(/^\s*app:/i.test(raw))return parseLocalFlow(raw)
     if(raw.length>2000)return null
     const request=raw.trim().replace(/[.!?]+$/,"").replace(/^(?:please )?(?:(?:can|could) you )?(?:(?:build|create|make|design)(?: me)? |i (?:want|need) )?(?:(?:a|an|the) )?(?:simple |small )?/i,"")
-    const clauses=request.split(/(?:[.;\n]+|,?\s+(?:and )?then\s+|,?\s+and\s+(?=(?:collect|enter|ask for|show|save|let users|allow users|choose|add a summary)\b))/i).map(x=>x.trim()).filter(Boolean)
+    const clauses=request.split(/(?:[.;\n]+|,?\s+(?:and )?then\s+|,?\s+and\s+(?=(?:collect|enter|ask for|show|save|sync|store|let users|allow users|choose|add a summary)\b))/i).map(x=>x.trim()).filter(Boolean)
     const head=clauses.shift()?.match(/^((?:(?:event|workshop|club|student|course|class|conference|volunteer) )?(?:registration|sign[ -]?up)|(?:appointment |ticket |room |table )?booking|(?:customer |student |course )?feedback|contact(?: us)?|survey|(?:student |job )?application|rsvp|form)(?: (?:app(?:lication)?|form|page))?(?: (?:called|named) ([a-z0-9][a-z0-9 '-]{0,39}?))?(?: (?:with|that collects|to collect|where users can) (.+))?$/i)
     if(!head)return null
     const issue=error=>({error,plain:true})
@@ -477,13 +477,14 @@
     const event=/^event /i.test(head[1])
     if(!clauses.length&&event)return {...parseLocalFlow("App: "+brand+"\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
     const lines=[],choices=[],fields=new Set()
-    let device=false,records=false,forms=0
+    let device=false,records=false,cloud=false,forms=0
     const unsupported=/\b(?:payments?|checkout|pay|upi|login|sign in|passwords?|authentication|oauth|cloud|database|supabase|backend|api|emails? notifications?|notifications?|send|sms|otp|upload|download|optional|reminders?|sync|dashboard|availability|calendar|stripe|refunds?|admin|accounts?)\b/i
     if(unsupported.test(brand)||/\b(?:with|and|using|that|where)\b/i.test(brand))return issue("This local preview supports choices and forms only. Keep account and service requirements in your brief for AI planning.")
     const split=(s,options)=>s.replace(/,\s*(?:and|or)\s+/gi,",").split(options?/\s*,\s*|\s+(?:and|or)\s+/i:/\s*,\s*|\s+and\s+/i).map(x=>x.trim())
     for(let clause of clauses){
       const options=clause.match(/^(.+?) options?$/i)
       if(options&&!/^(?:choose|pick|select) /i.test(clause))clause="Choose between "+options[1]
+      if(/^(?:sync|save|store) (?:completed )?(?:responses|registrations|submissions|entries) (?:with|in|to|on) (?:supabase|the cloud)$/i.test(clause)){cloud=true;continue}
       if(/^(?:save|store|keep) (?:all |completed |multiple )?(?:responses|entries|submissions|registrations) (?:locally|on (?:this |the )?device|in (?:a )?local database)$/i.test(clause)){records=true;continue}
       if(/^(?:(?:save|store)(?: (?:a |the )?drafts?)? (?:locally|on (?:this |the )?device)|allow (?:local )?pause and resume)$/i.test(clause)){device=true;continue}
       if(/^(?:show|add|include)(?: a| the)?(?: final| editable)? summary(?: screen)?$/i.test(clause))continue
@@ -525,10 +526,12 @@
         lines.push("Form "+(++forms===1?"Details":"Details "+forms)+condition+": "+group.join(", "))
       }
     }
+    if(cloud&&(records||device))return issue("Choose Supabase or device storage. The cloud form does not upload local records.")
     if(records&&device)return issue("Choose one storage mode for this form. Keep completed responses or allow one paused draft.")
     if(!forms)return issue("What should the form collect? Try “Collect name, email and phone.”")
     if(lines.length>7)return issue("The local builder supports up to seven steps plus a summary.")
     const parsed=parseLocalFlow(["App: "+brand,...records?["Save: responses"]:device?["Save: device"]:[],...lines].join("\n"))
+    if(cloud&&parsed.design)parsed.design.direction="Local workflow. Supabase export requested. Separate invitation-only account responses."
     return {...parsed,plain:true}
   }
   function flowOutline(design){
@@ -539,7 +542,7 @@
     return [fields.length?"All fields are required.":"",
       fields.some(f=>f.type==="email")?"Email format is checked.":"",
       fields.some(f=>f.type==="number")?"Number fields are checked.":"",
-      design.direction.includes("Save: responses.")?"The export can store 100 unencrypted responses in this browser. Preview records are temporary.":design.direction.includes("Save: device.")?"The exported app keeps one unencrypted draft in this browser when you choose Save and pause. Preview data is temporary.":"Answers clear on reload.",
+      design.direction.includes("Supabase export requested.")?"Cloud setup required. After approval open Code → Cloud responses. Only the separate Supabase export syncs. This preview sends nothing.":design.direction.includes("Save: responses.")?"The export can store 100 unencrypted responses in this browser. Preview records are temporary.":design.direction.includes("Save: device.")?"The exported app keeps one unencrypted draft in this browser when you choose Save and pause. Preview data is temporary.":"Answers clear on reload.",
       "Nothing is submitted."].filter(Boolean).join(" ")
   }
   el("previewAdvice").onclick=()=>{
@@ -576,6 +579,8 @@
   function filePreviewButtons(){
     const blocked=busy||closed||workflow?.active||runtime?.running||coder.stale||!designer.approved
     const ready=!!coder.snapshot()["index.html"]?.trim()
+    el("formCloud").hidden=!designer.approved||behaviorPlan(designer.value).kind!=="workflow"
+    el("formSQL").disabled=el("formHTML").disabled=blocked||coder.pending
     el("codeFiles").disabled=blocked||!ready||coder.pending
     el("previewProposal").hidden=!coder.pending||!["index.html","style.css"].includes(coder.selected)
     el("previewProposal").disabled=blocked||(!ready&&coder.selected!=="index.html")
@@ -891,6 +896,8 @@
   }
   function forget(keepHistory=false){
     if(keepHistory)lockChats?.newChat();else lockChats?.()
+    for(const name of ["formSlug","formKey","formRef"])el(name).value=""
+    el("formExportStatus").textContent="";el("formCloud").open=false
     closeFileView();clearFrame();undoEdit=null;retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
@@ -1187,6 +1194,7 @@
     busy:()=>busy||closed||runtime.running,snapshot:()=>coder.snapshot(),handover:makeHandover})
   for(const step of steps)step.onchange=recovery.sync
   integrations=createIntegrations(el,{origin,headers,memory,designer,locked:()=>busy||closed})
+  setupCloudForm(el,designer,()=>locked()||!invited||coder.stale)
   lockChats=setupSavedChats(el,{
     owner:account?.id,
     allowed:()=>invited&&!locked()&&!studio.hidden&&view==="chat",

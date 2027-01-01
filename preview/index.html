@@ -1440,6 +1440,19 @@ node tracker-db.mjs restore 1 restored.json</pre>
 </div></details>
 <div id="codeLock"><p>Review every screen and approve your design to start coding.</p><button id="toDesign">Review design</button></div>
 <div id="workbench" class="stack" hidden>
+<details id="formCloud" class="taskCard" hidden><summary>Cloud responses · Supabase</summary>
+<div class="stack">
+<p>Export a separate app from the approved design. Each invited user can submit, refresh and delete up to 100 of their own responses. This export excludes local records, chat, notes and Code edits.</p>
+<ol><li>Use a dedicated Supabase project. Check free limits and disable public signups.</li>
+<li>Choose a new ID for each form version. Review the SQL and run it once. Create invited email accounts and add each Auth user ID as shown in the SQL.</li>
+<li>Enter the matching project reference and publishable key. Host the downloaded HTML on a trusted HTTPS origin. The regular ZIP and preview stay local.</li></ol>
+<label>Form ID<input id="formSlug" maxlength="26" placeholder="workshop_01" autocomplete="off"></label>
+<button id="formSQL">Download access SQL</button>
+<label>Project reference<input id="formRef" maxlength="20" autocomplete="off"></label>
+<label>Publishable key only<input id="formKey" maxlength="165" placeholder="sb_publishable_…" autocomplete="off"></label>
+<small>The key and form design will be public in the HTML. Never enter a secret or service role key.</small>
+<button id="formHTML">Download cloud form</button><small role="status" id="formExportStatus"></small>
+</div></details>
 <details><summary>Build a local workflow from chat</summary><p>Start a new brief with App: and a name. Add 1–7 steps with 2–4 choices or required fields each. Use a separate line for each step.</p><pre>App: Workshop
 Choose Topic: Art, Music
 Form Supplies if Topic = Art: Paper, Paint
@@ -1543,4 +1556,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=16"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=16"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./check.js?v=62"></script><script src="./chat-shell.js?v=5"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=16"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=16"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=63"></script><script src="./chat-shell.js?v=5"></script></body></html>
