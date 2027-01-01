@@ -592,6 +592,12 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 @media(max-width:480px){#starters{gap:5px}#starters button{font-size:12px;padding:8px 10px}}
 #replyState:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:18px;padding:10px 14px;margin:12px 0;font-size:14px;line-height:1.45}
 #replyCancel{flex:none;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px}
+#chatLibrary{width:min(92vw,500px);max-height:84dvh;margin:auto;padding:22px;border-radius:24px;color:var(--ink);background:var(--panel);border:1px solid var(--line);overflow:auto}
+#chatLibrary::backdrop{background:#1118}
+#chatLibrary .row{justify-content:space-between}
+#chatLibrary input{width:100%;margin-top:6px}
+.chatSnapshot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.chatSnapshot button:first-child{text-align:left;overflow-wrap:anywhere;border-radius:16px}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -769,6 +775,7 @@ node akai-providers.mjs cloudflare</pre>
 <div id="chatActions" hidden><div class="row projectBar">
 <button id="projectToggle" aria-expanded="false" aria-controls="projectBox">Project status</button>
 <button id="linksToggle" aria-expanded="false" aria-controls="linksBox">Connections</button>
+<button id="savedChats" aria-haspopup="dialog">Saved chats</button>
 <button id="findToggle" aria-expanded="false" aria-controls="findBox">Find</button>
 </div><div id="quick" role="group" aria-label="Project shortcuts">
 <button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
@@ -1485,4 +1492,17 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=56"></script><script src="./chat-shell.js?v=5"></script></body></html>
+<dialog id="chatLibrary" aria-labelledby="chatLibTitle">
+<div class="stack">
+<div class="row"><h2 id="chatLibTitle">Saved chats</h2><button id="closeChats">Close</button></div>
+<small>Encrypted copies stay in this browser. Clearing site data or losing your passphrase means losing access. Close to lock.</small>
+<form class="stack" id="chatUnlock">
+<label>Chat passphrase · 12 or more characters<input type="password" id="chatPassword" maxlength="256" autocomplete="off"></label>
+<label id="confirmRow">Repeat passphrase<input type="password" id="chatConfirm" maxlength="256" autocomplete="off"></label>
+<button class="primary" type="submit" id="unlockChats">Unlock chats</button></form>
+<div class="stack" id="chatShelf" hidden>
+<small>Each copy includes the brief and latest AI answer per exchange. Replies may quote private information. Files, local reports, attachments and unsent follow-ups stay out. Open a copy in an empty chat.</small>
+<button id="saveConversation" class="primary">Save current chat</button>
+<div id="chatCopies" class="stack"></div></div>
+<small id="chatNotice" role="status"></small>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=1"></script><script src="./check.js?v=57"></script><script src="./chat-shell.js?v=5"></script></body></html>

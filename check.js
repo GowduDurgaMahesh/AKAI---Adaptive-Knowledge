@@ -34,7 +34,7 @@
  try{
   const tokenResponse=await fetch(origin+'/auth/v1/token?grant_type=pkce',{method:'POST',headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),redirect:'error',cache:'no-store'})
   if(!tokenResponse.ok)throw Error()
-  let {access_token,provider_token}=await tokenResponse.json()
+  let {access_token,provider_token,user:account}=await tokenResponse.json()
   if(typeof provider_token!=="string")provider_token=""
   let invited=false
   async function ownedRepos(page,signal){
@@ -55,7 +55,7 @@
   const stages=["Requirements and planning","Design","Coding","Testing","Security and privacy","Deployment"]
   const actions={design:"Generate design from public brief",chat:"Send to coordinator",plan:"Generate roadmap",documents:"Draft six documents"}
   let busy=false,closed=false,view="chat",messages=[],documents=[],source="",planSource=""
-  let workflow
+  let workflow,lockChats
   const tracker=createTracker(el)
   const logic=createLogicPanel(el)
   const lookupOptions={
@@ -639,7 +639,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function forget(){
-    retrying=false;activeChat?.abort()
+    lockChats?.();retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
@@ -879,7 +879,7 @@
         if(redo)historyBox.lastElementChild.querySelector("b").textContent="AKAI · New answer"
         if(source)source="changed";if(planSource)planSource="changed"
         if(redo)messages.pop()
-        messages.push({user,prompt,reply:data.message})
+        messages.push({user,prompt,shown:prompt||goal.value.trim(),reply:data.message})
         retrying=false;offerRetry();dropAttachment()
         turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
       }else{
@@ -929,6 +929,26 @@
     busy:()=>busy||closed||runtime.running,snapshot:()=>coder.snapshot(),handover:makeHandover})
   for(const step of steps)step.onchange=recovery.sync
   integrations=createIntegrations(el,{origin,headers,memory,designer,locked:()=>busy||closed})
+  lockChats=setupSavedChats(el,{
+    owner:account?.id,
+    allowed:()=>invited&&!locked()&&!studio.hidden&&view==="chat",
+    snapshot:()=>({time:Date.now(),brief:goal.value.trim(),turns:messages.map(({user,prompt,shown,reply})=>({user,prompt,shown,reply}))}),
+    restore(entry,status){
+      if(dirty()||memory?.current){
+        status.textContent="Your work is still open. Save it first, then start a new chat. For an active project, use an empty AKAI tab."
+        return false
+      }
+      panels();dropAttachment();goal.value=entry.brief
+      messages=entry.turns.map(({user,prompt,shown,reply})=>({user,prompt,shown,reply}))
+      for(const m of messages){bubble("You",m.shown);bubble("AKAI",m.reply)}
+      if(messages.length)offerRetry()
+      goal.dispatchEvent(new Event("input",{bubbles:true}))
+      changed()
+      el("newChat").dispatchEvent(new Event("akai-ready"))
+      userMessage.textContent="Chat restored locally. Review outgoing text before continuing."
+      return true
+    }
+  })
   if(await ask({action:"session"})&&!studio.hidden){invited=true;connections.refresh();void memory.recentProjects()}else provider_token=""
  }catch{userMessage.textContent='Sign-in could not be verified. Retry from this page.';start.hidden=false}
 })()
