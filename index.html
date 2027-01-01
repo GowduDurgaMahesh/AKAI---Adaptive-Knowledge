@@ -611,6 +611,15 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #appHeading{overflow-wrap:anywhere;flex:1}
 #appFrame iframe{display:block;background:white;width:100%;height:clamp(340px,55dvh,600px);border:1px solid var(--line);border-radius:14px;margin:10px 0}
 #appNotice{display:block;margin:8px 0;line-height:1.5}
+#fileView{margin:auto;width:min(96vw,1060px);max-height:94dvh;border:1px solid var(--line);border-radius:22px;padding:14px;background:var(--panel);color:var(--ink)}
+#fileView::backdrop{background:#1119}
+#fileView .row{justify-content:space-between;gap:6px}
+#fileView button{padding:8px 12px;font-size:14px;min-height:40px}
+#viewSize[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+#viewStatus{font-size:14px;line-height:1.45;margin:10px 0}
+#viewBody iframe{display:block;margin:auto;width:100%;height:68dvh;background:white;border-radius:12px;border:1px solid var(--line)}
+#viewBody.phone iframe{max-width:390px}
+#history .codeBlock div{flex-wrap:wrap;gap:4px}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -940,7 +949,7 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div class="row"><strong id="appHeading"></strong><button id="toggleApp" aria-expanded="false" aria-controls="appFrame">Preview</button></div>
 <div id="appFrame" hidden></div>
 <small id="appNotice" role="status"></small>
-<div class="row"><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
+<div class="row"><button id="chatFiles" hidden>Preview files</button><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
 </section>
 <div id="chatEdit" hidden>
 <small id="editHint"></small>
@@ -1436,7 +1445,7 @@ Choose Topic: Art, Music
 Form Supplies if Topic = Art: Paper, Paint
 Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match one earlier choice. Design shows every step for review. The exported app skips unrelated forms and clears their answers when the choice changes.</p><p>Choose Build workflow, review the design and generate the files. Keep “Local workflow.” at the start of Direction. Fields accept text, [number] or [email]. By default answers stay in memory. To enable Save and pause, put <code>Save: device</code> on the line immediately after the app name. Drafts are unencrypted. Resume clears the saved copy. The summary sends nothing.</p></details>
 <details><summary>Supported behavior</summary><p>Screen links and forms, library loans, shopping carts and local Ludo. In a new chat, try “Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50” and choose Build cart from brief. For manual setup, enter “Shopping cart” in Direction. Link List → Detail → Success → List. Use 2–24 products such as Tea ₹15 and Coffee ₹22.50 in the list. Generated controls handle quantities, review and receipt. No payments or order transmission. For Ludo, describe two to four players and one to four pieces per player in Design. Link Start → Board → Winner → Start and use Roll die on Board. A six enters play. Captures grant another roll. Three sixes end a turn. No blockades or computer opponents.</p></details>
-<div class="row"><strong id="fileStatus" role="status"></strong><button class="primary" id="zip">Download unchecked source ZIP</button></div>
+<div class="row"><strong id="fileStatus" role="status"></strong><button id="codeFiles">Preview files</button><button class="primary" id="zip">Download unchecked source ZIP</button></div>
 <p class="sub">Build a static browser prototype in this tab. Use Delivery for a private handover with source. Standard design handovers exclude code. Review every file before running it.</p>
 <div class="stack testSummary">
 <div class="row"><h3>Review and repair</h3><button id="repairRun">Check requirements</button></div>
@@ -1464,7 +1473,7 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <p id="flowProposal" hidden></p>
 <div class="output" role="status" id="comparison"></div>
 <label>Proposed source · untested<textarea id="candidate" readonly spellcheck="false" rows="10"></textarea></label>
-<div class="row"><button id="acceptFile" class="primary">Apply proposal</button><button id="rejectFile">Discard proposal</button></div>
+<div class="row"><button id="previewProposal" hidden>Preview proposal</button><button id="acceptFile" class="primary">Apply proposal</button><button id="rejectFile">Discard proposal</button></div>
 </div></div></section>
 <div class="stack" id="controls">
 <div id="flowChoice" hidden>
@@ -1515,6 +1524,11 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
+<dialog id="fileView" aria-labelledby="fileViewTitle">
+<div class="row"><strong id="fileViewTitle">File preview</strong><button id="viewSize" aria-pressed="false">Phone width</button><button id="viewClose">Close</button></div>
+<p role="status" id="viewStatus"></p>
+<div id="viewBody"></div>
+</dialog>
 <dialog id="chatLibrary" aria-labelledby="chatLibTitle">
 <div class="stack">
 <div class="row"><h2 id="chatLibTitle">Saved chats</h2><button id="closeChats">Close</button></div>
@@ -1528,4 +1542,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./check.js?v=59"></script><script src="./chat-shell.js?v=5"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./check.js?v=60"></script><script src="./chat-shell.js?v=5"></script></body></html>

@@ -100,7 +100,7 @@
   const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
   let tester,privacy,delivery,repair,runtime,memory,integrations,recovery
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
-  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
+  const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{if(runtime)filePreviewButtons();runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
   runtime=createRuntime(el,designer,coder,()=>busy||closed,switchView,event=>{delivery?.sync();workflow?.onRuntime(event)})
   tester=createTester(el,designer,coder,()=>busy||closed,switchView)
   privacy=createPrivacy(el,designer,coder,()=>busy||closed,switchView)
@@ -508,6 +508,75 @@
     if(info.textContent!==hint)info.textContent=hint
     return ready
   }
+  function filePreviewButtons(){
+    const blocked=busy||closed||workflow?.active||runtime?.running||coder.stale||!designer.approved
+    const ready=!!coder.snapshot()["index.html"]?.trim()
+    el("codeFiles").disabled=blocked||!ready||coder.pending
+    el("previewProposal").hidden=!coder.pending||!["index.html","style.css"].includes(coder.selected)
+    el("previewProposal").disabled=blocked||(!ready&&coder.selected!=="index.html")
+  }
+  function previewFiles(proposed=false){
+    if(busy||closed||workflow.active||runtime?.running||!designer.approved||coder.stale||!!coder.pending!==proposed)return
+    const files=coder.snapshot()
+    if(proposed){
+      const {path,value}=coder.proposal()
+      if(!["index.html","style.css"].includes(path)||!value)return
+      files[path]=value
+    }
+    const html=files["index.html"],css=files["style.css"]||""
+    const prefix=proposed?"Proposed change · Nothing applied. ":""
+    if(!html?.trim()){userMessage.textContent="Generate index.html in Code to preview these files.";return}
+    const d=designer.value,base=projectSource(d,true)
+    if(html===base["index.html"]){
+      const matched=files["rules.js"]===base["rules.js"]&&
+        (files["app.js"]===base["app.js"]||files["app.js"]===projectSource(d)["app.js"])
+      const design={brand:d.brand,direction:d.direction,accent:d.accent,
+        screens:d.screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
+      openFileView({design,css},prefix+(matched?"Temporary app · Built-in behavior. Inputs reset on close.":"Design fallback · Missing or changed scripts are not running."))
+    }else openFileView({html,css},prefix+"HTML and CSS layout only. Scripts, external assets, links and submissions are disabled.")
+  }
+  function openFileView(payload,notice){
+    const dialog=el("fileView"),body=el("viewBody"),label=el("viewStatus")
+    if(dialog.open||closed||busy||workflow.active)return
+    dialog.showModal()
+    body.classList.remove("phone");el("viewSize").setAttribute("aria-pressed","false")
+    if((payload.html?.length||0)>100000||payload.css.length>100000){
+      label.textContent="Preview supports up to 100,000 characters per file.";return
+    }
+    label.textContent="Preparing preview…"
+    body.append(previewFrame(payload,"Current file preview",ok=>{
+      label.textContent=ok?notice:"No supported layout to show. Check the markup or use the design preview."
+    }))
+  }
+  el("codeFiles").onclick=el("chatFiles").onclick=()=>previewFiles()
+  el("previewProposal").onclick=()=>previewFiles(true)
+  el("viewSize").onclick=()=>el("viewSize").setAttribute("aria-pressed",String(el("viewBody").classList.toggle("phone")))
+  function closeFileView(){
+    el("viewBody").querySelector("iframe")?.dispose()
+    el("viewBody").replaceChildren()
+    el("fileView").close()
+  }
+  el("viewClose").onclick=closeFileView
+  el("fileView").oncancel=e=>{e.preventDefault();closeFileView()}
+  function previewFrame(payload,title,done){
+    const frame=document.createElement("iframe"),channel=new MessageChannel()
+    frame.title=title
+    frame.setAttribute("sandbox","allow-scripts")
+    frame.referrerPolicy="no-referrer"
+    frame.src="./chat-preview.html?v=2"
+    const timer=setTimeout(()=>finish(false),10000)
+    frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
+    function finish(ok){
+      frame.dispose()
+      if(frame.isConnected)done(ok)
+    }
+    channel.port1.onmessage=e=>finish(e.data===true)
+    frame.onload=()=>{
+      frame.onload=null
+      frame.contentWindow.postMessage(payload,"*",[channel.port2])
+    }
+    return frame
+  }
   let frameRevision=null,disposeFrame=null
   function clearFrame(){
     disposeFrame?.();disposeFrame=null
@@ -518,6 +587,8 @@
     const show=view==="chat"&&!!designer.value&&!workflow.active
     el("inlineApp").hidden=!show
     if(!show){if(!designer.value)clearFrame();return}
+    el("chatFiles").hidden=!designer.approved||coder.stale||!coder.snapshot()["index.html"]?.trim()
+    el("chatFiles").disabled=locked()
     el("appHeading").textContent=designer.value.brand
     el("reviewApp").disabled=el("toggleApp").disabled=el("restartApp").disabled=locked()
     if(frameRevision!==null&&frameRevision!==designer.revision)clearFrame()
@@ -534,24 +605,11 @@
     if(problem){previewControls();el("appNotice").textContent=problem;return}
     const payload={brand:design.brand,direction:design.direction,accent:design.accent,
       screens:design.screens.map(({title,description,action,layout,next,items})=>({title,description,action,layout,next,items:[...items]}))}
-    const frame=document.createElement("iframe"),channel=new MessageChannel()
     frameRevision=designer.revision
-    frame.title=design.brand+" preview"
-    frame.setAttribute("sandbox","allow-scripts")
-    frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=1"
-    const timer=setTimeout(()=>finish(false),10000)
-    disposeFrame=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
-    function finish(ok){
-      if(!frame.isConnected)return
-      clearTimeout(timer);channel.port1.close()
+    const frame=previewFrame({design:payload},design.brand+" preview",ok=>{
       el("appNotice").textContent=ok?"Temporary preview. Use sample data only. Hiding, editing or restarting clears preview inputs.":"Preview unavailable. Restart or open Review design."
-    }
-    channel.port1.onmessage=e=>finish(e.data===true)
-    frame.onload=()=>{
-      frame.onload=null
-      frame.contentWindow.postMessage(payload,"*",[channel.port2])
-    }
+    })
+    disposeFrame=frame.dispose
     el("appFrame").append(frame)
     previewControls()
     el("appNotice").textContent="Loading preview…"
@@ -690,7 +748,7 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    clearFrame();provider_token="";connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
+    closeFileView();clearFrame();provider_token="";connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     tracker.reset();adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
@@ -768,7 +826,7 @@
   }
   function forget(keepHistory=false){
     if(keepHistory)lockChats?.newChat();else lockChats?.()
-    clearFrame();undoEdit=null;retrying=false;activeChat?.abort()
+    closeFileView();clearFrame();undoEdit=null;retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
@@ -904,11 +962,20 @@
       return copy
     }
     let cursor=0
-    if(who==="AKAI")for(const part of text.matchAll(/^`{3}([\w.+#-]*)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/gm)){
+    const blocks=who==="AKAI"?Array.from(text.matchAll(/^`{3}([\w.+#-]*)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/gm)):[]
+    const css=blocks.filter(m=>/^html?$/i.test(m[1])).length===1?blocks.filter(m=>/^css$/i.test(m[1])).map(m=>m[2]).join("\n"):""
+    for(const part of blocks){
       prose(text.slice(cursor,part.index))
       const box=document.createElement("section"),bar=document.createElement("div"),pre=document.createElement("pre"),code=document.createElement("code")
       box.className="codeBlock"
-      bar.append(part[1]||"Code",copyButton(part[2],"Copy code"))
+      bar.append(part[1]||"Code")
+      if(/^html?$/i.test(part[1])){
+        const show=document.createElement("button")
+        show.className="copyText";show.textContent="Preview"
+        show.onclick=()=>openFileView({html:part[2],css},"HTML and CSS layout only. Scripts, external assets, links and submissions are disabled.")
+        bar.append(show)
+      }
+      bar.append(copyButton(part[2],"Copy code"))
       code.textContent=part[2];pre.append(code);pre.tabIndex=0
       box.append(bar,pre);item.append(box)
       cursor=part.index+part[0].length
