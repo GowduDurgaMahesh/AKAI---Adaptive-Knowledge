@@ -508,7 +508,71 @@
     if(info.textContent!==hint)info.textContent=hint
     return ready
   }
+  let undoEdit=null
+  function proposedEdit(){
+    const current=designer.value
+    if(!current||view!=="chat"||locked())return null
+    const line=turn.value.trim().replace(/^please\s+/i,"").replace(/[.!]$/,"")
+    const color=line.match(/^(?:change|set|make) (?:the )?(?:app |button )?(?:accent|colou?r|accent colou?r) (?:to )?(teal|blue|indigo|rust)$/i)
+    const rename=line.match(/^rename (?:the )?app to (.{1,40})$/i)
+    const label=line.match(/^rename (?:the )?button on screen ([1-8]) to (.{1,42})$/i)
+    const field=line.match(/^add (?:a )?([a-z][a-z ]{0,24}) field to screen ([1-8])$/i)
+    const next=structuredClone(current)
+    let detail
+    if(color){
+      next.accent=color[1].toLowerCase()
+      detail="Accent · "+current.accent+" → "+next.accent
+    }else if(rename){
+      next.brand=rename[1]
+      detail=current.brand+" → "+next.brand
+    }else if(label&&next.screens[label[1]-1]){
+      const screen=next.screens[label[1]-1]
+      detail=screen.title+" · "+screen.action+" → "+label[2]
+      screen.action=label[2]
+    }else if(field&&next.screens[field[2]-1]?.layout==="form"&&/^Local workflow\./.test(next.direction)){
+      const screen=next.screens[field[2]-1],name=field[1].trim()
+      if(screen.items.some(x=>flowField(x).label.toLowerCase()===name.toLowerCase()))return null
+      screen.items.push(name+(/^email$/i.test(name)?" [email]":""))
+      detail="Add required field "+name+" to "+screen.title
+    }else return null
+    if(JSON.stringify(next)===JSON.stringify(current)||designer.validate(current)||designer.validate(next))return null
+    return {next,detail}
+  }
+  function editControls(){
+    const show=view==="chat"&&!!designer.value&&!workflow.active
+    el("chatEdit").hidden=!show
+    if(!show)return
+    const proposal=proposedEdit()
+    el("editHint").textContent=proposal?proposal.detail+". Review again before generating code.":"Edit this design locally. Try “Change button color to teal” or “Rename app to BookNest”."
+    el("applyChatEdit").hidden=!proposal
+    el("undoChatEdit").hidden=!undoEdit||undoEdit.revision!==designer.revision||locked()
+    el("editPrompt").hidden=!!proposal
+    el("editPrompt").disabled=locked()
+  }
+  el("editPrompt").onclick=()=>{
+    el("follow").open=true;turn.focus()
+  }
+  function applyEdit(next,detail,undo){
+    if(locked()||view!=="chat"||!designer.value||designer.validate(next))return
+    if((designer.approved||coder.dirty)&&!confirm("This resets design approval. Existing source files stay unchanged and may need rebuilding. Continue?"))return
+    const previous=structuredClone(designer.value)
+    designer.mount(next)
+    undoEdit=undo?null:{revision:designer.revision,previous}
+    workflow.invalidate()
+    bubble("You",undo?"Undo edit":turn.value.trim())
+    bubble("AKAI · Local",detail+". Open Design to review. Source files are unchanged.")
+    if(!undo)turn.value=""
+    retrying=false;changed()
+  }
+  el("applyChatEdit").onclick=()=>{
+    const proposal=proposedEdit()
+    if(proposal)applyEdit(proposal.next,proposal.detail,false)
+  }
+  el("undoChatEdit").onclick=()=>{
+    if(undoEdit&&undoEdit.revision===designer.revision)applyEdit(undoEdit.previous,"Previous design restored",true)
+  }
   function sync(){
+    editControls()
     if(!el("projectBox").hidden)paintProject()
     el("shareRow").hidden=view!=="chat"||!(documents.length||designer.value||answer.textContent||taskBoard.state()?.length)
     el("shareProgress").disabled=attachment.disabled=busy||closed
@@ -638,8 +702,9 @@
     a.href=url;a.download="AKAI-project-handover.txt";a.click()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  function forget(){
-    lockChats?.();retrying=false;activeChat?.abort()
+  function forget(keepHistory=false){
+    if(keepHistory)lockChats?.newChat();else lockChats?.()
+    undoEdit=null;retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
@@ -651,7 +716,8 @@
     forget()
     userMessage.textContent="Notes and conversation cleared. Check existing drafts for references."
   }
-  const dirty=()=>Boolean(el("projectQuestion").value||connections.dirty||attachment.value||historyBox.children.length||logic.dirty||tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||goal.value||notes.value||turn.value||messages.length||documents.length||answer.textContent||steps.some(s=>s.checked))
+  const dirty=()=>hasWork(false)
+  const hasWork=(ignoreSaved)=>Boolean(el("projectQuestion").value||connections.dirty||attachment.value||(!ignoreSaved&&historyBox.children.length)||logic.dirty||tracker.dirty||adaptation.dirty||behaviour.dirty||solo.dirty||coder.dirty||designer.value||facts.length||(!ignoreSaved&&goal.value)||notes.value||turn.value||(!ignoreSaved&&messages.length)||documents.length||answer.textContent||steps.some(s=>s.checked))
   function clear(){
     taskBoard.reset();compatibility.reset();recovery?.reset();integrations?.reset();coordination.reset();memory?.reset();workflow.reset();repair.reset()
     file.value="";goal.value="";turn.value="";draft.value="";answer.textContent="";answer.hidden=true
@@ -735,7 +801,7 @@
     if((connections.dirty||attachment.value||historyBox.children.length||logic.dirty||messages.length||turn.value||goal.value||notes.value||facts.length)&&
       !confirm("Start a new chat? This clears the conversation, public brief, temporary notes, connection references, local rule drafts and sources. Project files and saved copies stay in place."))return
     turn.value="";goal.value=""
-    forget()
+    forget(true)
     goal.oninput()
     switchView("chat")
     userMessage.textContent="New chat · Project files stay in this tab."
@@ -881,7 +947,9 @@
         if(redo)messages.pop()
         messages.push({user,prompt,shown:prompt||goal.value.trim(),reply:data.message})
         retrying=false;offerRetry();dropAttachment()
-        turn.value="";userMessage.textContent="Reply ready. Add important decisions to your brief."
+        turn.value=""
+        if(!guided)await lockChats?.auto()
+        userMessage.textContent="Reply ready. Add important decisions to your brief."
       }else{
         answer.textContent=data.message;answer.hidden=false;planSource="ready"
         userMessage.textContent="Roadmap ready. Review before using it."
@@ -933,12 +1001,13 @@
     owner:account?.id,
     allowed:()=>invited&&!locked()&&!studio.hidden&&view==="chat",
     snapshot:()=>({time:Date.now(),brief:goal.value.trim(),turns:messages.map(({user,prompt,shown,reply})=>({user,prompt,shown,reply}))}),
-    restore(entry,status){
-      if(dirty()||memory?.current){
+    restore(entry,status,matched){
+      const safe=matched&&!historyBox.textContent.includes("AKAI · Local")
+      if(hasWork(safe)||memory?.current){
         status.textContent="Your work is still open. Save it first, then start a new chat. For an active project, use an empty AKAI tab."
         return false
       }
-      panels();dropAttachment();goal.value=entry.brief
+      panels();dropAttachment();historyBox.replaceChildren();retrying=false;goal.value=entry.brief
       messages=entry.turns.map(({user,prompt,shown,reply})=>({user,prompt,shown,reply}))
       for(const m of messages){bubble("You",m.shown);bubble("AKAI",m.reply)}
       if(messages.length)offerRetry()

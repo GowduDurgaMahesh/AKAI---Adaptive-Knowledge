@@ -24,7 +24,7 @@ try{
       const el=id=>document.getElementById(id),studio=el("studio"),account={id:${JSON.stringify(owner)}},invited=true,locked=()=>false
       const goal=el("goal"),turn=el("turn"),historyBox=el("history"),userMessage=el("message"),consent=el("consent")
       const view="chat",busy=false,closed=false,workflow={},designer={},memory={},notes={value:""},attachment={value:""},selectedNotes=()=>[]
-      const dirty=()=>!!goal.value||!!turn.value||!!messages.length,panels=()=>{},dropAttachment=()=>{attachment.value=""}
+      const hasWork=(saved=false)=>!!turn.value||!!attachment.value||(!saved&&(!!goal.value||!!messages.length)),panels=()=>{},dropAttachment=()=>{attachment.value=""}
       let messages=[],lockChats
       studio.hidden=el("intro").hidden=false;el("intro").hidden=true
       function changed(){consent.checked=false;el("review").textContent=context().text}
@@ -50,7 +50,11 @@ try{
     attachment.value="Temporary attachment"
     messages.push({user:"Show titles",shown:"Show titles",prompt:"Show titles",reply:"Read <img src=x> safely"})
   })
-  await page.click("#saveConversation")
+  await page.click("#closeChats")
+  await page.evaluate(()=>lockChats.auto())
+  await page.evaluate(()=>lockChats.auto())
+  await page.click("#autoHistory")
+  assert.equal(await page.locator(".chatSnapshot").count(),1)
   await page.waitForSelector(".chatSnapshot")
   assert(await page.evaluate(()=>document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth))
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/Fictional library|Show titles|fictional phrase|Unsent draft|Temporary attachment/)
@@ -75,8 +79,21 @@ try{
   assert(!(await page.isChecked("#consent")))
   assert.match(await page.textContent("#review"),/Show titles/)
   assert.doesNotMatch(await page.textContent("#review"),/Unsent draft|Temporary attachment/)
-  await page.click("#chatTools");await page.click("#savedChats");await unlock(page)
-  await page.click("#saveConversation")
+  await page.evaluate(()=>lockChats.auto())
+  await page.click("#autoHistory")
+  assert.equal(await page.locator(".chatSnapshot").count(),1)
+  await page.click("#closeChats")
+  await page.evaluate(()=>{lockChats.newChat();goal.value="Another example";return lockChats.auto()})
+  await page.click("#autoHistory")
+  await page.locator(".chatSnapshot button:first-child").last().click()
+  assert.equal(await page.inputValue("#goal"),"Fictional library")
+  assert.equal(await page.locator("#history .bubble").count(),2)
+  await page.click("#autoHistory")
+  await page.click("#lockHistory")
+  const before=await page.evaluate(()=>JSON.stringify(localStorage))
+  await page.evaluate(()=>lockChats.auto())
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),before)
+  await page.click("#autoHistory");await unlock(page)
   await page.waitForSelector(".chatSnapshot:nth-child(2)")
   other.once("dialog",d=>d.accept())
   await other.click(".chatSnapshot button:last-child")

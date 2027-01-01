@@ -1,4 +1,4 @@
-// Explicit local snapshots. Keep the decryption key and list only while the dialog is open.
+// The key stays in memory until Lock, sign-out or pagehide. No key goes into storage.
 function setupSavedChats(el,{owner,allowed,snapshot,restore}){
   const dialog=el("chatLibrary"),pass=el("chatPassword"),status=el("chatNotice")
   const storageKey="akai.savedChats.v1."+owner
@@ -15,8 +15,12 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       Array.isArray(c.turns)&&c.turns.length<=200&&c.turns.every(t=>t&&str(t.user,2000)&&
       str(t.prompt,1200)&&str(t.reply,100000)&&t.reply.trim()&&str(t.shown,2000))
   }
+  const badge=el("autoHistory")
+  let linked=null
+  function signal(text,detail=text){badge.textContent=text;badge.title=detail}
   let generation=0,key=null,salt=null,original=null,entries=[],working=false
   function reset(){
+    linked=null;signal("History off","Unlock to save chats automatically")
     generation++;key=null;salt=null;original=null;entries=[];working=false
     pass.value=el("chatConfirm").value=status.textContent=""
     el("chatCopies").replaceChildren()
@@ -24,19 +28,33 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
     el("unlockChats").disabled=false
   }
   function close(){reset();dialog.close()}
-  el("closeChats").onclick=close
-  dialog.addEventListener("cancel",reset)
+  function dismiss(){
+    if(!key){close();return}
+    el("chatCopies").replaceChildren();dialog.close()
+  }
+  el("lockHistory").onclick=close
+  el("closeChats").onclick=dismiss
+  dialog.addEventListener("cancel",event=>{event.preventDefault();dismiss()})
+  badge.onclick=()=>el("savedChats").click()
   window.addEventListener("pagehide",close)
   el("savedChats").onclick=()=>{
     if(!allowed())return
+    if(key){
+      dialog.showModal();draw()
+      status.textContent=badge.title
+      return
+    }
     reset();dialog.showModal()
     try{
       if(!owner||!crypto.subtle||!navigator.locks)throw Error()
       original=localStorage.getItem(storageKey)
       el("confirmRow").hidden=original!==null
-      el("unlockChats").textContent=original===null?"Create local history":"Unlock chats"
+      el("unlockChats").textContent=original===null?"Enable auto-save":"Unlock & auto-save"
       pass.focus()
     }catch{el("chatUnlock").hidden=true;status.textContent="Local history is unavailable in this browser. Your chat stays in this tab."}
+  }
+  function matches(entry,now){
+    return !!entry&&entry.brief===now.brief&&JSON.stringify(entry.turns)===JSON.stringify(now.turns)
   }
   function draw(){
     const list=el("chatCopies")
@@ -47,7 +65,7 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       row.className="chatSnapshot"
       open.textContent=entry.brief.split("\n")[0].slice(0,70)+" · "+new Date(entry.time).toLocaleString()
       open.onclick=()=>{
-        if(!working&&allowed()&&restore(entry,status))close()
+        if(!working&&allowed()&&restore(entry,status,matches(linked,snapshot()))){linked=entry;signal("Auto-save on");dismiss()}
       }
       remove.textContent="Delete"
       remove.onclick=()=>{
@@ -56,7 +74,7 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       row.append(open,remove);list.append(row)
     })
   }
-  function current(id){return id===generation&&dialog.open&&allowed()}
+  function current(id){return id===generation&&(key!==null||dialog.open&&allowed())}
   el("chatUnlock").onsubmit=async event=>{
     event.preventDefault()
     if(working||!allowed())return
@@ -80,12 +98,20 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       if(!current(id))return
       key=cipher;salt=seed;entries=data
       el("chatUnlock").hidden=true;el("chatShelf").hidden=false
-      draw();status.textContent=record?"Choose a chat or save a new copy.":"Select Save current chat to keep your first copy."
+      const now=snapshot()
+      linked=entries.find(item=>matches(item,now))||null
+      signal("Auto-save on","Saving automatically after each AI reply.")
+      draw();status.textContent=badge.title
+      if(!record&&now.turns.length){
+        working=false
+        await close.auto()
+        if(current(id))status.textContent=badge.title
+      }
     }catch{if(current(id))status.textContent="Cannot unlock. Check your passphrase or browser data."}
     finally{if(id===generation){working=false;el("unlockChats").disabled=false;pass.value=el("chatConfirm").value=""}}
   }
-  async function write(next,notice){
-    if(working||!key||!allowed())return
+  async function write(next,notice,auto=false){
+    if(working||!key||(!auto&&!allowed()))return
     const id=generation
     working=true
     try{
@@ -94,13 +120,19 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
       const iv=crypto.getRandomValues(new Uint8Array(12))
       const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad},key,plain)
       const value=JSON.stringify({v:1,salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(encrypted))})
-      await navigator.locks.request(storageKey,()=>{
+      return await navigator.locks.request(storageKey,()=>{
         if(!current(id))return
-        if(localStorage.getItem(storageKey)!==original){status.textContent="History changed in another tab. Close and reopen it.";return}
+        if(localStorage.getItem(storageKey)!==original){status.textContent="History changed in another tab. Lock and unlock to refresh.";return}
         if(next.length)localStorage.setItem(storageKey,value)
         else localStorage.removeItem(storageKey)
         if(!next.length){close();return}
-        original=value;entries=next;draw();status.textContent=notice
+        original=value;entries=next
+        if(auto)linked=entries[0]
+        else if(!entries.includes(linked))linked=null
+        if(dialog.open)draw()
+        status.textContent=notice
+        signal(auto?"Saved":"Auto-save on",notice)
+        return true
       })
     }catch{if(current(id))status.textContent="Could not update browser storage. Check available space."}
     finally{if(id===generation)working=false}
@@ -111,6 +143,18 @@ function setupSavedChats(el,{owner,allowed,snapshot,restore}){
     if(!valid(entry)){status.textContent="Enter a brief first. Up to 200 exchanges fit in a copy.";return}
     if(/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(entry))){status.textContent="Remove the private revision key before saving.";return}
     return write([entry,...entries],"Saved in this browser.")
+  }
+  close.newChat=()=>{linked=null;if(key)signal("Auto-save on")}
+  close.auto=async()=>{
+    if(!key)return
+    const entry=snapshot(),id=generation
+    if(!valid(entry)||/akai_r_[a-f0-9]{64}/i.test(JSON.stringify(entry))){
+      signal("Not saved","Check the brief, private revision keys and 200 exchange limit.")
+      return
+    }
+    signal("Saving…")
+    const saved=await write([entry,...entries.filter(item=>item!==linked)],"Saved automatically in this browser.",true)
+    if(!saved&&id===generation)signal("Not saved",status.textContent||"Open history to check storage.")
   }
   return close
 }

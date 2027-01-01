@@ -19,9 +19,9 @@ try{
     await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,""))
     const requests=[]
     await page.route("**/*",route=>{requests.push(route.request().url());return route.abort()})
-    await page.addScriptTag({content:read("builder.js")+"\n;"+`
+    await page.addScriptTag({content:read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
       const el=id=>document.getElementById(id),goal=el("goal"),turn=el("turn"),send=el("send"),consent=el("consent"),historyBox=el("history"),userMessage=el("message")
-      const workflow={active:false},designer={mount(x){this.value=x}},actions={chat:"Send to coordinator"},documents=[],coordination={}
+      const workflow={active:false,invalidate(){}},locked=()=>busy||closed,designer=createDesigner(el,()=>{},changed,()=>{},locked),coder={dirty:false},lockChats={auto(){window.saves++}},actions={chat:"Send to coordinator"},documents=[],coordination={}
       let view="chat",busy=false,closed=false
       el("studio").hidden=false
       el("studio").classList.add("chatting","hasBrief")
@@ -34,7 +34,7 @@ try{
       ${section("  let activeChat=","  function flowFacts(")}
       ${section("  function flowFacts(","  function sync(){")}
       function render(){
-        replyControls()
+        editControls();replyControls()
         const flowReady=syncFlowChoice(),text=context().text
         el("review").textContent=text
         goal.disabled=turn.disabled=consent.disabled=busy
@@ -48,7 +48,7 @@ try{
       coordination.selection=()=>null;coordination.receipt=()=>{}
       function discard(){}
       function dropAttachment(){attachment.value=""}
-      window.calls=[]
+      window.calls=[];window.saves=0
       window.fetch=async(url,options)=>{
         calls.push(JSON.parse(options.body))
         if(window.abortTest)return new Promise((resolve,reject)=>options.signal.addEventListener("abort",()=>reject(options.signal.reason)))
@@ -117,7 +117,23 @@ try{
     assert(await build.isHidden())
     assert(!(await page.isChecked("#consent")))
     await page.evaluate(()=>{
-      view="chat";designer.value=null;historyBox.replaceChildren()
+      view="chat";turn.value="";changed()
+    })
+    await page.click("#editPrompt")
+    for(const [command,result] of [["Change button color to teal","teal"],["Rename app to Lantern","Lantern"],["Add a phone field to screen 2","phone"],["Rename button on screen 2 to Check","Check"]]){
+      const before=await page.evaluate(()=>JSON.stringify(designer.value))
+      await page.fill("#turn",command)
+      assert.equal(await page.evaluate(()=>JSON.stringify(designer.value)),before)
+      await page.click("#applyChatEdit")
+      assert((await page.evaluate(()=>JSON.stringify(designer.value))).includes(result))
+      await page.click("#undoChatEdit")
+      assert.equal(await page.evaluate(()=>JSON.stringify(designer.value)),before)
+    }
+    await page.fill("#turn","Add a phone field to screen 8")
+    assert(await page.locator("#applyChatEdit").isHidden())
+    assert.equal(await page.evaluate(()=>calls.length),0)
+    await page.evaluate(()=>{
+      view="chat";designer.clear();historyBox.replaceChildren()
       turn.value="";goal.value="Plan a fictional library";attachment.value="Temporary excerpt";changed()
     })
     const submit=async()=>{await page.check("#consent");await send.click()}
@@ -159,6 +175,7 @@ try{
     assert.match(await page.textContent("#message"),/Stopped waiting/)
     assert.equal(await page.evaluate(()=>calls.length),5)
     assert.equal(await page.inputValue("#turn"),"Keep my draft")
+    assert.equal(await page.evaluate(()=>window.saves),3)
     assert.deepEqual(requests,[])
     assert.deepEqual(errors,[])
     console.log(width,"local build, AI consent, layout and reply formatting passed")
