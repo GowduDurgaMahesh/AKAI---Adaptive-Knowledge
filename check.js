@@ -190,6 +190,11 @@
   }
   for(const [toggle,box] of [["projectToggle","projectBox"],["linksToggle","linksBox"],["findToggle","findBox"]])
     el(toggle).onclick=()=>panels(el(box).hidden?box:"")
+  for(const id of ["projectBox","findBox","linksBox"]){
+    const close=document.createElement("button")
+    close.textContent="Close";close.onclick=()=>{panels();el("chatTools").focus()}
+    el(id).prepend(close)
+  }
   function filterHistory(){
     const q=el("historyQuery").value.trim().toLowerCase()
     let n=0
@@ -402,7 +407,7 @@
   }
   function context(){
     const parts=["Project brief\n"+goal.value.trim()]
-    const flow=view==="chat"&&!designer.value&&/^\s*app:/i.test(goal.value)&&parseLocalFlow(goal.value).design
+    const flow=view==="chat"&&!designer.value&&chatFlow(goal.value)?.design
     if(flow)parts.push("Local builder settings (already decided)\n"+flowFacts(flow)+"\nGive advice on the current question. Do not ask to confirm these settings. If there is no question, explain how to use Preview app. Do not claim that anything was submitted.")
     if(notes.value.trim())parts.push("Public notes\n"+notes.value.trim())
     if(view==="chat"&&el("shareProgress").checked)parts.push("Local workspace progress\n"+projectSnapshot().text)
@@ -421,6 +426,14 @@
     }
     return {text:[...parts,...recent,current].filter(Boolean).join("\n\n"),count:recent.length}
   }
+  function chatFlow(raw){
+    if(/^\s*app:/i.test(raw))return parseLocalFlow(raw)
+    // Only offer these defaults for a simple request, never discard extra requirements.
+    const request=raw.trim().replace(/[.!?]+$/,"")
+    const event=/^(?:please )?(?:(?:can|could) you )?(?:(?:build|create|make|design)(?: me)? |i (?:want|need) )?(?:(?:a|an|the) )?(?:simple |small )?event (?:registration|sign[ -]?up)(?: app(?:lication)?| form)?(?: with (?:a )?name and (?:an )?email(?: address)?)?$/i
+    if(!event.test(request))return null
+    return {...parseLocalFlow("App: Event Registration\nChoose Event: Workshop, Seminar\nForm Details: Name, Email [email]"),sample:true}
+  }
   function flowFacts(design){
     const fields=design.screens.filter(s=>s.layout==="form").flatMap(s=>s.items.map(flowField))
     return [fields.length?"All fields are required.":"",
@@ -437,9 +450,10 @@
   }
   function syncFlowChoice(){
     const button=el("localFlow"),info=el("flowInfo"),advice=el("previewAdvice")
-    const show=view==="chat"&&!designer.value&&!workflow.active&&/^\s*app:/i.test(goal.value)
+    const parsed=view==="chat"&&!designer.value&&!workflow.active?chatFlow(goal.value):null
+    const show=!!parsed
     el("flowChoice").hidden=button.hidden=!show
-    const parsed=show?parseLocalFlow(goal.value):null
+
     const ready=!!parsed?.design
     if(!ready)advice.setAttribute("aria-expanded","false")
     const adviceOpen=advice.getAttribute("aria-expanded")==="true"
@@ -452,7 +466,7 @@
     const design=parsed.design
     button.textContent=ready?"Preview app":"Check my brief"
     el("previewBriefTitle").textContent=ready?design.brand+" · "+design.screens.length+" screens":"Finish your brief"
-    const detail=ready?design.screens.map(s=>s.title).join(" → ")+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
+    const detail=ready?(parsed.sample?"Suggested example with Workshop, Seminar, Name and Email. Edit these in Design.\n":"")+design.screens.map(s=>s.title).join(" → ")+"\n"+flowFacts(design)+" No AI request needed.":parsed.error
     const hint=detail+(turn.value.trim()?" Preview uses only the original brief.":"")
     if(info.textContent!==hint)info.textContent=hint
     return ready
@@ -643,7 +657,8 @@
   }
   el("localFlow").onclick=()=>{
     if(busy||closed||designer.value||workflow.active)return
-    const parsed=parseLocalFlow(goal.value)
+    const parsed=/^\s*app:/i.test(goal.value)?parseLocalFlow(goal.value):chatFlow(goal.value)
+    if(!parsed)return
     if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
     designer.mount(parsed.design)
     changed();switchView("design")
@@ -703,8 +718,8 @@
     const item=document.createElement("div"),title=document.createElement("b")
     item.className=who==="You"?"bubble mine":"bubble"
     title.textContent=who;item.append(title)
-    if(who!=="AKAI"||text.includes("`"))item.append(text)
-    else{
+    function prose(text){
+      if(who!=="AKAI"){item.append(text);return}
       let offset=0
       for(const match of text.matchAll(/\*\*([^*\r\n]{1,120})\*\*/g)){
         const strong=document.createElement("strong")
@@ -714,13 +729,41 @@
       }
       item.append(text.slice(offset))
     }
-    const copy=document.createElement("button")
-    copy.textContent="Copy";copy.className="copyText"
-    copy.onclick=async()=>{
-      try{await navigator.clipboard.writeText(text);copy.textContent="Copied"}
-      catch{copy.textContent="Select text to copy"}
+    function copyButton(value,label){
+      const copy=document.createElement("button")
+      copy.textContent=label;copy.className="copyText"
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(value);copy.textContent="Copied"}
+        catch{copy.textContent="Select text to copy"}
+      }
+      return copy
     }
-    item.append(copy);historyBox.append(item)
+    let cursor=0
+    if(who==="AKAI")for(const part of text.matchAll(/^`{3}([\w.+#-]*)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/gm)){
+      prose(text.slice(cursor,part.index))
+      const box=document.createElement("section"),bar=document.createElement("div"),pre=document.createElement("pre"),code=document.createElement("code")
+      box.className="codeBlock"
+      bar.append(part[1]||"Code",copyButton(part[2],"Copy code"))
+      code.textContent=part[2];pre.append(code);pre.tabIndex=0
+      box.append(bar,pre);item.append(box)
+      cursor=part.index+part[0].length
+    }
+    prose(text.slice(cursor))
+    item.append(copyButton(text,"Copy"))
+    if(who==="You"){
+      const reuse=document.createElement("button")
+      reuse.className="copyText";reuse.textContent="Use again"
+      reuse.onclick=()=>{
+        if(busy||closed||workflow.active)return
+        if(text.length>turn.maxLength){userMessage.textContent="This message exceeds the follow-up limit. Copy it to edit the project brief.";return}
+        if(turn.value&&turn.value!==text&&!confirm("Replace your unsent message?"))return
+        if(!el("previewAdvice").hidden)el("previewAdvice").setAttribute("aria-expanded","true")
+        el("follow").open=true;turn.value=text
+        turn.dispatchEvent(new Event("input",{bubbles:true}));turn.focus()
+      }
+      item.append(reuse)
+    }
+    historyBox.append(item)
     if(!el("findBox").hidden)filterHistory()
     historyBox.scrollTop=historyBox.scrollHeight
   }

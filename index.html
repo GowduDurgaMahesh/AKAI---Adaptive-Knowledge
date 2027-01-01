@@ -477,7 +477,7 @@ body #studio.grid{grid-template-columns:var(--recent) minmax(0,1fr) var(--tools)
 #chatBar{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #chatBar button,#toolToggle{font-size:14px;min-height:38px;background:var(--panel);border:1px solid var(--line);border-radius:22px;color:var(--ink)}
 #newChat{margin-left:auto}
-#studio #quick,#studio #launch,#studio:not(.conversation) .previewOnly #follow:not([open]){display:none!important}
+#studio #launch,#studio:not(.conversation) .previewOnly #follow:not([open]){display:none!important}
 #studio #welcome{padding-top:clamp(32px,12vh,124px)}
 #studio.conversation #chatPane{min-width:0}
 #desk #flowMenu>summary{text-align:left;color:var(--ink)}
@@ -560,7 +560,7 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #flowInfo{white-space:pre-line;line-height:1.55}
 #previewAdvice{background:transparent;color:var(--ink);font-size:14px}
 #studio.chatting #controls.localOnly > :not(#flowChoice){display:none}
-#studio.chatting:has(#send.flowChat) :is(#welcome,#quick){display:none}
+#studio.chatting:has(#send.flowChat) #welcome{display:none}
 #studio.chatting:has(#send.flowChat):not(.conversation) .previewOnly #follow:not([open]){display:none}
 #studio.chatting #desk:has(#send.flowChat):has(.previewOnly #follow:not([open])) #controls:before{height:4px}
 #canvas:focus{outline:none}
@@ -570,6 +570,26 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #studio.chatting #desk #send.flowChat{position:static;width:100%;height:auto;min-height:44px;font-size:14px;border-radius:24px;padding:10px}
 #studio.chatting #desk #send.flowChat:after{display:none}
 #studio.chatting #desk:has(#send.flowChat) #compose{padding-inline:20px}
+#studio:not(.chatting) #chatTools,#studio.chatting:not(.toolsVisible) #flowMenu:not([open]){display:none}
+#studio.chatting #desk #flowMenu{margin:0;max-width:100%;width:100%}
+#studio.chatting #flowMenu>summary{margin:0}
+#studio.chatting #chatBar{justify-content:space-between;margin-bottom:10px}
+#studio.chatting #chatActions #quick,#starters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0 16px}
+#starters button{font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:9px 15px;min-height:42px}
+#starters button:hover,#chatTools[aria-expanded=true]{background:var(--soft)}
+#studio:is(.hasBrief,.conversation) #starters,#studio.hasBrief #welcome,#studio.chatting:not(.hasBrief) #follow{display:none}
+#studio.chatting:not(.hasBrief) #desk #controls:before{height:0}
+#studio.chatting #desk #welcome{padding:clamp(24px,10vh,100px) 0 20px}
+#studio.chatting #welcome h2{font-size:clamp(25px,4vw,36px)}
+#history .bubble{min-width:0;max-width:100%}
+#history{grid-template-columns:minmax(0,1fr);scrollbar-width:thin}
+#history .bubble.mine{max-width:86%;margin-left:0}
+#history .codeBlock{margin:12px 0;background:var(--soft);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#history .codeBlock div{display:flex;align-items:center;justify-content:space-between;padding:4px 14px;font-size:13px}
+#history .codeBlock pre{white-space:pre;overflow:auto;padding:14px;margin:0;border-top:1px solid var(--line);font:14px/1.6 monospace}
+#history .bubble .copyText{display:inline-flex;margin-right:6px;min-height:36px}
+#history .bubble .codeBlock .copyText{margin:0}
+@media(max-width:480px){#starters{gap:5px}#starters button{font-size:12px;padding:8px 10px}}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -679,7 +699,7 @@ node akai-providers.mjs cloudflare</pre>
 <ol id="steps"></ol></details>
 </aside>
 <section class="panel stack" id="desk">
-<div id="chatBar"><button id="backChat" hidden>← Back to chat</button><button id="newChat">＋ New chat</button></div>
+<div id="chatBar"><button id="chatTools" aria-expanded="false" aria-controls="chatActions flowMenu">＋ Tools</button><button id="backChat" hidden>← Back to chat</button><button id="newChat">＋ New chat</button></div>
 
 
 <details id="flowMenu"><summary>Project workflow</summary><section class="stack" id="workflow" aria-label="Project workflow">
@@ -744,10 +764,13 @@ node akai-providers.mjs cloudflare</pre>
 <div id="taskHits" class="stack"></div>
 </section>
 <div id="chatPane" class="stack">
-<div class="row projectBar">
+<div id="chatActions" hidden><div class="row projectBar">
 <button id="projectToggle" aria-expanded="false" aria-controls="projectBox">Project status</button>
 <button id="linksToggle" aria-expanded="false" aria-controls="linksBox">Connections</button>
 <button id="findToggle" aria-expanded="false" aria-controls="findBox">Find</button>
+</div><div id="quick" role="group" aria-label="Project shortcuts">
+<button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
+</div>
 </div>
 <section class="projectCard stack" hidden id="projectBox" aria-label="Project status">
 <strong id="projectName"></strong>
@@ -882,14 +905,14 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <label id="shareRow" hidden><input id="shareProgress" type="checkbox" autocomplete="off"> Include progress, ready tasks and next step in this chat request</label>
 <div id="contextBox" hidden class="projectCard stack"><label>Context for the next chat request (cleared if the brief changes)<textarea maxlength="3000" rows="5" id="chatContext" autocomplete="off"></textarea></label><button id="removeContext">Remove context</button></div>
 
-<div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>How can I help?</h2><p class="sub">Ask a question or describe your project. Keep private details out of chat.</p></div>
+<div id="welcome"><span class="orb" aria-hidden="true"><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg></span><h2>What would you like to build?</h2><p class="sub">Describe an app or ask a coding question. Keep private details out of chat.</p></div>
 <button id="localProgress" hidden>Answer from project · Local</button>
 <button id="localRules" hidden>Build from examples · Local</button>
 <button id="localCart" hidden>Try sample cart · No AI request</button>
 <button id="localGame" hidden>Build local Ludo · No AI request</button>
 <div id="history" role="log" aria-label="Conversation"></div>
-<div id="quick" role="group" aria-label="Project shortcuts">
-<button id="quickPlan">Roadmap</button><button id="quickModel">Model settings</button><button id="quickExport">Delivery</button>
+<div id="starters" aria-label="Example prompts" role="group">
+<button id="startEvent">Event signup</button><button id="startShop">Shopping cart</button><button id="startGame">Ludo game</button>
 </div>
 <div id="compose"><div id="firstBrief"></div><details id="follow"><summary>Add a question</summary><label><span class="sr">Message to AKAI</span><textarea aria-label="Message to AKAI" id="turn" rows="3" maxlength="1200" placeholder="Message AKAI…"></textarea></label></details></div>
 </div>
@@ -1456,4 +1479,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <button id="openSecurity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><strong>Review security</strong><small>Check draft code for privacy and security risks.</small></button>
 </div></section></div>
 <footer><span id="coreStatus"></span>Invite-only preview · Workspace model selection · Public data only. No paid fallback. Only supported template flows run in isolation. No project deployment.</footer>
-</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=54"></script><script src="./chat-shell.js?v=4"></script></body></html>
+</main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./check.js?v=55"></script><script src="./chat-shell.js?v=5"></script></body></html>
