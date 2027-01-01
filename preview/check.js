@@ -508,6 +508,69 @@
     if(info.textContent!==hint)info.textContent=hint
     return ready
   }
+  let frameRevision=null,disposeFrame=null
+  function clearFrame(){
+    disposeFrame?.();disposeFrame=null
+    frameRevision=null
+    el("appFrame").replaceChildren()
+  }
+  function previewControls(){
+    const show=view==="chat"&&!!designer.value&&!workflow.active
+    el("inlineApp").hidden=!show
+    if(!show){if(!designer.value)clearFrame();return}
+    el("appHeading").textContent=designer.value.brand
+    el("reviewApp").disabled=el("toggleApp").disabled=el("restartApp").disabled=locked()
+    if(frameRevision!==null&&frameRevision!==designer.revision)clearFrame()
+    const expanded=frameRevision!==null
+    el("toggleApp").textContent=expanded?"Hide":"Preview app"
+    el("toggleApp").setAttribute("aria-expanded",String(expanded))
+    el("appFrame").hidden=el("restartApp").hidden=!expanded
+    if(!expanded)el("appNotice").textContent="Test the design here with sample data. Existing source files stay unchanged."
+  }
+  function showApp(){
+    if(locked()||view!=="chat"||!designer.value)return
+    clearFrame()
+    const design=designer.value,problem=designer.validate(design)||behaviorPlan(design).reason
+    if(problem){previewControls();el("appNotice").textContent=problem;return}
+    const payload={brand:design.brand,direction:design.direction,accent:design.accent,
+      screens:design.screens.map(({title,description,action,layout,next,items})=>({title,description,action,layout,next,items:[...items]}))}
+    const frame=document.createElement("iframe"),channel=new MessageChannel()
+    frameRevision=designer.revision
+    frame.title=design.brand+" preview"
+    frame.setAttribute("sandbox","allow-scripts")
+    frame.referrerPolicy="no-referrer"
+    frame.src="./chat-preview.html?v=1"
+    const timer=setTimeout(()=>finish(false),10000)
+    disposeFrame=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
+    function finish(ok){
+      if(!frame.isConnected)return
+      clearTimeout(timer);channel.port1.close()
+      el("appNotice").textContent=ok?"Temporary preview. Use sample data only. Hiding, editing or restarting clears preview inputs.":"Preview unavailable. Restart or open Review design."
+    }
+    channel.port1.onmessage=e=>finish(e.data===true)
+    frame.onload=()=>{
+      frame.onload=null
+      frame.contentWindow.postMessage(payload,"*",[channel.port2])
+    }
+    el("appFrame").append(frame)
+    previewControls()
+    el("appNotice").textContent="Loading preview…"
+    el("inlineApp").scrollIntoView({block:"nearest"})
+  }
+  el("toggleApp").onclick=()=>{
+    if(frameRevision===null)showApp()
+    else{clearFrame();previewControls()}
+  }
+  el("restartApp").onclick=showApp
+  el("reviewApp").onclick=()=>{
+    if(locked()||!designer.value)return
+    switchView("design")
+    el("canvas").focus({preventScroll:true});el("canvas").scrollIntoView({block:"start"})
+  }
+  function previewInChat(){
+    changed();showApp()
+    userMessage.textContent="Try the app below. Review design when you’re ready to approve it."
+  }
   let undoEdit=null
   function proposedEdit(){
     const current=designer.value
@@ -539,6 +602,7 @@
     return {next,detail}
   }
   function editControls(){
+    previewControls()
     const show=view==="chat"&&!!designer.value&&!workflow.active
     el("chatEdit").hidden=!show
     if(!show)return
@@ -560,9 +624,9 @@
     undoEdit=undo?null:{revision:designer.revision,previous}
     workflow.invalidate()
     bubble("You",undo?"Undo edit":turn.value.trim())
-    bubble("AKAI · Local",detail+". Open Design to review. Source files are unchanged.")
+    bubble("AKAI · Local",detail+". Preview updated. Source files are unchanged.")
     if(!undo)turn.value=""
-    retrying=false;changed()
+    retrying=false;changed();showApp()
   }
   el("applyChatEdit").onclick=()=>{
     const proposal=proposedEdit()
@@ -626,7 +690,7 @@
   function changed(){consent.checked=false;sync()}
   window.addEventListener("focus",()=>{acquisition.expire();reviewBrief.expire()})
   window.addEventListener("pagehide",()=>{
-    provider_token="";connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
+    clearFrame();provider_token="";connections.reset();dropAttachment();panels();el("projectQuestion").value="";workflow.stopLocal();reviewBrief.clear();acquisition.clear();coordination.receipt("",[]);discard()
     tracker.reset();adaptation.reset();behaviour.reset();solo.reset();gaps.stopHandoff();gaps.closeMemory()
     gaps.render();changed()
   })
@@ -704,7 +768,7 @@
   }
   function forget(keepHistory=false){
     if(keepHistory)lockChats?.newChat();else lockChats?.()
-    undoEdit=null;retrying=false;activeChat?.abort()
+    clearFrame();undoEdit=null;retrying=false;activeChat?.abort()
     dropAttachment();panels();el("projectQuestion").value="";connections.reset();el("projectRead").value="overview"
     logic.reset()
     reviewBrief.clear();acquisition.clear()
@@ -768,19 +832,14 @@
     if(!parsed)return
     if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
     designer.mount(parsed.design)
-    changed();switchView("design")
-    if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>{
-      if(view==="design"){el("canvas").focus({preventScroll:true});el("canvas").scrollIntoView({block:"start"})}
-    })
-    userMessage.textContent=parsed.design.direction.includes("Save: device.")?"Review before approval. Save and pause stores unencrypted answers in this browser. No submission.":"Review the steps before approval. Local workflow only. No storage or submission."
+    previewInChat()
   }
   el("localCart").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||!/\bcart\b/i.test(goal.value))return
     const parsed=cartBrief(goal.value)
     if(parsed.error){userMessage.textContent=parsed.error;goal.focus();return}
     designer.mount(parsed.design)
-    changed();switchView("design")
-    userMessage.textContent=parsed.sample?"Edit the sample products and rupee prices in Design before approval. Local demo only. No payments or orders are sent.":"Review your products and prices in Design before approval. This local demo does not take payments or send orders."
+    previewInChat()
   }
   el("localGame").onclick=()=>{
     if(busy||closed||designer.value||workflow.active||! /\bludo\b/i.test(goal.value))return
@@ -793,8 +852,7 @@
     design.direction="Local Ludo. "+plan.players+" players, "+plan.pieces+" pieces each. No blockades. A six or capture grants another roll. Three sixes end a turn. Exact finish."
     design.screens[0].items=[plan.players+" players",plan.pieces+" pieces per player"]
     designer.mount(design)
-    changed();switchView("design")
-    userMessage.textContent="Review all three screen states and the game rules before approving. No AI request was made."
+    previewInChat()
   }
   el("newChat").onclick=()=>{
     if(busy||closed||workflow.active||runtime.running)return
@@ -1004,7 +1062,7 @@
     restore(entry,status,matched){
       const safe=matched&&!historyBox.textContent.includes("AKAI · Local")
       if(hasWork(safe)||memory?.current){
-        status.textContent="Your work is still open. Save it first, then start a new chat. For an active project, use an empty AKAI tab."
+        status.textContent="This tab has unfinished work. Open the saved chat in an empty AKAI tab."
         return false
       }
       panels();dropAttachment();historyBox.replaceChildren();retrying=false;goal.value=entry.brief

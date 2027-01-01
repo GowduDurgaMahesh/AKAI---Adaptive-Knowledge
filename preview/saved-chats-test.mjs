@@ -43,6 +43,7 @@ try{
   }
   const page=await ctx.newPage()
   await create(page)
+  assert.equal(await page.locator("#saveConversation").count(),0)
   await unlock(page,true)
   await page.evaluate(()=>{
     goal.value="Fictional library"
@@ -59,7 +60,7 @@ try{
   assert(await page.evaluate(()=>document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth))
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/Fictional library|Show titles|fictional phrase|Unsent draft|Temporary attachment/)
   await page.click(".chatSnapshot button")
-  assert.match(await page.innerText("#chatNotice"),/still open/)
+  assert.match(await page.innerText("#chatNotice"),/unfinished work/)
   await page.click("#closeChats")
   assert.equal(await page.locator(".chatSnapshot").count(),0)
   const other=await ctx.newPage()

@@ -14,12 +14,22 @@ function section(start,end){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 try{
   for(const width of [360,1280]){
-    const page=await browser.newPage({bypassCSP:true,viewport:{width,height:800}})
+    const page=await browser.newPage({viewport:{width,height:800}})
     const errors=[];page.on("pageerror",e=>errors.push(e.message))
-    await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,""))
+
     const requests=[]
-    await page.route("**/*",route=>{requests.push(route.request().url());return route.abort()})
-    await page.addScriptTag({content:read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
+    let fixtureScript=""
+    await page.route("**/*",route=>{
+      const url=new URL(route.request().url()),name=url.pathname.slice(1)
+      if(url.origin==="https://chat.invalid"){
+        if(name==="fixture.js")return route.fulfill({contentType:"text/javascript",body:fixtureScript})
+        if(!name)return route.fulfill({contentType:"text/html",body:html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")})
+        if(["chat-preview.js","chat-preview.html","builder.js","chat-shell.js"].includes(name))return route.fulfill({contentType:name.endsWith(".js")?"text/javascript":"text/html",body:read(name)})
+      }
+      requests.push(url.href);return route.abort()
+    })
+    await page.goto("https://chat.invalid/")
+    fixtureScript=read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
       const el=id=>document.getElementById(id),goal=el("goal"),turn=el("turn"),send=el("send"),consent=el("consent"),historyBox=el("history"),userMessage=el("message")
       const workflow={active:false,invalidate(){}},locked=()=>busy||closed,designer=createDesigner(el,()=>{},changed,()=>{},locked),coder={dirty:false},lockChats={auto(){window.saves++}},actions={chat:"Send to coordinator"},documents=[],coordination={}
       let view="chat",busy=false,closed=false
@@ -42,7 +52,7 @@ try{
       }
       goal.oninput=turn.oninput=()=>{retrying=false;changed()}
       consent.onchange=render
-      ${section('  el("localFlow").onclick=', '  el("localCart").onclick=')}
+      ${section('  el("localFlow").onclick=', '  el("newChat").onclick=')}
       const expire=()=>false,reviewBrief={clear(){}},acquisition={clear(){}},gaps={render(){}},facts=[],headers={}
       let source="",planSource=""
       coordination.selection=()=>null;coordination.receipt=()=>{}
@@ -56,9 +66,10 @@ try{
         return {ok:true,json:async()=>({message:"Answer "+calls.length})}
       }
       ${section('  function bubble(', '  memory=createMemory(')}
-    `})
+    `
+    await page.addScriptTag({url:"/fixture.js"})
     page.setDefaultTimeout(3000)
-    await page.addScriptTag({content:read("chat-shell.js")})
+    await page.addScriptTag({url:"/chat-shell.js"})
     assert(await page.locator("#side").isHidden())
     assert.equal(await page.locator("#projects").isHidden(),width<=1000)
     assert(await page.locator("#chatActions").isHidden())
@@ -113,7 +124,26 @@ try{
     assert.equal(await page.inputValue("#turn"),"Change the heading")
     assert(await send.isDisabled())
     await build.click({timeout:3000})
-    assert.equal(await page.evaluate(()=>window.mode),"design")
+    assert.equal(await page.evaluate(()=>view),"chat")
+    assert.equal(await page.locator("#saveConversation").count(),0)
+    const app=page.frameLocator("#appFrame iframe")
+    await app.getByText("Art",{exact:true}).click()
+    await app.locator("input").first().fill("Test user")
+    await app.locator("input").last().fill("wrong")
+    await app.locator(".primary").click()
+    assert.match(await app.locator("#status").innerText(),/valid/)
+    await app.locator("input").last().fill("test@example.invalid")
+    await app.locator(".primary").click()
+    assert.match(await app.locator("#app").innerText(),/test@example.invalid/)
+    assert.equal(await app.locator(".saveDraft").count(),0)
+    assert.equal(await page.evaluate(()=>designer.approved),false)
+    await page.click("#restartApp")
+    await app.getByText("Art",{exact:true}).waitFor()
+    assert.doesNotMatch(await app.locator("#app").innerText(),/Test user/)
+    await page.click("#toggleApp")
+    assert.equal(await page.locator("#appFrame iframe").count(),0)
+    await page.click("#toggleApp")
+    await app.getByText("Art",{exact:true}).waitFor()
     assert(await build.isHidden())
     assert(!(await page.isChecked("#consent")))
     await page.evaluate(()=>{
@@ -126,6 +156,7 @@ try{
       assert.equal(await page.evaluate(()=>JSON.stringify(designer.value)),before)
       await page.click("#applyChatEdit")
       assert((await page.evaluate(()=>JSON.stringify(designer.value))).includes(result))
+      if(result==="Lantern")await app.getByText(/Lantern/).waitFor()
       await page.click("#undoChatEdit")
       assert.equal(await page.evaluate(()=>JSON.stringify(designer.value)),before)
     }
@@ -136,6 +167,18 @@ try{
       view="chat";designer.clear();historyBox.replaceChildren()
       turn.value="";goal.value="Plan a fictional library";attachment.value="Temporary excerpt";changed()
     })
+    await page.evaluate(()=>{goal.value="Shopping cart for BookNest: Pen ₹10, Notebook ₹49.50";el("localCart").onclick()})
+    await app.locator(".add").first().click()
+    await app.locator(".primary").click()
+    assert.match(await app.locator("#app").innerText(),/₹10/)
+    await page.evaluate(()=>{designer.clear();goal.value="Ludo for 2 players";el("localGame").onclick()})
+    await app.locator(".primary").click()
+    await app.locator(".board").waitFor()
+    await page.click("#reviewApp")
+    assert.equal(await page.evaluate(()=>view),"design")
+    assert.equal(await page.evaluate(()=>designer.approved),false)
+    await page.evaluate(()=>{view="chat";designer.clear();goal.value="Plan a fictional library";changed()})
+    console.log(width,"inline form validation, isolation, edit refresh, cart, game and design review passed")
     const submit=async()=>{await page.check("#consent");await send.click()}
     await submit()
     const retry=page.locator("[data-retry]")

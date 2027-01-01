@@ -605,6 +605,12 @@ header :is(#menuToggle,#toolToggle):hover{border-color:var(--ring)}
 #chatEdit{padding:12px 16px;background:var(--soft);border-radius:18px;margin:8px 0}
 #chatEdit small{display:block;line-height:1.5}
 #chatEdit button{margin-top:8px}
+#inlineApp{border:1px solid var(--line);border-radius:22px;background:var(--panel);margin:10px 0;padding:12px;min-width:0;scroll-margin-top:82px}
+#inlineApp .row{justify-content:space-between;gap:6px}
+#inlineApp button{font-size:13px;padding:8px 12px;min-height:40px}
+#appHeading{overflow-wrap:anywhere;flex:1}
+#appFrame iframe{display:block;background:white;width:100%;height:clamp(340px,55dvh,600px);border:1px solid var(--line);border-radius:14px;margin:10px 0}
+#appNotice{display:block;margin:8px 0;line-height:1.5}
 </style></head>
 <body><main>
 <header><div class="brand"><button id="menuToggle" aria-controls="projects" aria-label="Recent projects" hidden><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span><span>Projects</span></button><svg class="mark" aria-hidden="true" viewBox="0 0 48 48" fill="currentColor"><path d="M24 0C27 16 32 21 48 24 32 27 27 32 24 48 21 32 16 27 0 24 16 21 21 16 24 0Z"/><circle cx="40" cy="7" r="4"/></svg>AKAI</div><div class="row"><select id="theme" aria-label="Appearance" title="Auto uses light from 6 am and dark from 6 pm, local time"><option value="auto">Auto</option><option value="day">Light</option><option value="night">Dark</option></select><button id="toolToggle" aria-controls="side" aria-label="Workspace" hidden><span>Workspace</span><span aria-hidden="true" class="railGlyph"><i></i><i></i><i></i></span></button><button id="exit" hidden>Sign out</button></div></header>
@@ -930,6 +936,12 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div id="starters" aria-label="Example prompts" role="group">
 <button id="startEvent">Event signup</button><button id="startShop">Shopping cart</button><button id="startGame">Ludo game</button>
 </div>
+<section id="inlineApp" hidden aria-label="App preview" tabindex="-1">
+<div class="row"><strong id="appHeading"></strong><button id="toggleApp" aria-expanded="false" aria-controls="appFrame">Preview</button></div>
+<div id="appFrame" hidden></div>
+<small id="appNotice" role="status"></small>
+<div class="row"><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
+</section>
 <div id="chatEdit" hidden>
 <small id="editHint"></small>
 <div class="row"><button id="editPrompt">Describe a change</button><button id="applyChatEdit" class="primary" hidden>Apply change</button><button id="undoChatEdit" hidden>Undo edit</button></div>
@@ -1512,8 +1524,8 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <label id="confirmRow">Repeat passphrase<input type="password" id="chatConfirm" maxlength="256" autocomplete="off"></label>
 <button class="primary" type="submit" id="unlockChats">Unlock &amp; auto-save</button></form>
 <div class="stack" id="chatShelf" hidden>
-<small>Each copy includes the brief and latest AI answer per exchange. Replies may quote private information. Files, local reports, attachments and unsent follow-ups stay out. Switch chats after saving. Active projects need a separate tab.</small>
-<div class="row"><button id="saveConversation">Save separate copy</button><button id="lockHistory">Lock</button></div>
+<small>History updates automatically after each AI reply. It includes the brief and latest AI answer per exchange. Replies may quote private information. Files, local reports, attachments and unsent follow-ups stay out. Switch between saved chats here. Active projects need a separate tab.</small>
+<div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=2"></script><script src="./check.js?v=58"></script><script src="./chat-shell.js?v=5"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=15"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=6"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=15"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./check.js?v=59"></script><script src="./chat-shell.js?v=5"></script></body></html>
