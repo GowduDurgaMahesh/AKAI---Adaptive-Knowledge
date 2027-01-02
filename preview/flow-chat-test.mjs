@@ -363,6 +363,9 @@ try{
       view="chat";turn.value="";changed()
     })
     await page.click("#editPrompt")
+    await page.evaluate(()=>{showApp();turn.focus()})
+    await page.locator("#appNotice").filter({hasText:"Temporary preview"}).waitFor()
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"turn","Reloaded preview must keep focus in the chat composer")
     for(const [command,result] of [["Change button color to teal","teal"],["Rename app to Lantern","Lantern"],["Add a phone field to screen 2","phone"],["Rename button on screen 2 to Check","Check"]]){
       const before=await page.evaluate(()=>JSON.stringify(designer.value))
       await page.fill("#turn",command)

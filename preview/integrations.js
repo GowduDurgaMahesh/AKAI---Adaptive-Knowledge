@@ -408,6 +408,38 @@ async function readPublicJobs(snapshot,run,signal){
   return text.length>12000?text.slice(0,12000)+"\nMore on GitHub":text
 }
 
+function parseBrowserSteps(text){
+  if(typeof text!=="string"||text.length>2000)throw Error("Invalid browser steps")
+  const steps=text.trim().split(/\r?\n/).map(line=>{
+    const m=line.trim().match(/^(click|expect|fill) +(.{1,180})$/)
+    if(!m)throw Error("Use click, fill or expect followed by a label or text")
+    const [_,action,label]=m
+    if(action!=="fill")return {action,label}
+    const parts=label.split(" = ")
+    if(parts.length!==2||parts.some(x=>!x.trim()))throw Error("Use fill Label = value")
+    return {action,label:parts[0].trim(),value:parts[1].trim()}
+  })
+  if(steps.length>16||steps.at(-1).action!=="expect"||!steps.some(s=>s.action!=="expect"))throw Error("Use up to 16 steps including an action and a final expect")
+  return steps
+}
+
+function importedBrowserResult(report,steps,ready){
+  const results=report.browser
+  if(results===undefined)return steps?"Browser steps were not run. Use --browser.":""
+  if(!steps)throw Error()
+  const plan=parseBrowserSteps(steps)
+  if(!ready&&results==="skipped")return "Browser steps skipped. Check the build, types, startup and tests."
+  if(!ready)throw Error()
+  if(results==="unavailable")return "Chromium unavailable. Check Playwright and Chromium installation."
+  if(!Array.isArray(results)||results.length!==2)throw Error()
+  return results.map((r,i)=>{
+    if(r.width!==[360,1280][i]||!Number.isInteger(r.step)||r.step<0||r.step>plan.length||
+      !["passed","failed","timeout"].includes(r.status)||r.status==="passed"&&r.step!==plan.length)throw Error()
+    const detail=r.status==="passed"?plan.length+" steps":r.step?"step "+r.step+" ("+plan[r.step-1].action+")":"opening screen"
+    return "Chromium "+r.width+" px · "+r.status+" · "+detail
+  }).join("\n")
+}
+
 function createConnections(el,api){
   const select=el("provider"),file=el("providerFile"),repo=el("repoName"),ref=el("repoRef"),path=el("repoPath"),result=el("providerResult")
   const refs=new Map()
@@ -459,6 +491,21 @@ function createConnections(el,api){
     return list
   }
   const offline=el("offlineBox"),entry=el("offlineEntry"),localResult=el("offlineReport"),inputReport=el("offlineInput")
+  const browserSteps=el("browserSteps"),browserBox=el("browserTestBox")
+  const stepsText=()=>browserBox.hidden?"":browserSteps.value.trim()
+  function updateSteps(clear=false){
+    if(clear)browserSteps.value=""
+    browserBox.hidden=!/\.(jsx|tsx|vue)$/.test(entry.value)
+    const help=el("browserStepsHelp")
+    el("offlineExport").disabled=false
+    try{
+      help.textContent=stepsText()?parseBrowserSteps(stepsText()).length+" steps ready for export.":"Leave empty for standard checks."
+    }catch(error){
+      help.textContent=error.message
+      el("offlineExport").disabled=true
+    }
+    resetReport()
+  }
   let serial=0
   const sourceFiles=()=>working.filter(f=>/\.(m?js|ts|jsx|tsx|vue|css)$/.test(f.path))
   const testFile=p=>/(?:^|[._/-])test\.(m?js|ts|jsx|tsx)$/.test(p)
@@ -472,15 +519,17 @@ function createConnections(el,api){
       const files=sourceFiles()
       for(const f of files)if(!testFile(f.path)&&!f.path.endsWith(".css"))entry.add(new Option(f.path,f.path))
       offline.hidden=!entry.options?.length
+      updateSteps(true)
       el("offlineScope").textContent=files.length+" selected script or CSS files · "+files.filter(f=>testFile(f.path)).length+" test files · other formats excluded"
     }
   }
   function payload(){
-    return JSON.stringify({format:"akai-build-1",repo:snapshot.repo,commit:snapshot.sha,entry:entry.value,files:sourceFiles()})
+    return JSON.stringify({format:"akai-build-1",repo:snapshot.repo,commit:snapshot.sha,entry:entry.value,files:sourceFiles(),...(stepsText()?{browserSteps:stepsText()}:{})})
   }
-  entry.onchange=resetReport
+  entry.onchange=()=>updateSteps(true)
+  browserSteps.oninput=()=>updateSteps()
   el("offlineExport").onclick=()=>{
-    if(!snapshot||!entry.value||api.locked()||waiting)return
+    if(!snapshot||!entry.value||api.locked()||waiting||el("offlineExport").disabled)return
     const a=document.createElement("a")
     a.download="AKAI-project.json"
     a.href=URL.createObjectURL(new Blob([payload()],{type:"application/json"}))
@@ -505,7 +554,12 @@ function createConnections(el,api){
         !(built?states.includes(r.startup):r.startup==="skipped")||
         !(built&&hasTests?[...states,"unverified"].includes(r.tests):r.tests==="skipped")||
         (r.tests==="passed"&&!r.count)||(r.tests==="skipped"&&r.count))throw Error()
-      localResult.textContent=(/\.vue$/.test(entry.value)?"Vue · entry checks server rendering only\n":/\.[jt]sx$/.test(entry.value)?"React · entry checks server rendering only\n":"")+"Imported report · matching snapshot · self-reported, not release approval\nTypeScript · "+(r.types||"not reported")+"\nBundle · "+r.build+"\nEntry process · "+r.startup+"\nTests · "+r.tests+" · "+r.count+" reported cases"
+      const browser=importedBrowserResult(r,stepsText(),built&&r.startup==="passed"&&r.types!=="failed"&&(!hasTests||r.tests==="passed"))
+      const framework=/\.vue$/.test(entry.value)?"Vue":/\.[jt]sx$/.test(entry.value)?"React":""
+      localResult.textContent=["Imported report · matching snapshot · self-reported, not release approval",
+        "TypeScript · "+(r.types||"not reported"),"Bundle · "+r.build,
+        (framework?framework+" server render":"Entry process")+" · "+r.startup,
+        "Tests · "+r.tests+" · "+r.count+" reported cases",browser].filter(Boolean).join("\n")
     }catch{if(serial===current)localResult.textContent="Invalid or mismatched report. Export this selection and run it again."}
   }
   function refreshFunctions(initial){
@@ -576,7 +630,7 @@ function createConnections(el,api){
     }catch{stopProbe("Local checks unavailable.")}
   }
   function resetEdits(){
-    resetReport();offline.hidden=true;offline.open=false;entry.replaceChildren();el("offlineScope").textContent=""
+    offline.hidden=true;offline.open=false;entry.replaceChildren();updateSteps(true);browserBox.open=false;el("offlineScope").textContent=""
     linked.checked=false;baseline=[];functions=[];originals=[];examples.value="";fnSelect.replaceChildren();el("repoTests").hidden=true;stopProbe()
     working=[];proposals=[];undo=[]
     choice.replaceChildren();changedFile.replaceChildren()
