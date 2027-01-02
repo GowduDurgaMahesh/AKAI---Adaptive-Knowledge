@@ -262,6 +262,47 @@ try{
     assert((await page.locator("#viewBody iframe").boundingBox()).width<=390)
     await page.keyboard.press("Escape")
     assert.equal(await page.locator("#viewBody iframe").count(),0)
+    // Probe alternate conditional choices and later screens without touching the visible session.
+    const checkRoutes=async(kind,extra)=>{
+      await page.evaluate(({kind,extra})=>{
+        let design
+        if(kind==="branch")design=parseLocalFlow("App: Visit\nChoose Type: Home, Studio, Office, Other\nForm Travel if Type = Other: City, Email [email]\nForm Details: Name, Guests [number]").design
+        if(kind==="cart")design=cartSample()
+        if(kind==="loan")design={brand:"Books",direction:"Library checkout",accent:"teal",screens:[
+          {layout:"list",title:"Shelf",items:["A","B"],action:"Select",description:"Titles",next:1},
+          {layout:"detail",title:"Copy",items:["A","B"],action:"Borrow",description:"Copy",next:2},
+          {layout:"success",title:"Done",items:["A","B"],action:"Home",description:"Result",next:0}
+        ]}
+        window.layoutApproved=false
+        openFileView({design,css:projectSource(design,true)["style.css"]+extra},"Fictional layout",()=>{window.layoutApproved=true})
+      },{kind,extra})
+      await page.locator("#viewChecks").filter({hasText:/1024 px/}).waitFor()
+      assert.equal(await page.locator("#viewProbes iframe").count(),0)
+      return page.innerText("#viewChecks")
+    }
+    const branchReport=await checkRoutes("branch","@media(max-width:350px){input[type=email]{display:none}} .editStep{min-width:600px}")
+    assert.match(branchReport,/4 screens/)
+    assert.match(branchReport,/320 px — Hidden controls or content \(screen 2\) · Content too wide \(screen 4\)/)
+    assert.equal(await page.evaluate(()=>layoutApproved),false)
+    await files.getByText("Other",{exact:true}).click()
+    assert.equal(await files.getByLabel("City").inputValue(),"")
+    await page.click("#viewClose")
+    const cartReport=await checkRoutes("cart","@media(max-width:350px){.increase{display:none} #app:has(.item):not(:has(.add,.increase)) .total{width:700px}}")
+    assert.match(cartReport,/320 px — Hidden controls or content \(screen 2\) · Content too wide \(screen 3\)/)
+    assert.equal(await page.evaluate(()=>layoutApproved),false)
+    assert(await files.locator(".primary").isDisabled())
+    assert.match(await files.locator(".total").innerText(),/0\.00/)
+    await page.click("#viewClose")
+    const hiddenSummary=await checkRoutes("branch","@media(min-width:900px){.answer{opacity:0}}")
+    assert.match(hiddenSummary,/1024 px — Hidden controls or content \(screen 4\)/)
+    assert.equal(await page.evaluate(()=>layoutApproved),false)
+    await page.click("#viewClose")
+    const loanReport=await checkRoutes("loan","")
+    assert.match(loanReport,/3 screens/)
+    assert.equal(await page.evaluate(()=>layoutApproved),true)
+    assert.match(await files.locator(".item").first().innerText(),/Available/)
+    await page.click("#viewClose")
+    console.log(width,"conditional branch, summary, cart, receipt and library layout isolation passed")
     await page.getByText("Use again",{exact:true}).click()
     assert.equal(await page.inputValue("#turn"),"Change the heading")
     assert(await send.isDisabled())
@@ -372,7 +413,7 @@ try{
       coder.sync()
       el("previewProposal").click()
     },css)
-    await page.getByText(/320 px — Hidden controls or title · Content too wide/).waitFor()
+    await page.getByText(/320 px — Hidden controls or content .*Content too wide/).waitFor()
     assert(await page.isDisabled("#acceptFile"))
     await page.click("#viewClose")
     await page.evaluate(css=>{
