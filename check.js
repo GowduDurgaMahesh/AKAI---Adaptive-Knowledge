@@ -559,6 +559,10 @@
     if(lines.length>7)return issue("The local builder supports up to seven steps plus a summary.")
     const parsed=parseLocalFlow(["App: "+brand,...records?["Save: responses"]:device?["Save: device"]:[],...lines].join("\n"))
     if(cloud&&parsed.design)parsed.design.direction="Local workflow. Supabase export requested. Separate invitation-only account responses."
+    if(parsed.design&&!multi){
+      const purpose=/booking/i.test(head[1])?"booking":/feedback|survey/i.test(head[1])?"feedback":/event|conference|workshop|rsvp/i.test(head[1])?"event":""
+      if(purpose)parsed.design.direction+=" Layout: "+purpose+"."
+    }
     return {...parsed,plain:true}
   }
   function flowOutline(design){
@@ -665,7 +669,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=5"
+    frame.src="./chat-preview.html?v=6"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
