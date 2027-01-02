@@ -622,8 +622,8 @@ body.dark #appFrame iframe,body.dark #viewBody iframe{color-scheme:dark}
 #viewSize[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 #viewStatus{font-size:14px;line-height:1.45;margin:10px 0}
 #viewBody iframe{display:block;margin:auto;width:100%;height:68dvh;background:white;border-radius:12px;border:1px solid var(--line)}
-#viewProbes{position:fixed;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
-#viewProbes iframe{display:block;border:0;max-width:none}
+#tryProbes,#viewProbes{position:fixed;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+#tryProbes iframe,#viewProbes iframe{display:block;border:0;max-width:none}
 #viewChecks{padding:10px 12px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:12px;font-size:14px;margin-bottom:10px;white-space:pre-line}
 #viewBody.phone iframe{max-width:390px}
 #history .codeBlock div{flex-wrap:wrap;gap:4px}
@@ -867,6 +867,12 @@ node akai-providers.mjs cloudflare</pre>
 <div id="sourceChoices" style="max-height:14rem;overflow:auto;overflow-wrap:anywhere"></div>
 <button id="sourceRun">Analyze selected files</button>
 <div id="sourceResult" class="output" aria-live="polite"></div>
+<div class="stack" id="repoLayout" hidden>
+<label>HTML page<select id="repoPage"></select></label>
+<small>Check the selected HTML with all selected CSS in selection order. Scripts, links and external files stay disabled. Limit of 100,000 characters each for HTML and combined CSS.</small>
+<button id="repoPreview">Check layout on this device</button>
+<small id="repoPreviewNote" role="status"></small>
+</div>
 <details id="offlineBox" hidden>
 <summary>Build and run tests offline</summary>
 <div class="stack">
@@ -968,7 +974,7 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div class="row"><strong id="appHeading"></strong><button id="toggleApp" aria-expanded="false" aria-controls="appFrame">Preview</button></div>
 <div id="appFrame" hidden></div>
 <small id="appNotice" role="status"></small>
-<div class="row"><button id="chatStyle" hidden>Redesign with AI</button><button id="chatFiles" hidden>Preview files</button><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
+<div class="row"><button id="chatTest">Test app</button><button id="chatStyle" hidden>Redesign with AI</button><button id="chatFiles" hidden>Preview files</button><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
 </section>
 <div id="chatEdit" hidden>
 <small id="editHint"></small>
@@ -1563,6 +1569,15 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <dialog id="fileView" aria-labelledby="fileViewTitle">
 <div class="row"><strong id="fileViewTitle">File preview</strong><button id="viewSize" aria-pressed="false">Phone width</button><button id="viewClose">Close</button></div>
 <p role="status" id="viewStatus"></p>
+<section id="tryPanel" hidden>
+<strong>Interaction test</strong>
+<div class="output" id="tryResult" role="status" style="white-space:pre-line"></div>
+<details><summary>Edit test steps</summary>
+<label>Use fictional values only<textarea id="trySteps" autocomplete="off" spellcheck="false" rows="5" maxlength="2000"></textarea></label>
+<small>Use exact names. Try “fill Name = Sample”, “click Continue” and “expect Summary” on separate lines. Each run starts fresh. Steps clear when you close.</small>
+<button id="tryRun">Run test</button></details>
+<div id="tryProbes" inert aria-hidden="true"></div>
+</section>
 <div id="viewChecks" role="status" hidden></div>
 <div id="viewProbes" inert aria-hidden="true"></div>
 <div id="viewBody"></div>
@@ -1580,4 +1595,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=21"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=21"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=17"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=71"></script><script src="./chat-shell.js?v=6"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=21"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=21"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=18"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=72"></script><script src="./chat-shell.js?v=6"></script></body></html>

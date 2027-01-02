@@ -268,6 +268,8 @@ function reviewSources(selected,paths,partial,edits){
         if(/^\s*\[/.test(line))section=/^\s*\[(?:workspace\.|dev-|build-)?dependencies\]/.test(line)
         else if(section)add(line.match(/^\s*([\w-]+)\s*=/)?.[1])
       }
+    }else if(path.endsWith(".html")||path.endsWith(".css")){
+      roles.add(path.endsWith(".html")?"Static HTML · scripts disabled":"CSS · layout reference")
     }else if(path.endsWith(".rs")){
       roles.add("Rust · line hints")
       text.split("\n").forEach((line,i)=>{
@@ -512,7 +514,26 @@ function createConnections(el,api){
   function resetReport(){
     serial++;inputReport.value=localResult.textContent=""
   }
+  const repoPage=el("repoPage")
+  function layoutOptions(){
+    repoPage.replaceChildren()
+    for(const file of working)if(file.path.endsWith(".html"))repoPage.add(new Option(file.path,file.path))
+    el("repoLayout").hidden=!repoPage.options.length
+    el("repoPreviewNote").textContent=""
+  }
+  el("repoPreview").onclick=()=>{
+    if(waiting||api.locked()||!snapshot)return
+    const html=working.find(f=>f.path===repoPage.value&&f.path.endsWith(".html"))?.text
+    const css=working.filter(f=>f.path.endsWith(".css")).map(f=>f.text).join("\n")
+    if(!html||html.length>100000||css.length>100000){
+      el("repoPreviewNote").textContent="Choose a smaller page or fewer CSS files."
+      return
+    }
+    el("repoPreviewNote").textContent=""
+    api.preview({html,css},"Selected GitHub layout · "+snapshot.sha.slice(0,8)+" · Static preview only.")
+  }
   function refreshOffline(initial){
+    if(initial)layoutOptions()
     resetReport()
     if(initial){
       entry.replaceChildren()
@@ -632,7 +653,7 @@ function createConnections(el,api){
   function resetEdits(){
     offline.hidden=true;offline.open=false;entry.replaceChildren();updateSteps(true);browserBox.open=false;el("offlineScope").textContent=""
     linked.checked=false;baseline=[];functions=[];originals=[];examples.value="";fnSelect.replaceChildren();el("repoTests").hidden=true;stopProbe()
-    working=[];proposals=[];undo=[]
+    working=[];proposals=[];undo=[];layoutOptions()
     choice.replaceChildren();changedFile.replaceChildren()
     approval.checked=false;el("fixApply").disabled=true;el("fixPanel").hidden=true
     for(const id of ["fixReason","fixBefore","fixAfter","fixStatus","fixEvidence","fixHistory"])el(id).textContent=""
@@ -905,7 +926,7 @@ function createConnections(el,api){
     if(data.sha!==treeId)throw Error()
     const items=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/\.(css|html|tsx|jsx|vue)$/i.test(x.path))
     const files=data.tree.filter(x=>x.type==="blob"&&/^100(644|755)$/.test(x.mode)&&typeof x.path==="string")
-    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|vue|css|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
+    const inventory=files.filter(x=>/^[0-9a-f]{40}$/.test(x.sha)&&x.size>0&&x.size<=250000&&/(?:\.(?:[cm]?js|[jt]sx?|vue|css|html|rs)|(?:^|\/)(?:package\.json|Cargo\.toml))$/.test(x.path))
     return {snapshot:{repo:name,root,sha},inventory,paths:new Set(files.map(x=>x.path)),partial:!!data.truncated,tree:items.slice(0,200),report:reviewTree(data),note:!items.length?"No eligible UI files. Review the scan below.":(items.length>200||data.truncated?"Partial list · ":"")+Math.min(200,items.length)+" eligible files. Choose one."}
   })
   async function readBlob(item,signal){
