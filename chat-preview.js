@@ -178,7 +178,10 @@ if(parent!==window&&self.origin==="null"){
           runProject(null)
         }else throw Error()
       }
-      render()
+      // Keep initial title focus out of the parent chat. Subsequent navigation still focuses headings.
+      const container=document.getElementById("app")
+      container.inert=true
+      try{render()}finally{container.inert=false}
       port.postMessage(event.data.measure?measureRoutes(project,plan,render):true)
     }catch{port.postMessage(false)}
     finally{port.close()}

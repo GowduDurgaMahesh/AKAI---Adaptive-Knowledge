@@ -726,7 +726,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=10"
+    frame.src="./chat-preview.html?v=11"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){

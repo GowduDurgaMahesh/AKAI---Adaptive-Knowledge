@@ -873,7 +873,19 @@ node akai-providers.mjs cloudflare</pre>
 <small>Computer required. Only run trusted code you have reviewed. This runs real JavaScript with restricted Deno permissions. It is not a virtual machine. Use a disposable environment for unfamiliar code.</small>
 <label>Entry module<select id="offlineEntry"></select></label>
 <small id="offlineScope"></small>
-<div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs?v=4" download="akai-runner.mjs">Download local runner</a></div>
+<details id="browserTestBox" hidden>
+<summary>Test clicks and forms in Chromium</summary>
+<div class="stack">
+<p>Only use reviewed, trusted React or Vue code in a disposable environment. This runs real JavaScript on your computer. Use fictional values. Steps stay in the exported project file.</p>
+<label>Browser steps · one per line<textarea id="browserSteps" autocomplete="off" rows="4" maxlength="2000" placeholder="fill Title = BookNest&#10;click Add&#10;expect BookNest"></textarea></label>
+<small id="browserStepsHelp" role="status"></small>
+<p>Use exact field labels, button names and visible text. Add 2–16 steps ending in expect. Then export the selected code below. Install the base and matching React or Vue tools first, followed by Playwright and Chromium once with internet access.</p>
+<pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund playwright@1.56.1
+npx --no-install playwright install chromium
+node akai-runner.mjs --browser AKAI-project.json</pre>
+<small>The local runner tests 360 px and 1280 px separately. No site is saved. Load the result below with the same files, entry and steps. A browser pass does not replace unit tests.</small>
+</div></details>
+<div class="row"><button id="offlineExport">Export selected code</button><a href="./akai-runner.mjs?v=5" download="akai-runner.mjs">Download local runner</a></div>
 <small>Put both downloads in a new empty tools folder outside the repository. With Node.js 22+ and npm, run these commands there. The first two are one-time setup and require internet.</small>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm init -y
 npm install --ignore-scripts --no-audit --no-fund esbuild@0.28.2 deno@2.9.10 typescript@5.9.3
@@ -883,12 +895,12 @@ node akai-runner.mjs --run AKAI-project.json</pre>
 <p>Choose a .jsx or .tsx default component that needs no props. Include its imports, CSS and Deno tests. Install the following additional tools in the same empty tools folder before running. Use --site instead of --run to keep the app after passing checks.</p>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund react@19.2.3 react-dom@19.2.3 @types/react@19.2.7 @types/react-dom@19.2.3
 node akai-runner.mjs --site AKAI-project.json</pre>
-<small>Startup checks server rendering. Verify browser interactions separately. Only open trusted output. No automatic deployment or support for custom plugins and other packages.</small></details>
+<small>Startup checks server rendering. Use the optional Chromium check for interactions. Only open trusted output. No automatic deployment or support for custom plugins and other packages.</small></details>
 <details><summary>Build a local Vue app</summary>
 <p>Choose a .vue entry, its local components, JavaScript modules, CSS and Deno tests. Use a template with optional JavaScript script setup. Import local CSS from the script. Inline style blocks, preprocessors and TypeScript components are unsupported.</p>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund vue@3.5.22 @vue/compiler-sfc@3.5.22
 node akai-runner.mjs --site AKAI-project.json</pre>
-<small>Install the base tools above first. The runner checks server rendering and saves a local site only after tests pass. Review browser interactions separately.</small></details>
+<small>Install the base tools above first. The runner checks server rendering and saves a local site only after tests pass. Use the optional Chromium check for interactions.</small></details>
 <details><summary>Review before saving with LangGraph</summary>
 <p>After installing the base and React or Vue tools, use this optional mode. It pauses after passing checks. Type SAVE in the terminal to keep the local site or press Enter to cancel. Closing the process clears the checkpoint.</p>
 <pre class="output" style="white-space:pre-wrap;overflow-wrap:anywhere">npm install --ignore-scripts --no-audit --no-fund @langchain/langgraph@1.8.2 @langchain/core@1.5.7 zod@4.6.7
@@ -1568,4 +1580,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=21"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=21"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=70"></script><script src="./chat-shell.js?v=6"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=21"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=21"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=17"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=71"></script><script src="./chat-shell.js?v=6"></script></body></html>

@@ -10,7 +10,7 @@ import {fileURLToPath} from "node:url"
 import {createHash} from "node:crypto"
 import {spawnSync} from "node:child_process"
 
-if(process.argv.length!==4||!["--run","--site","--review"].includes(process.argv[2]))throw Error("Review the files first. Use node akai-runner.mjs --run AKAI-project.json")
+if(process.argv.length!==4||!["--run","--site","--review","--browser"].includes(process.argv[2]))throw Error("Review the files first. Use node akai-runner.mjs --run AKAI-project.json")
 const input=process.argv[3]
 if(statSync(input).size>10000000)throw Error("Input too large")
 const bytes=readFileSync(input),data=JSON.parse(bytes)
@@ -23,6 +23,78 @@ for(const {path,text} of data.files){
 }
 const tests=[...files.keys()].filter(p=>/(?:^|[._/-])test\.([m]?js|ts|jsx|tsx)$/.test(p))
 if(/\.css$/.test(data.entry)||!files.has(data.entry)||tests.includes(data.entry))throw Error("Choose a non-test entry file")
+// Only the explicit --browser mode runs a reviewed component in Chromium.
+// No local server, persistent profile, external assets or project-defined test commands.
+function readSteps(text){
+  if(typeof text!=="string"||text.length>2000)throw Error("Invalid browser steps")
+  const steps=text.trim().split(/\r?\n/).map(line=>{
+    const m=line.trim().match(/^(click|expect|fill) +(.{1,180})$/)
+    if(!m)throw Error("Use click, fill or expect followed by a label or text")
+    const [_,action,label]=m
+    if(action!=="fill")return {action,label}
+    const parts=label.split(" = ")
+    if(parts.length!==2||parts.some(x=>!x.trim()))throw Error("Use fill Label = value")
+    return {action,label:parts[0].trim(),value:parts[1].trim()}
+  })
+  if(steps.length>16||steps.at(-1).action!=="expect"||!steps.some(s=>s.action!=="expect"))throw Error("Use up to 16 steps including an action and a final expect")
+  return steps
+}
+
+function markup(){return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; base-uri \'none\'; form-action \'none\'"><title>AKAI local preview</title>'+(existsSync(join(dir,"app.css"))?'<link rel="stylesheet" href="./app.css">':'')+'<div id="root"></div><script src="./app.js"></script></html>'}
+
+async function browserChecks(steps){
+  const {chromium}=await import("playwright")
+  const browser=await chromium.launch({chromiumSandbox:true,timeout:15000,...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{})})
+  const base="https://akai.invalid/"
+  const assets=new Map([[base,["text/html",markup()]],[base+"app.js",["text/javascript",readFileSync(join(dir,"app.js"))]]])
+  if(existsSync(join(dir,"app.css")))assets.set(base+"app.css",["text/css",readFileSync(join(dir,"app.css"))])
+  const results=[]
+  try{
+    for(const width of [360,1280]){
+      const result={width,status:"failed",step:0}
+      results.push(result)
+      const context=await browser.newContext({offline:true,serviceWorkers:"block",acceptDownloads:false,viewport:{width,height:800}})
+      let issue=false
+      const timer=setTimeout(()=>context.close().catch(()=>{}),30000)
+      try{
+        await context.route("**/*",route=>{
+          const request=route.request()
+          const asset=assets.get(request.url())
+          if(!asset||request.method()!=="GET"){issue=true;return route.abort()}
+          return route.fulfill({contentType:asset[0],body:asset[1]})
+        })
+        const page=await context.newPage()
+        context.on("page",other=>{issue=true;other.close().catch(()=>{})})
+        page.on("pageerror",()=>{issue=true})
+        page.on("dialog",d=>{issue=true;d.dismiss().catch(()=>{})})
+        page.on("framenavigated",f=>{if(f!==page.mainFrame()||!f.url().startsWith(base))issue=true})
+        page.setDefaultTimeout(3000)
+        await page.goto(base)
+        await page.locator("#root").waitFor({state:"visible"})
+        if(issue)throw Error()
+        for(const [i,step] of steps.entries()){
+          result.step=i+1
+          const root=page.locator("#root")
+          if(step.action==="fill")await root.getByLabel(step.label,{exact:true}).fill(step.value)
+          if(step.action==="click")await root.getByRole("button",{name:step.label,exact:true}).click()
+          if(step.action==="expect")await root.getByText(step.label,{exact:true}).waitFor({state:"visible"})
+          if(issue)throw Error()
+        }
+        result.status="passed"
+      }catch(error){
+        result.status=error.name==="TimeoutError"||context.pages().length===0?"timeout":"failed"
+      }finally{
+        clearTimeout(timer)
+        await context.close()
+      }
+    }
+  }finally{await browser.close()}
+  return results
+}
+
+const browserMode=process.argv[2]==="--browser"
+if(browserMode&&!/\.(jsx|tsx|vue)$/.test(data.entry))throw Error("Choose a React or Vue entry")
+const steps=browserMode?readSteps(data.browserSteps):null
 const family=process.platform==="linux"?"-glibc":""
 const binary=process.platform==="win32"?"deno.exe":"deno"
 const deno=fileURLToPath(new URL("./node_modules/@deno/"+process.platform+"-"+process.arch+family+"/"+binary,import.meta.url))
@@ -173,7 +245,7 @@ try{
   function save(){
     const out=mkdtempSync(join(process.cwd(),"AKAI-site-"))
     for(const name of ["app.js","app.css"])if(existsSync(join(dir,name)))copyFileSync(join(dir,name),join(out,name))
-    writeFileSync(join(out,"index.html"),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; base-uri \'none\'; form-action \'none\'"><title>AKAI local preview</title>'+(existsSync(join(dir,"app.css"))?'<link rel="stylesheet" href="./app.css">':'')+'<div id="root"></div><script src="./app.js"></script></html>',{flag:"wx"})
+    writeFileSync(join(out,"index.html"),markup(),{flag:"wx"})
     console.log("Local browser build",out)
   }
   const eligible=()=>framework&&report.types!=="failed"&&[report.build,report.startup,report.tests].every(s=>s==="passed")
@@ -208,10 +280,21 @@ try{
   }else{
     await compile()
     verify()
+    if(browserMode){
+      if(framework&&report.types!=="failed"&&report.build==="passed"&&report.startup==="passed"&&(!tests.length||report.tests==="passed")){
+        try{
+          report.browser=await browserChecks(steps)
+          for(const row of report.browser)console.log("Browser",row.width,"px",row.status,"· step",row.step)
+        }catch{report.browser="unavailable";console.error("Browser check unavailable. Verify the Playwright installation and Chromium sandbox.")}
+      }else report.browser="skipped"
+    }
     if(process.argv[2]==="--site"&&eligible())save()
   }
 }finally{rmSync(dir,{force:true,recursive:true})}
 const output="AKAI-result-"+report.digest.slice(0,12)+"-"+Date.now()+".json"
 writeFileSync(output,JSON.stringify(report),{flag:"wx"})
 console.log("TypeScript",report.types,"· Bundle",report.build,"· startup",report.startup,"· tests",report.tests,"· cases",report.count,"·",output)
-if(report.types==="failed"||[report.build,report.startup,report.tests].some(s=>s!=="passed"))process.exitCode=1
+if(browserMode){
+  if(!Array.isArray(report.browser)||report.browser.some(r=>r.status!=="passed"))process.exitCode=1
+}else if(report.types==="failed"||[report.build,report.startup,report.tests].some(s=>s!=="passed"))process.exitCode=1
+
