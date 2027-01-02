@@ -47,12 +47,12 @@ function trySteps(steps){
     const target=clean(label)
     if(action==="expect"){
       const texts=[...root.querySelectorAll("h1,h2,p,strong,button,.item,small,span"),document.getElementById("status")]
-      if(!texts.some(n=>visible(n)&&clean(n.innerText)===target))return fail("missing")
+      if(!texts.some(n=>visible(n)&&clean(n.textContent)===target))return fail("missing")
       continue
     }
     if(!["click","fill"].includes(action))throw Error()
     const matches=[...root.querySelectorAll(action==="click"?"button":"input")].filter(n=>visible(n)&&
-      [n.getAttribute("aria-label"),action==="click"?n.innerText:n.labels?.[0]?.innerText].some(s=>s&&clean(s)===target))
+      [n.getAttribute("aria-label"),action==="click"?n.textContent:n.labels?.[0]?.textContent].some(s=>s&&clean(s)===target))
     if(matches.length!==1)return fail(matches.length?"ambiguous":"missing")
     const control=matches[0]
     if(control.disabled||control.readOnly||getComputedStyle(control).pointerEvents==="none")return fail("disabled")
@@ -83,6 +83,7 @@ function measureScreen(mode){
     for(let parent=node;parent;parent=parent.parentElement){
       if(Number(getComputedStyle(parent).opacity)===0)result.hidden=true
     }
+    if(mode!=="static"&&node.matches("button:enabled,input:enabled,select:enabled,textarea:enabled")&&getComputedStyle(node).pointerEvents==="none")result.untappable=true
     if(race&&node.matches(".board")&&(rect.width<Math.min(260,innerWidth*.85)||Math.abs(rect.width-rect.height)>2))result.board=true
     // Tokens also have a dedicated, full-size control for every legal move.
     if(race&&node.matches(".piece"))continue
@@ -96,7 +97,7 @@ function measureScreen(mode){
 function measureRoutes(project,plan,render){
 
   const root=document.getElementById("app"),screens=project.screens
-  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set(),board:new Set()}
+  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set(),board:new Set(),untappable:new Set()}
   const workflow=plan.kind==="workflow",cart=plan.kind==="cart"
   if(!screens.length||screens.length>8)throw Error()
   function check(i){
@@ -173,7 +174,7 @@ function measureRoutes(project,plan,render){
       i=screen.next
     }
   }
-  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small],board:[...issues.board]}
+  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small],board:[...issues.board],untappable:[...issues.untappable]}
 }
 // Render only the bundled templates in a unique-origin sandbox. Never evaluate project files.
 if(parent!==window&&self.origin==="null"){
@@ -187,7 +188,7 @@ if(parent!==window&&self.origin==="null"){
         renderLayout(html,css)
         if(event.data.measure){
           const flags=measureScreen("static")
-          port.postMessage({width:innerWidth,count:1,hidden:flags.hidden?[1]:[],overflow:flags.overflow?[1]:[],small:flags.small?[1]:[],board:[]})
+          port.postMessage({width:innerWidth,count:1,hidden:flags.hidden?[1]:[],overflow:flags.overflow?[1]:[],small:flags.small?[1]:[],board:[],untappable:[]})
         }else port.postMessage(true)
         return
       }
@@ -201,7 +202,17 @@ if(parent!==window&&self.origin==="null"){
       const plan=behaviorPlan(design)
       if(!["teal","rust","indigo","blue"].includes(design.accent))throw Error()
       const project={brand:design.brand,screens:design.screens,conditions:plan.conditions,cart:plan.products,library:plan.kind==="loan"}
-      document.getElementById("appearance").textContent=typeof css==="string"?css:projectSource(design,true)["style.css"]
+      const appearance=document.getElementById("appearance")
+      appearance.textContent=typeof css==="string"?css:projectSource(design,true)["style.css"]
+      const {original,scenario}=event.data
+      const compare=typeof original==="string"&&original.length<=100000&&typeof css==="string"
+      if(compare&&!event.data.measure){
+        window.addEventListener("message",message=>{
+          if(message.source!==parent||message.origin!==location.origin)return
+          const side=message.data?.styleSide
+          if(side==="current"||side==="proposed")appearance.textContent=side==="current"?original:css
+        })
+      }
       function render(){
         if(plan.kind==="workflow")runLocalFlow(project,null,/^Local workflow\. Save: responses\./i.test(design.direction)?responsePanel(null):null)
         else if(plan.kind==="cart")runCart(project)
@@ -215,7 +226,19 @@ if(parent!==window&&self.origin==="null"){
       const container=document.getElementById("app")
       container.inert=true
       try{render()}finally{container.inert=false}
-      port.postMessage(event.data.steps?trySteps(event.data.steps):event.data.measure?measureRoutes(project,plan,render):true)
+      if(compare&&event.data.measure){
+        // Use identical fictional steps and reset all template state between samples.
+        const inspect=()=>{
+          const result=measureRoutes(project,plan,render)
+          if(scenario){render();result.interaction=trySteps(scenario)}
+          return result
+        }
+        const proposed=inspect()
+        appearance.textContent=original
+        render()
+        proposed.baseline=inspect()
+        port.postMessage(proposed)
+      }else port.postMessage(event.data.steps?trySteps(event.data.steps):event.data.measure?measureRoutes(project,plan,render):true)
     }catch{port.postMessage(false)}
     finally{port.close()}
   }

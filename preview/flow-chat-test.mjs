@@ -490,6 +490,18 @@ try{
       el("previewProposal").click()
     },css)
     await page.getByText(/320 px — Hidden controls or content .*Content too wide/).waitFor()
+    assert.match(await page.innerText("#viewChecks"),/Current[\s\S]*steps passed[\s\S]*Proposed[\s\S]*Failed step 1/)
+    await page.click("#viewCurrent")
+    assert(await page.isDisabled("#acceptFile"))
+    await page.click("#viewClose")
+    await page.evaluate(css=>{
+      el("rejectFile").click()
+      coder.receive({path:"style.css",content:css+"@media(min-width:900px){.primary{pointer-events:none}}"})
+      coder.sync()
+      el("previewProposal").click()
+    },css)
+    await page.locator("#viewChecks").filter({hasText:/Cannot tap controls/}).waitFor()
+    assert.match(await page.innerText("#viewChecks"),/1024 px — Cannot tap controls .*Failed step 4/)
     assert(await page.isDisabled("#acceptFile"))
     await page.click("#viewClose")
     await page.evaluate(css=>{
@@ -501,8 +513,29 @@ try{
     },css)
     await files.locator("h1").waitFor()
     assert.equal(await files.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(15, 66, 79)")
-    await page.getByText(/Tap targets under 44 px/).waitFor()
+    await page.click("#viewChecks summary")
+    assert.match(await page.innerText("#viewChecks"),/Tap targets under 44 px/)
+    await page.click("#viewChecks summary")
+    assert.equal((await page.textContent("#viewChecks")).match(/steps passed/g)?.length,4)
+    await files.getByText("Art",{exact:true}).click()
+    const reviewer=files.locator("input").first()
+    await reviewer.fill("Sample reviewer")
+    for(const side of ["Current","Proposed"]){
+      await page.click("#view"+side)
+      assert.equal(await page.getAttribute("#view"+side,"aria-pressed"),"true")
+      await files.locator("h1").evaluate((h,proposed)=>new Promise((resolve,reject)=>{
+        let tries=60
+        function check(){
+          if((getComputedStyle(h).color==="rgb(15, 66, 79)")===proposed)return resolve()
+          if(--tries)requestAnimationFrame(check)
+          else reject(Error("Style did not switch"))
+        }
+        check()
+      }),side==="Proposed")
+      assert.equal(await reviewer.inputValue(),"Sample reviewer")
+    }
     await page.click("#viewClose")
+    assert(await page.isHidden("#compareStyles"))
     assert(!(await page.isDisabled("#acceptFile")))
     page.once("dialog",dialog=>dialog.accept())
     await page.evaluate(()=>el("acceptFile").click())
