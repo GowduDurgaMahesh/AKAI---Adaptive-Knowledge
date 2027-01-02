@@ -46,6 +46,7 @@ try{
       function render(){
         editControls();replyControls()
         const flowReady=syncFlowChoice(),text=context().text
+        ${section('    el("localFlow").disabled=busy', '    el("newChat").disabled=busy')}
         el("review").textContent=text
         goal.disabled=turn.disabled=consent.disabled=busy
         ${section('    send.textContent=busy?', '    for(const field of [goal,notes,turn,consent')}
@@ -122,6 +123,27 @@ try{
     await page.evaluate(()=>{designer.clear();changed()})
     await page.fill("#goal","")
     console.log(width,"named screens, requested count, targeted editing and conditional cleanup passed")
+    for(const [brief,layout,selector] of [
+      ["Create a booking app called Studio. Choose a slot: Morning or Afternoon. Collect name and email.","booking",".slot"],
+      ["Build a feedback form called Studio. Choose a rating: 1, 2, 3 or 4. Collect name and comments.","feedback",".score"],
+      ["Build a workshop registration app called Studio. Choose between Art and Music. Collect name and email.","event",".item"],
+      ["Shopping cart","menu",".add"]
+    ]){
+      await page.fill("#goal",brief)
+      await page.click(layout==="menu"?"#localCart":"#localFlow",{timeout:3000})
+      const option=journey.locator(selector).first()
+      await option.waitFor({timeout:3000})
+      assert.equal(await journey.locator("body").evaluate(b=>getComputedStyle(b).getPropertyValue("--layout").trim()),layout)
+      assert(await fits())
+      assert((await option.boundingBox()).height>=44)
+      if(layout==="feedback")assert.equal(await journey.locator(".score").evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetTop)).size),1)
+      if(layout==="menu")assert(await journey.locator(".primary").evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight))
+      await option.click()
+      if(layout!=="menu")await journey.getByLabel("Name").waitFor({timeout:2500})
+      assert(await fits())
+      await page.evaluate(()=>{designer.clear();changed()})
+    }
+    await page.fill("#goal","")
     await page.click("#startEvent")
     assert.match(await page.innerText("#flowInfo"),/Workshop, Seminar/)
     assert(await page.locator("#consent").isHidden())

@@ -641,6 +641,8 @@ function runLocalFlow(project,draft=null,records=null){
     const actions=add(root,"div","","actions")
     if(at)button(actions,"Back","back",()=>move(-1))
     if(s.layout==="list"){
+      const slots=s.items.every(x=>/^(morning|afternoon|evening|night|noon|midday|early morning|late evening)$/i.test(x))
+      const scores=s.items.every(x=>/^([0-9]|10)$/.test(x))
       for(const item of s.items){
         const b=button(rows,item,"item",()=>{
           answers[at]=[item]
@@ -649,6 +651,8 @@ function runLocalFlow(project,draft=null,records=null){
           }
           move(1)
         })
+        if(slots)b.classList.add("slot")
+        if(scores)b.classList.add("score")
         if(/^(in person|offline|on campus)$/i.test(item))b.classList.add("person")
         if(/^(online|virtual|remote)$/i.test(item))b.classList.add("screen")
         b.setAttribute("aria-pressed",String(answers[at]?.[0]===item))
@@ -847,6 +851,83 @@ function runCart(project){
   render()
 }
 
+// Choose only built-in CSS. Never interpolate brief text or field values into selectors.
+function purposeStyles(design,kind){
+  const {direction,brand,screens}=design
+  const headings=screens.map(s=>s.title).join(" ")
+  const declared=direction?.match(/\bLayout: (booking|event|feedback)\./i)?.[1].toLowerCase()
+  const purpose=declared||(
+    /\b(booking|appointment|slot|reservation)s?\b/i.test(brand+" "+headings)?"booking":
+    /\b(survey|feedback|rating)\b/i.test(brand+" "+headings)?"feedback":
+    /\b(event|workshop|conference|rsvp|attendance|seminar)\b/i.test(brand+" "+headings)?"event":"")
+  if(kind==="workflow"&&purpose==="event")return `
+/* Event pass */
+body { --layout:event }
+h1 { background:var(--solid); padding-right:29%; border-radius:14px }
+h1:before { inset:0 0 0 74%; background:repeating-radial-gradient(circle at 100% 100%,transparent 0 5px,#ffffff54 6px 8px,transparent 9px 13px); mask-image:none }
+h1:after { inset:0 auto 0 74%; border-left:2px dashed #ffffff7a; mask-image:none; background:none }
+button.item { position:relative; border-radius:10px; background:var(--tint); border-color:transparent }
+button.item:after { border-color:var(--accent) }
+.rows:has(>.editStep) { border-top:2px dashed var(--line); padding-top:10px }
+`
+  if(kind==="workflow"&&purpose==="booking")return `
+/* Schedule */
+body { --layout:booking }
+.mast:before { clip-path:none; border:2px solid var(--accent); border-radius:6px; box-sizing:border-box;
+  background:linear-gradient(var(--accent) 0 0) top/100% 6px no-repeat,radial-gradient(circle,var(--accent) 1.5px,transparent 2px) center 8px/7px 7px }
+h1 { padding:6px 0; background:none; color:var(--ink); border-radius:0 }
+h1:before,h1:after { display:none }
+h1+p { margin:2px 0 18px }
+.steps { gap:0; border-radius:8px; overflow:hidden }
+.steps i { border-radius:0 }
+.rows:has(>button.slot[aria-pressed]) { grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)); gap:9px }
+button.item.slot { flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:10px; min-height:100px; padding:12px 6px; font-size:15px }
+button.item.slot[aria-pressed]:last-child:nth-child(odd) { grid-column:auto }
+button.item.slot:after { display:none }
+button.item.slot:before { width:30px; height:30px; background:linear-gradient(var(--accent) 0 0) 50% 5px/2px 9px no-repeat,linear-gradient(var(--accent) 0 0) 13px 12px/7px 2px no-repeat,var(--tint); border:2px solid var(--accent); transform:rotate(var(--hand,0deg)) }
+button.item.slot:first-child { --hand:-45deg }
+button.item.slot:nth-child(3) { --hand:90deg }
+button.item.slot[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--accent) }
+`
+  if(kind==="workflow"&&purpose==="feedback")return `
+/* Questionnaire */
+body { --layout:feedback }
+.mast:before { clip-path:polygon(0 8%,100% 8%,100% 78%,50% 78%,20% 100%,20% 78%,0 78%) }
+h1 { color:var(--ink); background:var(--tint); font-family:Georgia,serif; font-weight:500; padding:20px 23% 20px 6%; letter-spacing:-.035em }
+h1:before { content:"“"; color:var(--accent); font: bold 88px/1 Georgia,serif; inset:10px 6% auto auto; background:none }
+h1:after { display:none }
+.rows:has(>label) { grid-template-columns:minmax(0,1fr) }
+.rows:has(>button.score[aria-pressed]) { grid-template-columns:repeat(auto-fit,minmax(min(46px,100%),1fr)); gap:8px }
+button.item.score { justify-content:center; padding:8px 2px; min-height:52px; font-size:18px }
+button.item.score[aria-pressed]:last-child:nth-child(odd) { grid-column:auto }
+button.item.score:before,button.item.score:after { display:none }
+button.item.score[aria-pressed=true] { color:var(--on); background:var(--accent) }
+`
+  if(kind==="loan")return `
+/* Lending desk */
+body { --layout:library }
+h1 { background:none; color:var(--ink); font-family:Georgia,serif; padding:6px 0 14px; border-bottom:3px double var(--line); border-radius:0 }
+h1:before,h1:after { display:none }
+button.item { border-left:6px solid var(--accent); border-radius:3px 12px 12px 3px }
+button.item:before { border-radius:2px; background:linear-gradient(90deg,var(--accent) 45%,transparent 45% 55%,var(--accent) 55%); height:16px; border:none }
+`
+  if(kind==="cart"&&(/caf[eé]|bakery|bistro|kitchen|restaurant/i.test(brand)||screens[0].items.every(x=>/\b(tea|coffee|toast|latte|cake|juice|pizza|burger|sandwich|bread|chai)\b/i.test(x))))return `
+/* Café menu */
+body { --layout:menu }
+.mast { justify-content:center; font-family:Georgia,serif; font-size:21px; letter-spacing:-.02em }
+.mast:before { display:none }
+h1 { border-radius:0; text-align:center; font:italic 700 32px/1.2 Georgia,serif; padding:10px; background:none; color:var(--accent); border-block:3px double var(--accent) }
+h1:before { display:none }
+h1+p { text-align:center; font-size:13px }
+.item.bar strong { font-family:Georgia,serif; font-size:18px; flex-basis:130px }
+.item.bar .add { border-radius:30px }
+@media(max-height:550px){
+  main{padding-block:12px} .mast{margin-bottom:8px} h1{font-size:27px;padding:5px} h1+p{margin:8px 0} .rows{gap:4px} .item.bar{padding:4px 0 8px} .total{padding-top:6px;margin:8px 0} .actions:not(:empty){margin-top:8px}
+}
+`
+  return ""
+}
+
 function projectSource(design, temporary=false) {
   const {brand,screens,accent}=design
   const colors={teal:"#00685e",blue:"#155398",indigo:"#5038ad",rust:"#933a20"}
@@ -977,6 +1058,7 @@ button:is(.primary,.resume,.add,.increase):enabled:hover { background:color-mix(
     files["rules.js"]=raceRules.toString()+"\n"
     files["app.js"]=playRace.toString()+'\nconst design=JSON.parse(document.getElementById("design-data").textContent)\nplayRace(design,raceRules(design.race))\n'
   }
+  files["style.css"]+=purposeStyles(design,plan.kind)
   return files
 }
 
