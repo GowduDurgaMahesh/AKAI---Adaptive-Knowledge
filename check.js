@@ -660,7 +660,7 @@
     const checks=el("viewChecks"),probes=el("viewProbes")
     const measure=!!payload.design&&behaviorPlan(payload.design).kind!=="race"
     checks.hidden=!measure
-    checks.textContent=measure?"Checking the first screen at phone and desktop widths…":""
+    checks.textContent=measure?"Checking app screens at phone and desktop widths…":""
     let shown=false,passed=!measure
     if(measure){
       const reports=new Map()
@@ -668,19 +668,24 @@
       for(const width of widths){
         const test=previewFrame({...payload,measure:true},"Layout check",result=>{
           test.remove()
-          const valid=result?.width===width
+          const total=payload.design.screens.length
+          const valid=result?.width===width&&Number.isInteger(result.count)&&result.count<=total&&
+            ["hidden","overflow","small"].every(key=>Array.isArray(result[key])&&result[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
           const issues=[]
           if(!valid)issues.push("Check unavailable")
           else{
-            if(result.hidden)issues.push("Hidden controls or title")
-            if(result.overflow)issues.push("Content too wide")
-            if(result.small)issues.push("Tap targets under 44 px")
+            if(result.count!==total)issues.push("Reached "+result.count+" of "+total+" screens")
+            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["small","Tap targets under 44 px"]]){
+              const steps=result[key]
+              if(steps.length)issues.push(message+" (screen"+(steps.length===1?"":"s")+" "+steps.sort((a,b)=>a-b).join(", ")+")")
+            }
           }
-          reports.set(width,{ok:valid&&!result.hidden&&!result.overflow,text:issues.join(" · ")||"Fits · controls at least 44 px"})
+          const ok=valid&&result.count===total&&!result.hidden.length&&!result.overflow.length
+          reports.set(width,{ok,text:issues.join(" · ")||"Fits · controls at least 44 px"})
           if(reports.size!==widths.length)return
           passed=widths.every(w=>reports.get(w).ok)
-          checks.textContent="First screen only\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
-          if(reviewed&&!passed)checks.textContent+="\nAI styling blocked. Discard and revise the design, or reopen if checks were unavailable."
+          checks.textContent="Layout check · "+total+" screens · Sample data\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
+          if(reviewed&&!passed)checks.textContent+="\nAI styling blocked. Review flagged screens or reopen if checks were unavailable."
           if(shown&&passed)reviewed?.()
         })
         test.width=String(width)
@@ -720,7 +725,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=8"
+    frame.src="./chat-preview.html?v=9"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
