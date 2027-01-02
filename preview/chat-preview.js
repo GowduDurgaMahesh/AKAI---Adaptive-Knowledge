@@ -32,6 +32,18 @@ function renderLayout(html,css){
   document.body.replaceChildren(fragment)
 }
 // Only send layout flags. No screen labels, inputs or other content leave this frame.
+// Programmatic clicks bypass overlays. Probe only disposable test frames.
+// A nested icon or text span is a valid hit. Allow off-centre taps too.
+function canTap(node){
+  if(getComputedStyle(node).pointerEvents==="none")return false
+  node.scrollIntoView({behavior:"instant",block:"center",inline:"nearest"})
+  const box=node.getBoundingClientRect()
+  if(box.width<1||box.height<1)return false
+  return [[.5,.5],[.2,.5],[.8,.5],[.5,.2],[.5,.8]].some(([x,y])=>{
+    const hit=document.elementFromPoint(box.left+x*box.width,box.top+y*box.height)
+    return hit!==null&&node.contains(hit)
+  })
+}
 // Match literal labels on AKAI's built-in controls. Never evaluate a selector or code from a step.
 function trySteps(steps){
   const root=document.getElementById("app")
@@ -56,6 +68,7 @@ function trySteps(steps){
     if(matches.length!==1)return fail(matches.length?"ambiguous":"missing")
     const control=matches[0]
     if(control.disabled||control.readOnly||getComputedStyle(control).pointerEvents==="none")return fail("disabled")
+    if(!canTap(control))return fail("covered")
     if(action==="click")control.click()
     else{
       control.value=value
@@ -96,6 +109,7 @@ function measureScreen(mode){
   const root=document.documentElement
   const result={width:innerWidth,overflow:root.scrollWidth>root.clientWidth+1,hidden:false,small:false}
   const race=mode==="race"
+  const controls=[]
   const selector=mode==="static"?"body :is(h1,h2,button,input,select,textarea,summary)":
     "#app h1,#app .answer,#app .total,#app button,#app input,#app select,#app textarea"+
     (race?",#app p,#app .board,#app .turnText,#app .scores span,#app .die,#app .die i,#app summary":"")
@@ -110,12 +124,15 @@ function measureScreen(mode){
     for(let parent=node;parent;parent=parent.parentElement){
       if(Number(getComputedStyle(parent).opacity)===0)result.hidden=true
     }
-    if(mode!=="static"&&node.matches("button:enabled,input:enabled,select:enabled,textarea:enabled")&&getComputedStyle(node).pointerEvents==="none")result.untappable=true
+    if(mode!=="static"&&node.matches("button:enabled,input:enabled,select:enabled,textarea:enabled"))controls.push(node)
     if(race&&node.matches(".board")&&(rect.width<Math.min(260,innerWidth*.85)||Math.abs(rect.width-rect.height)>2))result.board=true
     // Tokens also have a dedicated, full-size control for every legal move.
     if(race&&node.matches(".piece"))continue
     if(rect.width>0&&rect.height>0&&node.matches("button,input,select,textarea,summary")&&(rect.width<43.9||rect.height<43.9))result.small=true
   }
+  // Scroll after collecting geometry so earlier controls stay measurable.
+  if(controls.some(node=>!canTap(node)))result.untappable=true
+  window.scrollTo({top:0,left:0,behavior:"instant"})
   if(mode!=="static"&&mode!=="race"){
     for(const node of document.querySelectorAll("#app :is(h1,h2,p,label,button,strong,span,.answer,.total)")){
       if(!node.closest("[hidden],details:not([open])")&&node.getClientRects().length&&lowContrast(node)){

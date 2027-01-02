@@ -471,7 +471,7 @@ try{
     assert(await page.evaluate(()=>coder.selected==="style.css"&&Object.keys(coder.snapshot()).length===4))
     assert(await page.isDisabled("#askCode"))
     assert.deepEqual(await page.evaluate(()=>requestsForStyle),[])
-    const css="body{background:white;color:#222}button,input,summary{min-width:44px;min-height:44px;box-sizing:border-box}h1{color:rgb(15, 66, 79)}button:focus-visible{outline:3px solid blue}@media(max-width:460px){.rows{display:grid}}"
+    const css='body::after{content:"";position:fixed;inset:0;pointer-events:none}.rows{margin-top:850px}'+ "body{background:white;color:#222}button,input,summary{min-width:44px;min-height:44px;box-sizing:border-box}h1{color:rgb(15, 66, 79)}button:focus-visible{outline:3px solid blue}@media(max-width:460px){.rows{display:grid}}"
     await page.evaluate(css=>{
       const prompt=el("codePrompt")
       if(!prompt.value.includes(".steps")||prompt.value.includes(designer.value.brand))throw Error("Unexpected instruction")
@@ -505,6 +505,9 @@ try{
     assert(await page.isDisabled("#acceptFile"))
     await page.click("#viewClose")
     for(const [extra,warning] of [
+      ['@media(max-width:350px){body::after{content:"";position:fixed;inset:0;pointer-events:auto;z-index:20}}',"Failed step 1"],
+      ['@media(min-width:900px){.rows:has(input)::after{content:"";position:fixed;inset:0;pointer-events:auto;z-index:20}}',"Failed step 2"],
+      ["@media(max-width:350px){button.item:last-child{clip-path:inset(100%)}}","Cannot tap controls"],
       ["@media(max-width:350px){h1{color:#eee}}","Increase text contrast"],
       ["@media(min-width:900px){label{color:#bbb}}","Increase text contrast"],
       ["@media(max-width:350px){button.item{min-height:18px;height:18px}}","Keep controls at least"]

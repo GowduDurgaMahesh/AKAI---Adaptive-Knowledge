@@ -702,7 +702,7 @@
               if(!scenario)issues.push("No automatic steps")
               else if(r.interaction?.ok===true&&r.interaction.step===scenario.length)issues.push(scenario.length+" steps passed")
               else{
-                issues.push("Failed step "+(r.interaction?.step||"?"))
+                issues.push("Failed step "+(r.interaction?.step||"?")+(r.interaction?.reason==="covered"?" · Control covered or clipped":""))
                 ok=false
               }
             }
@@ -809,7 +809,7 @@
         if(id!==runId)return
         const step=report?.step
         const valid=report?.width===width&&Number.isInteger(step)&&step>0&&step<=steps.length
-        const reasons={missing:"not found or hidden",ambiguous:"more than one match",disabled:"control unavailable",invalid:"invalid entry"}
+        const reasons={missing:"not found or hidden",ambiguous:"more than one match",disabled:"control unavailable",covered:"control covered or clipped",invalid:"invalid entry"}
         results[i]=width+" px · "+(!valid?"Check unavailable":report.ok===true&&step===steps.length?"Passed "+step+" steps":"Step "+step+" failed · "+(reasons[report.reason]||"review the action"))
         if(results[0]&&results[1]){
           testResult.textContent=results.join("\n")
@@ -859,7 +859,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=14"
+    frame.src="./chat-preview.html?v=15"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
