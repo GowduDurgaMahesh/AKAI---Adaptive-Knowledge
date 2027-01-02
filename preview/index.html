@@ -953,7 +953,7 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 <div class="row"><strong id="appHeading"></strong><button id="toggleApp" aria-expanded="false" aria-controls="appFrame">Preview</button></div>
 <div id="appFrame" hidden></div>
 <small id="appNotice" role="status"></small>
-<div class="row"><button id="chatFiles" hidden>Preview files</button><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
+<div class="row"><button id="chatStyle" hidden>Redesign with AI</button><button id="chatFiles" hidden>Preview files</button><button id="restartApp">Restart preview</button><button id="reviewApp">Review design</button></div>
 </section>
 <div id="chatEdit" hidden>
 <small id="editHint"></small>
@@ -1059,7 +1059,7 @@ node akai-runner.mjs --review AKAI-project.json</pre>
 </fieldset></details>
 <p id="direction" class="output"></p>
 <p id="reviewState" role="status"></p>
-<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="confirmDesign" hidden>Confirm approval for this revision</button><button id="saveDesign">Download design handover</button></div>
+<div class="row"><button class="primary" id="approveDesign">Approve design</button><button id="confirmDesign" hidden>Confirm approval for this revision</button><button id="designStyle" hidden>Redesign with AI</button><button id="saveDesign">Download design handover</button></div>
 <details id="specPanel" hidden><summary>Implementation specification</summary>
 <small>Structured screen definitions for the coding workspace. Approval applies to this revision in this tab only.</small>
 <textarea id="spec" aria-label="Implementation specification" rows="10" readonly></textarea></details>
@@ -1479,6 +1479,8 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <small>HTML contains your screen data. Select CSS, app logic or rules for optional AI help.</small>
 <div id="aiFile" class="stack" hidden>
 <strong id="targetFile"></strong>
+<button id="styleDraft" hidden>Draft a design instruction</button>
+<small id="styleHint" hidden>Describe the audience, layout and mood in the public instruction. No request is sent until you confirm. Preview the result before replacing your stylesheet.</small>
 <button id="prepareAI">Draft instruction from public brief</button>
 <small>Edit the public instruction for this file. It excludes source, chat and private drafts. Ask for a complete replacement.</small>
 <label>Public coding instruction<textarea id="codePrompt" maxlength="1500" rows="3" placeholder="Describe the complete behavior or style you want."></textarea></label>
@@ -1487,6 +1489,7 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 </div>
 <div class="stack" id="proposal" hidden>
 <h3>Before and after</h3>
+<p id="styleReview" role="status" hidden></p>
 <p id="flowProposal" hidden></p>
 <div class="output" role="status" id="comparison"></div>
 <label>Proposed source · untested<textarea id="candidate" readonly spellcheck="false" rows="10"></textarea></label>
@@ -1560,4 +1563,4 @@ Form Details: Name, Seats [number]</pre><p>Use “if” in a form title to match
 <div class="row"><button id="lockHistory">Lock</button></div>
 <div id="chatCopies" class="stack"></div></div>
 <small id="chatNotice" role="status"></small>
-</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=19"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=19"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=66"></script><script src="./chat-shell.js?v=6"></script></body></html>
+</div></dialog></main><script src="./akai-core.js?v=1"></script><script src="./designer.js?v=7"></script><script src="./builder.js?v=20"></script><script src="./acorn.min.js?v=1"></script><script src="./testing.js?v=11"></script><script src="./privacy.js?v=7"></script><script src="./delivery.js?v=7"></script><script src="./workflow.js?v=10"></script><script src="./repair.js?v=4"></script><script src="./runtime.js?v=20"></script><script src="./memory.js?v=4"></script><script src="./coordination.js?v=6"></script><script src="./integrations.js?v=16"></script><script src="./recovery.js?v=2"></script><script src="./compatibility.js?v=1"></script><script src="./tasks.js?v=4"></script><script src="./execution.js?v=2"></script><script src="./synthesis.js?v=2"></script><script src="./learning.js?v=3"></script><script src="./handoff.js?v=1"></script><script src="./gaps.js?v=12"></script><script src="./acquire.js?v=3"></script><script src="./function-draft.js?v=7"></script><script src="./behaviour.js?v=1"></script><script src="./adaptation.js?v=6"></script><script src="./tracker.js?v=13"></script><script src="./logic.js?v=7"></script><script src="./saved-chats.js?v=3"></script><script src="./form-cloud.js?v=1"></script><script src="./check.js?v=67"></script><script src="./chat-shell.js?v=6"></script></body></html>

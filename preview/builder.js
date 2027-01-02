@@ -1097,7 +1097,29 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   const source=el("fileSource"), prompt=el("codePrompt"), consent=el("codeConsent")
   const candidate=el("candidate"), mode=el("buildMode")
   let temporary=false,version=0,files={}, revision=null, path=projectFiles[0]
-  let afterApply=null
+  let afterApply=null,awaitingPreview=""
+  const allowedFile=()=>{
+    const kind=behaviorPlan(designer.value).kind
+    return path!=="index.html"&&kind!=="race"&&(path==="style.css"||!["cart","workflow"].includes(kind))
+  }
+  function draftStyle(){
+    if(busy()||!designer.approved||stale()||candidate.value||behaviorPlan(designer.value).kind==="race")return false
+    if(prompt.value.trim()&&!confirm("Replace your unsent instruction with a design draft?"))return false
+    const kind=behaviorPlan(designer.value).kind
+    const target={
+      workflow:"a multi-step form. Style .mast with its step count, .steps i and .done progress, .rows containing button.item choices or labels and inputs, .editStep and .answer review rows, and .responses",
+      cart:"a shop. Style .mast, search, .rows containing .item.bar product rows with strong labels, .add, .increase, .decrease and .total",
+      loan:"a lending library with .bar, .rows, button.item and .selection",
+      navigation:"a linked screen prototype with .bar, .rows, .item and .selection"
+    }[kind]
+    if(!target)return false
+    path="style.css"
+    consent.checked=false
+    prompt.value="Create a distinctive mobile-first design for "+target+". Use an editorial layout with expressive typography, intentional spacing and a clear primary action. Return complete CSS only. Include body, main#app, h1, p, .actions, .back, .primary, #status and button:focus-visible. Support 280px through desktop, long text, 44px controls, disabled, aria-pressed and aria-invalid states. Include @media for wider layouts and monochrome dark mode. Keep all content visible and honor [hidden]. Use system fonts. No external assets, URLs, markup, angle brackets, escapes or imports."
+    show()
+    return true
+  }
+  el("styleDraft").onclick=()=>{if(draftStyle())prompt.focus()}
   const stale=()=>revision!==null&&revision!==designer.revision
   const tabs=projectFiles.map(name=>{
     const b=document.createElement("button")
@@ -1112,7 +1134,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   })
   function sync(){
     const locked=busy()||!designer.approved
-    if(!candidate.value)afterApply=null
+    if(!candidate.value||!designer.approved){afterApply=null;awaitingPreview=""}
     const count=projectFiles.filter(name=>files[name]?.trim()).length
     el("code").disabled=busy()
     el("toDesign").disabled=busy()
@@ -1141,12 +1163,17 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     el("saveFile").disabled=locked||!files[path]
     source.readOnly=locked||stale()||!!candidate.value
     el("fileLabel").textContent=path
-    el("aiFile").hidden=path==="index.html"||stale()||["cart","race","workflow"].includes(behaviorPlan(designer.value).kind)
+    el("aiFile").hidden=!allowedFile()||stale()
+    el("styleDraft").hidden=el("styleHint").hidden=path!=="style.css"
+    el("styleDraft").disabled=locked||!!candidate.value
+    el("styleReview").hidden=!awaitingPreview
+    el("styleReview").textContent=awaitingPreview?"Preview this AI design first. Check text, contrast and buttons on both screen sizes.":""
     el("targetFile").textContent="Request a replacement for "+path
     el("proposal").hidden=!candidate.value
     prompt.disabled=consent.disabled=locked||!!candidate.value
-    el("askCode").disabled=locked||!!candidate.value||stale()||path==="index.html"||!consent.checked||!prompt.value.trim()
+    el("askCode").disabled=locked||!!candidate.value||stale()||!allowedFile()||prompt.value.length>1500||!consent.checked||!prompt.value.trim()
     el("acceptFile").disabled=el("rejectFile").disabled=locked||!candidate.value||stale()
+    if(awaitingPreview)el("acceptFile").disabled=true
     onSync()
   }
   function show(){source.value=files[path]||"";sync()}
@@ -1194,7 +1221,8 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
   prompt.oninput=()=>{consent.checked=false;sync()}
   consent.onchange=sync
   el("askCode").onclick=()=>{
-    if(el("askCode").disabled)return
+    if(el("askCode").disabled||!consent.checked||!allowedFile())return
+    if(path==="style.css"&&!files["index.html"]?.trim())api.fillMissing()
     consent.checked=false
     return ask({action:"code",path,goal:prompt.value.trim(),publicConsent:true})
   }
@@ -1211,7 +1239,13 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     retest?.()
   }
   el("rejectFile").onclick=()=>{candidate.value="";sync()}
-  return {sync,
+  const api={sync,draftStyle,
+    reviewedStyle(value){
+      if(awaitingPreview&&awaitingPreview===value&&candidate.value===value&&!stale()&&designer.approved){
+        awaitingPreview=""
+        sync()
+      }
+    },
     snapshot:()=>({...files}),
     get selected(){return path},
     get memoryOnly(){return temporary},
@@ -1232,7 +1266,7 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
       if(!missing.length)return
       const defaults=projectSource(designer.value,temporary)
       for(const name of missing)files[name]=defaults[name]
-      version++;show()
+      revision=designer.revision;version++;show()
     },
     restore(source){
       files={...source}
@@ -1270,6 +1304,15 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
     },
     receive(data){
       if(data.path!==path||typeof data.content!=="string"||!data.content.trim()||stale()||!designer.approved)throw Error()
+      if(candidate.value||!allowedFile())throw Error()
+      if(path==="style.css"){
+        const css=data.content.replace(/\/\*[\s\S]*?\*\//g,"")
+        if(data.content.length>20000||/[<>\\]|@import|(?:url|image-set|src)\s*\(|https?:/i.test(css)||cssBalance(css)||!/:focus(?:-visible)?\b/.test(css)||!/(?:@media|clamp\(|flex-wrap)/.test(css))throw Error("style")
+        const sheet=new CSSStyleSheet()
+        sheet.replaceSync(css)
+        if(!Array.from(sheet.cssRules).some(rule=>rule.selectorText&&rule.style.length))throw Error("style")
+        awaitingPreview=data.content
+      }
       candidate.value=data.content
       consent.checked=false
       prompt.value=""
@@ -1280,4 +1323,5 @@ function createCoder(el, designer, busy, ask, review, onSync, onApplied) {
       candidate.value=prompt.value="";consent.checked=false;show()
     }
   }
+  return api
 }

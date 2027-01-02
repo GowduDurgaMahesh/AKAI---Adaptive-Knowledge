@@ -29,9 +29,9 @@ try{
       requests.push(url.href);return route.abort()
     })
     await page.goto("https://chat.invalid/")
-    fixtureScript=read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
+    fixtureScript=read("testing.js")+"\n;"+read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
       const el=id=>document.getElementById(id),goal=el("goal"),turn=el("turn"),send=el("send"),consent=el("consent"),historyBox=el("history"),userMessage=el("message")
-      const runtime={running:false},workflow={active:false,invalidate(){}},locked=()=>busy||closed,designer=createDesigner(el,()=>{},changed,()=>{},locked),coder={dirty:false,snapshot:()=>({...window.fixtureFiles})},lockChats={auto(){window.saves++}},actions={chat:"Send to coordinator"},documents=[],coordination={}
+      let runtime={running:false},workflow={active:false,invalidate(){}},locked=()=>busy||closed,designer=createDesigner(el,()=>{},changed,()=>{},locked),coder={dirty:false,snapshot:()=>({...window.fixtureFiles})},lockChats={auto(){window.saves++}},actions={chat:"Send to coordinator"},documents=[],coordination={}
       let view="chat",busy=false,closed=false
       el("studio").hidden=false
       el("studio").classList.add("chatting","hasBrief")
@@ -341,6 +341,47 @@ try{
     assert(await page.locator("#chatFiles").isHidden())
     await page.evaluate(()=>{coder.stale=false})
     console.log(width,"HTML reply, edited files, fallback, viewport, cleanup and stale files passed")
+    await page.evaluate(()=>{
+      window.oldCoder=coder
+      window.requestsForStyle=[]
+      coder=createCoder(el,designer,()=>busy,body=>requestsForStyle.push(body),()=>{},filePreviewButtons)
+      coder.sync()
+      el("chatStyle").click()
+    })
+    assert(await page.evaluate(()=>coder.selected==="style.css"&&Object.keys(coder.snapshot()).length===4))
+    assert(await page.isDisabled("#askCode"))
+    assert.deepEqual(await page.evaluate(()=>requestsForStyle),[])
+    const css="h1{color:rgb(15, 66, 79)}button:focus-visible{outline:3px solid blue}@media(max-width:460px){.rows{display:grid}}"
+    await page.evaluate(css=>{
+      const prompt=el("codePrompt")
+      if(!prompt.value.includes(".steps")||prompt.value.includes(designer.value.brand))throw Error("Unexpected instruction")
+      el("codeConsent").click()
+      prompt.value+=" Use forest green."
+      prompt.oninput()
+      if(!el("askCode").disabled)throw Error("Consent reused")
+      el("codeConsent").click();el("askCode").click()
+      if(requestsForStyle.length!==1||JSON.stringify(requestsForStyle[0])!==JSON.stringify({action:"code",path:"style.css",goal:prompt.value,publicConsent:true}))throw Error("Unexpected payload")
+      for(const bad of [css+"body{background:url(external)}",css+"{","p{color:red}"]){
+        try{coder.receive({path:"style.css",content:bad})}catch{continue}
+        throw Error("Invalid style accepted")
+      }
+      coder.receive({path:"style.css",content:css})
+      coder.sync()
+      if(!el("acceptFile").disabled||coder.snapshot()["style.css"]===css)throw Error("Preview bypass")
+      el("previewProposal").click()
+    },css)
+    await files.locator("h1").waitFor()
+    assert.equal(await files.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(15, 66, 79)")
+    await page.click("#viewClose")
+    assert(!(await page.isDisabled("#acceptFile")))
+    page.once("dialog",dialog=>dialog.accept())
+    await page.evaluate(()=>el("acceptFile").click())
+    assert.equal(await page.evaluate(()=>coder.snapshot()["style.css"]),css)
+    await page.evaluate(()=>{view="chat";showApp()})
+    await app.locator("h1").waitFor()
+    assert.equal(await app.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(15, 66, 79)")
+    await page.evaluate(()=>{coder=oldCoder;view="chat";changed()})
+    console.log(width,"AI style consent, validation, preview, approval and chat rendering passed")
     await page.fill("#turn","Add a phone field to screen 8")
     assert(await page.locator("#applyChatEdit").isHidden())
     assert.equal(await page.evaluate(()=>calls.length),0)

@@ -97,7 +97,7 @@
   const adaptation=createAdaptation(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active})
   const solo=createFunctionDraft(el,{ask,model:()=>coordination.route("code"),busy:()=>busy||closed||workflow?.active,
     passages:()=>gaps.currentPassages()})
-  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>workflow?.onApproval(),coordination.blocked)
+  const designer=createDesigner(el,text=>userMessage.textContent=text,changed,()=>el("download").onclick(),()=>busy,()=>{workflow?.onApproval();filePreviewButtons()},coordination.blocked)
   let tester,privacy,delivery,repair,runtime,memory,integrations,recovery
   const requirements=()=>({brief:goal.value.trim(),docs:documents})
   const coder=createCoder(el,designer,()=>busy||closed,ask,()=>switchView("design"),()=>{if(runtime)filePreviewButtons();runtime?.sync();tester?.sync();privacy?.sync();delivery?.sync();workflow?.sync();repair?.sync()},(...args)=>repair.applied(...args))
@@ -612,9 +612,21 @@
     const ready=!!coder.snapshot()["index.html"]?.trim()
     el("formCloud").hidden=!designer.approved||behaviorPlan(designer.value).kind!=="workflow"
     el("formSQL").disabled=el("formHTML").disabled=blocked||coder.pending
+    for(const id of ["designStyle","chatStyle"]){
+      el(id).hidden=!designer.approved||behaviorPlan(designer.value).kind==="race"
+      el(id).disabled=blocked||coder.pending
+    }
     el("codeFiles").disabled=blocked||!ready||coder.pending
     el("previewProposal").hidden=!coder.pending||!["index.html","style.css"].includes(coder.selected)
     el("previewProposal").disabled=blocked||(!ready&&coder.selected!=="index.html")
+  }
+  el("designStyle").onclick=el("chatStyle").onclick=()=>{
+    if(locked()||!designer.approved||coder.stale||!coder.draftStyle())return
+    coder.fillMissing()
+    switchView("code")
+    el("codePrompt").focus()
+    el("aiFile").scrollIntoView({block:"center"})
+    userMessage.textContent="Design instruction ready. Missing template files were prepared locally. Nothing has been sent."
   }
   function previewFiles(proposed=false){
     if(busy||closed||workflow.active||runtime?.running||!designer.approved||coder.stale||!!coder.pending!==proposed)return
@@ -625,6 +637,7 @@
       files[path]=value
     }
     const html=files["index.html"],css=files["style.css"]||""
+    const reviewed=proposed&&coder.selected==="style.css"?()=>coder.reviewedStyle?.(css):null
     const prefix=proposed?"Proposed change · Nothing applied. ":""
     if(!html?.trim()){userMessage.textContent="Generate index.html in Code to preview these files.";return}
     const d=designer.value,base=projectSource(d,true)
@@ -633,10 +646,10 @@
         (files["app.js"]===base["app.js"]||files["app.js"]===projectSource(d)["app.js"])
       const design={brand:d.brand,direction:d.direction,accent:d.accent,
         screens:d.screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
-      openFileView({design,css},prefix+(matched?"Temporary app · Built-in behavior. Inputs reset on close.":"Design fallback · Missing or changed scripts are not running."))
-    }else openFileView({html,css},prefix+"HTML and CSS layout only. Scripts, external assets, links and submissions are disabled.")
+      openFileView({design,css},prefix+(matched?"Temporary app · Built-in behavior. Inputs reset on close.":"Design fallback · Missing or changed scripts are not running."),reviewed)
+    }else openFileView({html,css},prefix+"HTML and CSS layout only. Scripts, external assets, links and submissions are disabled.",reviewed)
   }
-  function openFileView(payload,notice){
+  function openFileView(payload,notice,reviewed=null){
     const dialog=el("fileView"),body=el("viewBody"),label=el("viewStatus")
     if(dialog.open||closed||busy||workflow.active)return
     dialog.showModal()
@@ -646,6 +659,7 @@
     }
     label.textContent="Preparing preview…"
     body.append(previewFrame(payload,"Current file preview",ok=>{
+      if(ok)reviewed?.()
       label.textContent=ok?notice:"No supported layout to show. Check the markup or use the design preview."
     }))
   }
@@ -669,7 +683,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=6"
+    frame.src="./chat-preview.html?v=7"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
@@ -683,10 +697,10 @@
     }
     return frame
   }
-  let frameRevision=null,disposeFrame=null
+  let frameRevision=null,disposeFrame=null,frameCSS=null
   function clearFrame(){
     disposeFrame?.();disposeFrame=null
-    frameRevision=null
+    frameRevision=null;frameCSS=null
     el("appFrame").replaceChildren()
   }
   function previewControls(){
@@ -702,6 +716,8 @@
     el("toggleApp").textContent=expanded?"Hide":"Preview app"
     el("toggleApp").setAttribute("aria-expanded",String(expanded))
     el("appFrame").hidden=el("restartApp").hidden=!expanded
+    if(expanded&&designer.approved&&!coder.stale&&frameCSS!==coder.snapshot()["style.css"]&&coder.snapshot()["style.css"])
+      el("appNotice").textContent="The stylesheet changed. Restart preview to load it and clear temporary entries."
     if(!expanded)el("appNotice").textContent="Test the design here with sample data. Existing source files stay unchanged."
   }
   function showApp(){
@@ -712,7 +728,10 @@
     const payload={brand:design.brand,direction:design.direction,accent:design.accent,
       screens:design.screens.map(({title,description,action,layout,next,items})=>({title,description,action,layout,next,items:[...items]}))}
     frameRevision=designer.revision
-    const frame=previewFrame({design:payload},design.brand+" preview",ok=>{
+    const current=designer.approved&&!coder.stale?coder.snapshot():{}
+    const css=current["style.css"]&&current["index.html"]===projectSource(design,true)["index.html"]?current["style.css"]:undefined
+    frameCSS=css
+    const frame=previewFrame({design:payload,css},design.brand+" preview",ok=>{
       el("appNotice").textContent=ok?"Temporary preview. Use sample data only. Hiding, editing or restarting clears preview inputs.":"Preview unavailable. Restart or open Review design."
     })
     disposeFrame=frame.dispose
@@ -1149,7 +1168,12 @@
         }
         coordination.receipt("",[])
         notes.value="";discard("Temporary sources cleared after generation.")
-        coder.receive(data)
+        try{coder.receive(data)}catch(error){
+          if(error.message!=="style")throw error
+          userMessage.textContent="The stylesheet failed the local format, resource, focus or responsive checks. Your files are unchanged."
+          return
+        }
+        if(body.path==="style.css")el("proposal").scrollIntoView({block:"center"})
         userMessage.textContent="Review the proposal before applying it. No code was run."
         return
       }
