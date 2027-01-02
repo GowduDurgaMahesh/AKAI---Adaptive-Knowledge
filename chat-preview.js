@@ -65,6 +65,33 @@ function trySteps(steps){
   }
   return {width:innerWidth,step:steps.length,ok:true}
 }
+// Only compare directly rendered text over a known flat background.
+function lowContrast(node){
+  if(node.matches(":disabled")||!Array.from(node.childNodes).some(n=>n.nodeType===3&&n.data.trim()))return false
+  function luminance(color){
+    const rgb=/^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)
+    if(!rgb)return null
+    const [r,g,b]=rgb.slice(1).map(value=>{
+      const v=Number(value)/255
+      return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+    })
+    return .2126*r+.7152*g+.0722*b
+  }
+  const text=getComputedStyle(node)
+  const foreground=luminance(text.color)
+  if(foreground===null||text.textShadow!=="none")return false
+  for(let layer=node;layer;layer=layer.parentElement){
+    const style=getComputedStyle(layer)
+    if(style.backgroundImage!=="none"||style.opacity!=="1"||style.mixBlendMode!=="normal")return false
+    if(style.backgroundColor==="rgba(0, 0, 0, 0)")continue
+    const background=luminance(style.backgroundColor)
+    if(background===null)return false
+    const size=parseFloat(text.fontSize)
+    const large=size>=24||(size>=18.67&&Number(text.fontWeight)>=700)
+    return (Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)<(large?3:4.5)
+  }
+  return false
+}
 function measureScreen(mode){
   const root=document.documentElement
   const result={width:innerWidth,overflow:root.scrollWidth>root.clientWidth+1,hidden:false,small:false}
@@ -89,6 +116,14 @@ function measureScreen(mode){
     if(race&&node.matches(".piece"))continue
     if(rect.width>0&&rect.height>0&&node.matches("button,input,select,textarea,summary")&&(rect.width<43.9||rect.height<43.9))result.small=true
   }
+  if(mode!=="static"&&mode!=="race"){
+    for(const node of document.querySelectorAll("#app :is(h1,h2,p,label,button,strong,span,.answer,.total)")){
+      if(!node.closest("[hidden],details:not([open])")&&node.getClientRects().length&&lowContrast(node)){
+        result.contrast=true
+        break
+      }
+    }
+  }
   return result
 }
 // Drive only the bundled in-memory renderers in the disposable measurement frame.
@@ -97,7 +132,7 @@ function measureScreen(mode){
 function measureRoutes(project,plan,render){
 
   const root=document.getElementById("app"),screens=project.screens
-  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set(),board:new Set(),untappable:new Set()}
+  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set(),board:new Set(),untappable:new Set(),contrast:new Set()}
   const workflow=plan.kind==="workflow",cart=plan.kind==="cart"
   if(!screens.length||screens.length>8)throw Error()
   function check(i){
@@ -174,7 +209,7 @@ function measureRoutes(project,plan,render){
       i=screen.next
     }
   }
-  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small],board:[...issues.board],untappable:[...issues.untappable]}
+  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small],board:[...issues.board],untappable:[...issues.untappable],contrast:[...issues.contrast]}
 }
 // Render only the bundled templates in a unique-origin sandbox. Never evaluate project files.
 if(parent!==window&&self.origin==="null"){
@@ -188,7 +223,7 @@ if(parent!==window&&self.origin==="null"){
         renderLayout(html,css)
         if(event.data.measure){
           const flags=measureScreen("static")
-          port.postMessage({width:innerWidth,count:1,hidden:flags.hidden?[1]:[],overflow:flags.overflow?[1]:[],small:flags.small?[1]:[],board:[],untappable:[]})
+          port.postMessage({width:innerWidth,count:1,hidden:flags.hidden?[1]:[],overflow:flags.overflow?[1]:[],small:flags.small?[1]:[],board:[],untappable:[],contrast:[]})
         }else port.postMessage(true)
         return
       }
