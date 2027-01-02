@@ -689,11 +689,11 @@
           const total=payload.design?.screens.length??1
           function describe(r){
             const valid=r?.width===width&&Number.isInteger(r.count)&&r.count<=total&&
-              ["hidden","overflow","small","board","untappable"].every(key=>Array.isArray(r[key])&&r[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
+              ["hidden","overflow","small","board","untappable","contrast"].every(key=>Array.isArray(r[key])&&r[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
             if(!valid)return {ok:false,text:"Check unavailable"}
             const issues=[]
             if(r.count!==total)issues.push("Reached "+r.count+" of "+total+" screens")
-            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["board","Board too small or distorted"],["untappable","Cannot tap controls"],["small","Tap targets under 44 px"]]){
+            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["board","Board too small or distorted"],["untappable","Cannot tap controls"],["contrast","Low text contrast on solid colors"],["small","Tap targets under 44 px"]]){
               const steps=r[key]
               if(steps.length)issues.push(payload.design?message+" (screen"+(steps.length===1?"":"s")+" "+steps.sort((a,b)=>a-b).join(", ")+")":message)
             }
@@ -709,6 +709,20 @@
             return {ok,small:r.small.length>0,text:issues.join(" · ")||"Fits"}
           }
           const proposed=describe(result)
+          if(compare&&proposed.ok){
+            const baseline=result.baseline
+            const regressions=[]
+            if(!Array.isArray(baseline?.small)||!Array.isArray(baseline.contrast)){
+              regressions.push("Current style check unavailable")
+            }else{
+              if(result.small.some(n=>!baseline.small.includes(n)))regressions.push("Keep controls at least 44 × 44 px")
+              if(result.contrast.length)regressions.push("Increase text contrast to 4.5:1 or 3:1 for large text")
+            }
+            if(regressions.length){
+              proposed.ok=false
+              proposed.text+=" · "+regressions.join(" · ")
+            }
+          }
           reports.set(width,{...proposed,before:compare?describe(result?.baseline):null})
           if(reports.size!==widths.length)return
           passed=widths.every(w=>reports.get(w).ok)
@@ -845,7 +859,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=13"
+    frame.src="./chat-preview.html?v=14"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){

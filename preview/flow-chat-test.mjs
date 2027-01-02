@@ -471,7 +471,7 @@ try{
     assert(await page.evaluate(()=>coder.selected==="style.css"&&Object.keys(coder.snapshot()).length===4))
     assert(await page.isDisabled("#askCode"))
     assert.deepEqual(await page.evaluate(()=>requestsForStyle),[])
-    const css="h1{color:rgb(15, 66, 79)}button:focus-visible{outline:3px solid blue}@media(max-width:460px){.rows{display:grid}}"
+    const css="body{background:white;color:#222}button,input,summary{min-width:44px;min-height:44px;box-sizing:border-box}h1{color:rgb(15, 66, 79)}button:focus-visible{outline:3px solid blue}@media(max-width:460px){.rows{display:grid}}"
     await page.evaluate(css=>{
       const prompt=el("codePrompt")
       if(!prompt.value.includes(".steps")||prompt.value.includes(designer.value.brand))throw Error("Unexpected instruction")
@@ -504,6 +504,23 @@ try{
     assert.match(await page.innerText("#viewChecks"),/1024 px — Cannot tap controls .*Failed step 4/)
     assert(await page.isDisabled("#acceptFile"))
     await page.click("#viewClose")
+    for(const [extra,warning] of [
+      ["@media(max-width:350px){h1{color:#eee}}","Increase text contrast"],
+      ["@media(min-width:900px){label{color:#bbb}}","Increase text contrast"],
+      ["@media(max-width:350px){button.item{min-height:18px;height:18px}}","Keep controls at least"]
+    ]){
+      await page.evaluate(content=>{
+        el("rejectFile").click()
+        coder.receive({path:"style.css",content})
+        coder.sync()
+        el("previewProposal").click()
+      },css+extra)
+      await page.locator("#viewChecks").filter({hasText:/1024 px/}).waitFor()
+      const report=await page.textContent("#viewChecks")
+      assert(report.includes(warning),report)
+      assert(await page.isDisabled("#acceptFile"))
+      await page.click("#viewClose")
+    }
     await page.evaluate(css=>{
       el("rejectFile").click()
       coder.receive({path:"style.css",content:css})
@@ -514,9 +531,9 @@ try{
     await files.locator("h1").waitFor()
     assert.equal(await files.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(15, 66, 79)")
     await page.click("#viewChecks summary")
-    assert.match(await page.innerText("#viewChecks"),/Tap targets under 44 px/)
+    assert.doesNotMatch((await page.innerText("#viewChecks")).split("Proposed").pop(),/Tap targets under 44 px|Low text contrast/)
     await page.click("#viewChecks summary")
-    assert.equal((await page.textContent("#viewChecks")).match(/steps passed/g)?.length,4)
+    assert.equal((await page.textContent("#viewChecks")).match(/[0-9] steps passed/g)?.length,4)
     await files.getByText("Art",{exact:true}).click()
     const reviewer=files.locator("input").first()
     await reviewer.fill("Sample reviewer")
