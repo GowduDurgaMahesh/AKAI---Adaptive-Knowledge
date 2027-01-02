@@ -631,6 +631,7 @@
   function previewFiles(proposed=false){
     if(busy||closed||workflow.active||runtime?.running||!designer.approved||coder.stale||!!coder.pending!==proposed)return
     const files=coder.snapshot()
+    const original=files["style.css"]||""
     if(proposed){
       const {path,value}=coder.proposal()
       if(!["index.html","style.css"].includes(path)||!value)return
@@ -646,9 +647,19 @@
         (files["app.js"]===base["app.js"]||files["app.js"]===projectSource(d)["app.js"])
       const design={brand:d.brand,direction:d.direction,accent:d.accent,
         screens:d.screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
-      openFileView({design,css},prefix+(matched?"Temporary app · Built-in behavior. Inputs reset on close.":"Design fallback · Missing or changed scripts are not running."),reviewed)
+      const compare=reviewed&&original.length<=100000?{original}:{}
+      openFileView({design,css,...compare},prefix+(matched?"Temporary app · Built-in behavior. Inputs reset on close.":"Design fallback · Missing or changed scripts are not running."),reviewed)
     }else openFileView({html,css},prefix+"HTML and CSS layout only. Scripts, external assets, links and submissions are disabled.",reviewed)
   }
+  function selectStyle(side){
+    const frame=el("viewBody").querySelector("iframe")
+    if(!frame||el("compareStyles").hidden)return
+    frame.contentWindow.postMessage({styleSide:side},"*")
+    el("viewCurrent").setAttribute("aria-pressed",String(side==="current"))
+    el("viewProposed").setAttribute("aria-pressed",String(side==="proposed"))
+  }
+  el("viewCurrent").onclick=()=>selectStyle("current")
+  el("viewProposed").onclick=()=>selectStyle("proposed")
   function openFileView(payload,notice,reviewed=null){
     const dialog=el("fileView"),body=el("viewBody"),label=el("viewStatus")
     if(dialog.open||closed||busy||workflow.active)return
@@ -662,32 +673,55 @@
     const measure=!!payload.design||typeof payload.html==="string"
     checks.hidden=!measure
     checks.textContent=measure?"Checking app screens at phone and desktop widths…":""
+    const compare=typeof payload.original==="string"&&!!payload.design
+    let scenario=null
+    if(compare){
+      el("fileViewTitle").textContent="Compare"
+      try{scenario=parseBrowserSteps(sampleSteps(payload.design).join("\n"))}catch{}
+    }
     let shown=false,passed=!measure
     if(measure){
       const reports=new Map()
       const widths=[320,1024]
       for(const width of widths){
-        const test=previewFrame({...payload,measure:true},"Layout check",result=>{
+        const test=previewFrame({...payload,measure:true,scenario},"Layout check",result=>{
           test.remove()
           const total=payload.design?.screens.length??1
-          const valid=result?.width===width&&Number.isInteger(result.count)&&result.count<=total&&
-            ["hidden","overflow","small","board"].every(key=>Array.isArray(result[key])&&result[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
-          const issues=[]
-          if(!valid)issues.push("Check unavailable")
-          else{
-            if(result.count!==total)issues.push("Reached "+result.count+" of "+total+" screens")
-            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["board","Board too small or distorted"],["small","Tap targets under 44 px"]]){
-              const steps=result[key]
+          function describe(r){
+            const valid=r?.width===width&&Number.isInteger(r.count)&&r.count<=total&&
+              ["hidden","overflow","small","board","untappable"].every(key=>Array.isArray(r[key])&&r[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
+            if(!valid)return {ok:false,text:"Check unavailable"}
+            const issues=[]
+            if(r.count!==total)issues.push("Reached "+r.count+" of "+total+" screens")
+            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["board","Board too small or distorted"],["untappable","Cannot tap controls"],["small","Tap targets under 44 px"]]){
+              const steps=r[key]
               if(steps.length)issues.push(payload.design?message+" (screen"+(steps.length===1?"":"s")+" "+steps.sort((a,b)=>a-b).join(", ")+")":message)
             }
+            let ok=r.count===total&&!r.hidden.length&&!r.overflow.length&&!r.board.length&&!r.untappable.length
+            if(compare){
+              if(!scenario)issues.push("No automatic steps")
+              else if(r.interaction?.ok===true&&r.interaction.step===scenario.length)issues.push(scenario.length+" steps passed")
+              else{
+                issues.push("Failed step "+(r.interaction?.step||"?"))
+                ok=false
+              }
+            }
+            return {ok,small:r.small.length>0,text:issues.join(" · ")||"Fits"}
           }
-          const ok=valid&&result.count===total&&!result.hidden.length&&!result.overflow.length&&!result.board.length
-          reports.set(width,{ok,text:issues.join(" · ")||"Fits"})
+          const proposed=describe(result)
+          reports.set(width,{...proposed,before:compare?describe(result?.baseline):null})
           if(reports.size!==widths.length)return
           passed=widths.every(w=>reports.get(w).ok)
           const heading=payload.design?"Layout check · "+total+" screens · Sample data":"Static HTML · One layout · Scripts disabled"
-          checks.textContent=heading+"\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
+          const lines=side=>widths.map(w=>w+" px — "+(side==="before"?reports.get(w).before:reports.get(w)).text).join("\n")
+          checks.textContent=compare?"Current\n"+lines("before")+"\nProposed\n"+lines("after"):heading+"\n"+lines("after")
           if(reviewed&&!passed)checks.textContent+="\nAI styling blocked. Review flagged screens or reopen if checks were unavailable."
+          if(compare&&passed){
+            const details=document.createElement("details"),summary=document.createElement("summary")
+            summary.textContent=widths.some(w=>reports.get(w).small)?"Small tap targets · See checks":scenario?"Sample steps passed · See checks":"Layout fits · See checks"
+            details.append(summary,document.createTextNode(checks.textContent))
+            checks.replaceChildren(details)
+          }
           if(shown&&passed)reviewed?.()
         })
         test.width=String(width)
@@ -699,6 +733,11 @@
     label.textContent="Preparing preview…"
     body.append(previewFrame(payload,"Current file preview",ok=>{
       shown=ok
+      if(compare&&ok){
+        el("compareStyles").hidden=false
+        el("viewCurrent").setAttribute("aria-pressed","false")
+        el("viewProposed").setAttribute("aria-pressed","true")
+      }
       if(ok&&passed)reviewed?.()
       label.textContent=ok?notice:"No supported layout to show. Check the markup or use the design preview."
     }))
@@ -783,6 +822,7 @@
   }
   function closeFileView(){
     resetSteps();testPayload=null;testInput.value=""
+    el("compareStyles").hidden=true
     el("tryPanel").hidden=true
     el("tryPanel").querySelector("details").open=false
     for(const frame of el("viewProbes").querySelectorAll("iframe"))frame.dispose()
@@ -805,7 +845,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=12"
+    frame.src="./chat-preview.html?v=13"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
