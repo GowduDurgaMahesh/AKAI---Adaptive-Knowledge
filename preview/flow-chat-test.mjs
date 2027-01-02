@@ -257,6 +257,8 @@ try{
     assert.equal(await files.locator("h2").evaluate(x=>getComputedStyle(x).color),"rgb(12, 34, 56)")
     assert.equal(await files.locator("body script,body form").count(),0)
     assert(await files.locator("input").isDisabled())
+    await page.locator("#viewChecks").filter({hasText:/1024 px/}).waitFor()
+    assert.match(await page.innerText("#viewChecks"),/Static HTML.*Scripts disabled[\s\S]*320 px — Tap targets under 44 px/)
     assert.equal(await files.locator("body").evaluate(x=>x.ownerDocument.title),"AKAI temporary app preview")
     await page.click("#viewSize")
     assert((await page.locator("#viewBody iframe").boundingBox()).width<=390)
@@ -268,6 +270,11 @@ try{
         let design
         if(kind==="branch")design=parseLocalFlow("App: Visit\nChoose Type: Home, Studio, Office, Other\nForm Travel if Type = Other: City, Email [email]\nForm Details: Name, Guests [number]").design
         if(kind==="cart")design=cartSample()
+        if(kind.startsWith("race"))design={brand:"Race",accent:"blue",direction:"Local Ludo. "+kind[4]+" players, "+kind[5]+" pieces each.",screens:[
+          {title:"Start",layout:"detail",items:["Rules","Local"],description:"Start here",action:"Start",next:1},
+          {title:"Board",layout:"detail",items:["Move","Roll"],description:"Play",action:"Roll die",next:2},
+          {title:"Winner",layout:"success",items:["Done","Restart"],description:"Finished",action:"Restart",next:0}
+        ]}
         if(kind==="loan")design={brand:"Books",direction:"Library checkout",accent:"teal",screens:[
           {layout:"list",title:"Shelf",items:["A","B"],action:"Select",description:"Titles",next:1},
           {layout:"detail",title:"Copy",items:["A","B"],action:"Borrow",description:"Copy",next:2},
@@ -280,6 +287,29 @@ try{
       assert.equal(await page.locator("#viewProbes iframe").count(),0)
       return page.innerText("#viewChecks")
     }
+    for(const kind of ["race21","race32","race44"]){
+      const report=await checkRoutes(kind,"")
+      assert.match(report,/3 screens[\s\S]*320 px — Fits[\s\S]*1024 px — Fits/)
+      assert.equal(await page.evaluate(()=>layoutApproved),true)
+      assert.equal(await files.locator("h1").innerText(),"Start")
+      await files.locator(".primary").click()
+      assert.equal(await files.locator(".piece").count(),Number(kind[4])*Number(kind[5]))
+      assert.equal(await files.locator(".die").count(),0)
+      if(kind==="race44")assert(await files.locator(".primary").evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight))
+      await page.click("#viewClose")
+    }
+    const brokenGame=await checkRoutes("race44","@media(max-width:350px){.board{width:120px}.move{opacity:0}} @media(min-width:900px){#app>p:first-of-type{display:none}}")
+    assert.match(brokenGame,/320 px — Hidden controls or content \(screen 2\).*Board too small or distorted/)
+    assert.match(brokenGame,/1024 px — Hidden controls or content \(screens 1, 3\)/)
+    assert.equal(await page.evaluate(()=>layoutApproved),false)
+    await page.click("#viewClose")
+    await page.evaluate(()=>openFileView({html:"<h1>Fixture</h1><button>Demo</button><script>document.title='changed'</script>",css:"@media(max-width:350px){button{width:800px}}"},"Static example"))
+    await page.locator("#viewChecks").filter({hasText:/320 px — Content too wide/}).waitFor()
+    assert.equal(await files.locator("body script").count(),0)
+    assert(await files.locator("button").isDisabled())
+    await page.click("#viewClose")
+    assert.equal(await page.locator("#viewProbes iframe").count(),0)
+    console.log(width,"game layout, winner, board, move controls, static HTML and isolation passed")
     const branchReport=await checkRoutes("branch","@media(max-width:350px){input[type=email]{display:none}} .editStep{min-width:600px}")
     assert.match(branchReport,/4 screens/)
     assert.match(branchReport,/320 px — Hidden controls or content \(screen 2\) · Content too wide \(screen 4\)/)

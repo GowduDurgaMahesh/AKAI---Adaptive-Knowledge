@@ -658,7 +658,7 @@
       label.textContent="Preview supports up to 100,000 characters per file.";return
     }
     const checks=el("viewChecks"),probes=el("viewProbes")
-    const measure=!!payload.design&&behaviorPlan(payload.design).kind!=="race"
+    const measure=!!payload.design||typeof payload.html==="string"
     checks.hidden=!measure
     checks.textContent=measure?"Checking app screens at phone and desktop widths…":""
     let shown=false,passed=!measure
@@ -668,23 +668,24 @@
       for(const width of widths){
         const test=previewFrame({...payload,measure:true},"Layout check",result=>{
           test.remove()
-          const total=payload.design.screens.length
+          const total=payload.design?.screens.length??1
           const valid=result?.width===width&&Number.isInteger(result.count)&&result.count<=total&&
-            ["hidden","overflow","small"].every(key=>Array.isArray(result[key])&&result[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
+            ["hidden","overflow","small","board"].every(key=>Array.isArray(result[key])&&result[key].every(n=>Number.isInteger(n)&&n>=1&&n<=total))
           const issues=[]
           if(!valid)issues.push("Check unavailable")
           else{
             if(result.count!==total)issues.push("Reached "+result.count+" of "+total+" screens")
-            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["small","Tap targets under 44 px"]]){
+            for(const [key,message] of [["hidden","Hidden controls or content"],["overflow","Content too wide"],["board","Board too small or distorted"],["small","Tap targets under 44 px"]]){
               const steps=result[key]
-              if(steps.length)issues.push(message+" (screen"+(steps.length===1?"":"s")+" "+steps.sort((a,b)=>a-b).join(", ")+")")
+              if(steps.length)issues.push(payload.design?message+" (screen"+(steps.length===1?"":"s")+" "+steps.sort((a,b)=>a-b).join(", ")+")":message)
             }
           }
-          const ok=valid&&result.count===total&&!result.hidden.length&&!result.overflow.length
-          reports.set(width,{ok,text:issues.join(" · ")||"Fits · controls at least 44 px"})
+          const ok=valid&&result.count===total&&!result.hidden.length&&!result.overflow.length&&!result.board.length
+          reports.set(width,{ok,text:issues.join(" · ")||"Fits"})
           if(reports.size!==widths.length)return
           passed=widths.every(w=>reports.get(w).ok)
-          checks.textContent="Layout check · "+total+" screens · Sample data\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
+          const heading=payload.design?"Layout check · "+total+" screens · Sample data":"Static HTML · One layout · Scripts disabled"
+          checks.textContent=heading+"\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
           if(reviewed&&!passed)checks.textContent+="\nAI styling blocked. Review flagged screens or reopen if checks were unavailable."
           if(shown&&passed)reviewed?.()
         })
@@ -725,7 +726,7 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=9"
+    frame.src="./chat-preview.html?v=10"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){

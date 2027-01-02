@@ -32,18 +32,28 @@ function renderLayout(html,css){
   document.body.replaceChildren(fragment)
 }
 // Only send layout flags. No screen labels, inputs or other content leave this frame.
-function measureScreen(){
+function measureScreen(mode){
   const root=document.documentElement
   const result={width:innerWidth,overflow:root.scrollWidth>root.clientWidth+1,hidden:false,small:false}
-  for(const node of document.querySelectorAll("#app h1,#app .answer,#app .total,#app button,#app input,#app select,#app textarea")){
-    if(node.closest("[hidden],details:not([open])")||node.type==="hidden")continue
+  const race=mode==="race"
+  const selector=mode==="static"?"body :is(h1,h2,button,input,select,textarea,summary)":
+    "#app h1,#app .answer,#app .total,#app button,#app input,#app select,#app textarea"+
+    (race?",#app p,#app .board,#app .turnText,#app .scores span,#app .die,#app .die i,#app summary":"")
+  for(const node of document.querySelectorAll(selector)){
+    if(node.closest("[hidden]")||node.type==="hidden")continue
+    if(node.closest("details:not([open])")&&!node.matches("summary"))continue
+    // During piece selection the disabled roll button is intentionally replaced by Move buttons.
+    if(race&&node.matches(".controls .primary:disabled")&&document.querySelector(".controls .move"))continue
     const rect=node.getBoundingClientRect()
     if(rect.left < -1||rect.right>root.clientWidth+1)result.overflow=true
     if(rect.width<1||rect.height<1||rect.bottom<=0||getComputedStyle(node).visibility!=="visible")result.hidden=true
     for(let parent=node;parent;parent=parent.parentElement){
       if(Number(getComputedStyle(parent).opacity)===0)result.hidden=true
     }
-    if(rect.width>0&&rect.height>0&&node.matches("button,input,select,textarea")&&(rect.width<43.9||rect.height<43.9))result.small=true
+    if(race&&node.matches(".board")&&(rect.width<Math.min(260,innerWidth*.85)||Math.abs(rect.width-rect.height)>2))result.board=true
+    // Tokens also have a dedicated, full-size control for every legal move.
+    if(race&&node.matches(".piece"))continue
+    if(rect.width>0&&rect.height>0&&node.matches("button,input,select,textarea,summary")&&(rect.width<43.9||rect.height<43.9))result.small=true
   }
   return result
 }
@@ -51,15 +61,16 @@ function measureScreen(){
 // A condition has exactly one list source. Cycling each list covers every conditional
 // form in at most four runs without enumerating all combinations of answers.
 function measureRoutes(project,plan,render){
+
   const root=document.getElementById("app"),screens=project.screens
-  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set()}
+  const seen=new Set(),issues={hidden:new Set(),overflow:new Set(),small:new Set(),board:new Set()}
   const workflow=plan.kind==="workflow",cart=plan.kind==="cart"
   if(!screens.length||screens.length>8)throw Error()
   function check(i){
     const title=root.querySelector("h1")
     const expected=workflow?screens[i].title.replace(/\s+if\s+.+?\s*=.+$/i,""):screens[i].title
     if(!title||title.textContent!==expected)throw Error()
-    const flags=measureScreen()
+    const flags=measureScreen(plan.kind)
     seen.add(i)
     for(const key of Object.keys(issues))if(flags[key])issues[key].add(i+1)
   }
@@ -76,7 +87,28 @@ function measureRoutes(project,plan,render){
       field.dispatchEvent(new Event("input",{bubbles:true}))
     }
   }
-  if(workflow){
+  if(plan.kind==="race"){
+    check(0)
+    advance(".primary");check(1)
+    root.querySelector("details").open=true
+    check(1)
+    advance(".controls .primary");check(1)
+    if(root.querySelectorAll(".move").length!==plan.pieces)throw Error()
+    advance(".move");check(1)
+    advance(".controls .primary");check(1)
+    // Use a separate one-move-to-win fixture to avoid playing a full match on a phone.
+    const engine=raceRules(plan)
+    playRace(project,{...engine,start(){
+      const state=engine.start()
+      state.positions[0].fill(57)
+      state.positions[0][0]=56
+      return state
+    }},()=>1)
+    advance(".primary")
+    advance(".controls .primary");check(1)
+    advance(".move");check(2)
+    advance(".primary");check(0)
+  }else if(workflow){
     const passes=Math.max(1,...screens.filter(s=>s.layout==="list").map(s=>s.items.length))
     for(let pass=0;pass<passes;pass++){
       if(pass)render()
@@ -108,7 +140,7 @@ function measureRoutes(project,plan,render){
       i=screen.next
     }
   }
-  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small]}
+  return {width:innerWidth,count:seen.size,hidden:[...issues.hidden],overflow:[...issues.overflow],small:[...issues.small],board:[...issues.board]}
 }
 // Render only the bundled templates in a unique-origin sandbox. Never evaluate project files.
 if(parent!==window&&self.origin==="null"){
@@ -120,7 +152,11 @@ if(parent!==window&&self.origin==="null"){
       const {html,css,design}=event.data
       if(typeof html==="string"){
         renderLayout(html,css)
-        port.postMessage(true);return
+        if(event.data.measure){
+          const flags=measureScreen("static")
+          port.postMessage({width:innerWidth,count:1,hidden:flags.hidden?[1]:[],overflow:flags.overflow?[1]:[],small:flags.small?[1]:[],board:[]})
+        }else port.postMessage(true)
+        return
       }
       function syncMode(message){
         if(message.source!==parent||message.origin!==location.origin)return
@@ -136,7 +172,7 @@ if(parent!==window&&self.origin==="null"){
       function render(){
         if(plan.kind==="workflow")runLocalFlow(project,null,/^Local workflow\. Save: responses\./i.test(design.direction)?responsePanel(null):null)
         else if(plan.kind==="cart")runCart(project)
-        else if(plan.kind==="race")playRace(project,raceRules(plan))
+        else if(plan.kind==="race")playRace(project,raceRules(plan),event.data.measure?()=>6:undefined)
         else if(["loan","navigation"].includes(plan.kind)){
           document.getElementById("design-data").textContent=JSON.stringify(project)
           runProject(null)
