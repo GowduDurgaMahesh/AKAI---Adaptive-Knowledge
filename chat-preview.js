@@ -31,6 +31,22 @@ function renderLayout(html,css){
   document.getElementById("appearance").textContent=styles.join("\n")
   document.body.replaceChildren(fragment)
 }
+// Only send layout flags. No screen labels, inputs or other content leave this frame.
+function measureOpeningScreen(){
+  const root=document.documentElement
+  const result={width:innerWidth,overflow:root.scrollWidth>root.clientWidth+1,hidden:false,small:false}
+  for(const node of document.querySelectorAll("#app h1,#app button,#app input,#app select,#app textarea")){
+    if(node.closest("[hidden],details:not([open])")||node.type==="hidden")continue
+    const rect=node.getBoundingClientRect()
+    if(rect.left < -1||rect.right>root.clientWidth+1)result.overflow=true
+    if(rect.width<1||rect.height<1||rect.bottom<=0||getComputedStyle(node).visibility!=="visible")result.hidden=true
+    for(let parent=node;parent;parent=parent.parentElement){
+      if(Number(getComputedStyle(parent).opacity)===0)result.hidden=true
+    }
+    if(rect.width>0&&rect.height>0&&!node.matches("h1")&&(rect.width<43.9||rect.height<43.9))result.small=true
+  }
+  return result
+}
 // Render only the bundled templates in a unique-origin sandbox. Never evaluate project files.
 if(parent!==window&&self.origin==="null"){
   function start(event){
@@ -61,7 +77,7 @@ if(parent!==window&&self.origin==="null"){
         document.getElementById("design-data").textContent=JSON.stringify(project)
         runProject(null)
       }else throw Error()
-      port.postMessage(true)
+      port.postMessage(event.data.measure?measureOpeningScreen():true)
     }catch{port.postMessage(false)}
     finally{port.close()}
   }
