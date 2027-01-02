@@ -32,6 +32,39 @@ function renderLayout(html,css){
   document.body.replaceChildren(fragment)
 }
 // Only send layout flags. No screen labels, inputs or other content leave this frame.
+// Match literal labels on AKAI's built-in controls. Never evaluate a selector or code from a step.
+function trySteps(steps){
+  const root=document.getElementById("app")
+  if(!Array.isArray(steps)||steps.length<2||steps.length>16||steps.at(-1).action!=="expect")throw Error()
+  const visible=node=>{
+    if(!node.getClientRects().length||getComputedStyle(node).visibility!=="visible")return false
+    for(let n=node;n;n=n.parentElement)if(Number(getComputedStyle(n).opacity)===0)return false
+    return true
+  }
+  const clean=s=>s.trim().replace(/\s+/g," ")
+  for(const [index,{action,label,value}] of steps.entries()){
+    const fail=reason=>({width:innerWidth,step:index+1,ok:false,reason})
+    const target=clean(label)
+    if(action==="expect"){
+      const texts=[...root.querySelectorAll("h1,h2,p,strong,button,.item,small,span"),document.getElementById("status")]
+      if(!texts.some(n=>visible(n)&&clean(n.innerText)===target))return fail("missing")
+      continue
+    }
+    if(!["click","fill"].includes(action))throw Error()
+    const matches=[...root.querySelectorAll(action==="click"?"button":"input")].filter(n=>visible(n)&&
+      [n.getAttribute("aria-label"),action==="click"?n.innerText:n.labels?.[0]?.innerText].some(s=>s&&clean(s)===target))
+    if(matches.length!==1)return fail(matches.length?"ambiguous":"missing")
+    const control=matches[0]
+    if(control.disabled||control.readOnly||getComputedStyle(control).pointerEvents==="none")return fail("disabled")
+    if(action==="click")control.click()
+    else{
+      control.value=value
+      control.dispatchEvent(new Event("input",{bubbles:true}))
+      if(!control.validity.valid||control.value!==value)return fail("invalid")
+    }
+  }
+  return {width:innerWidth,step:steps.length,ok:true}
+}
 function measureScreen(mode){
   const root=document.documentElement
   const result={width:innerWidth,overflow:root.scrollWidth>root.clientWidth+1,hidden:false,small:false}
@@ -182,7 +215,7 @@ if(parent!==window&&self.origin==="null"){
       const container=document.getElementById("app")
       container.inert=true
       try{render()}finally{container.inert=false}
-      port.postMessage(event.data.measure?measureRoutes(project,plan,render):true)
+      port.postMessage(event.data.steps?trySteps(event.data.steps):event.data.measure?measureRoutes(project,plan,render):true)
     }catch{port.postMessage(false)}
     finally{port.close()}
   }

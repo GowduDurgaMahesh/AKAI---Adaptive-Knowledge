@@ -6,10 +6,10 @@ const read=file=>readFileSync("preview/"+file,"utf8")
 const html=read("index.html"),code=read("check.js")
 const ids=Array.from(html.matchAll(/ id="([^"]+)"/g),m=>m[1])
 assert.equal(new Set(ids).size,ids.length,"Duplicate control IDs")
-function section(start,end){
-  const a=code.indexOf(start),b=code.indexOf(end,a+1)
+function section(start,end,source=code){
+  const a=source.indexOf(start),b=source.indexOf(end,a+1)
   assert(a>=0&&b>a,start)
-  return code.slice(a,b)
+  return source.slice(a,b)
 }
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--disable-gpu"]})
 try{
@@ -29,7 +29,7 @@ try{
       requests.push(url.href);return route.abort()
     })
     await page.goto("https://chat.invalid/")
-    fixtureScript=read("testing.js")+"\n;"+read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
+    fixtureScript=section("function parseBrowserSteps","function importedBrowserResult",read("integrations.js"))+"\n;"+read("testing.js")+"\n;"+read("builder.js")+"\n;"+read("designer.js")+"\n;"+`
       const el=id=>document.getElementById(id),goal=el("goal"),turn=el("turn"),send=el("send"),consent=el("consent"),historyBox=el("history"),userMessage=el("message")
       let runtime={running:false},workflow={active:false,invalidate(){}},locked=()=>busy||closed,designer=createDesigner(el,()=>{},changed,()=>{},locked),coder={dirty:false,snapshot:()=>({...window.fixtureFiles})},lockChats={auto(){window.saves++}},actions={chat:"Send to coordinator"},documents=[],coordination={}
       let view="chat",busy=false,closed=false
@@ -39,6 +39,13 @@ try{
       el("intro").hidden=true
       el("side").hidden=el("projects").hidden=true
       function changed(){consent.checked=false;render()}
+      window.loadPublicFixture=()=>{
+        const snapshot={sha:"abcdef012345"},waiting=false,api={locked:()=>false,preview:openFileView}
+        const working=[{path:"home.html",text:"<h1>Welcome</h1>"},{path:"catalog.html",text:"<h1>Catalog</h1><script>document.title='wrong'</script><button>Order</button>"},
+          {path:"theme.css",text:"h1{color:rgb(31, 45, 70)}"},{path:"source.js",text:"document.title='wrong'"}]
+        ${section('  const repoPage=el("repoPage")','  function refreshOffline(initial)',read('integrations.js'))}
+        layoutOptions()
+      }
       function switchView(v){view=window.mode=v;el("designPane").hidden=el("canvas").hidden=false}
       const sync=render,notes={value:""},attachment={value:""},selectedNotes=()=>[],messages=[]
       ${section("  let activeChat=","  function flowFacts(")}
@@ -87,6 +94,28 @@ try{
     await page.click("#localFlow")
     const journey=page.frameLocator("#appFrame iframe")
     await journey.getByText("In person",{exact:true}).waitFor()
+    await page.click("#chatTest")
+    const results=page.locator("#tryResult")
+    await results.filter({hasText:/1280 px/}).waitFor()
+    assert.match(await results.innerText(),/360 px · Passed 9 steps\n1280 px · Passed 9 steps/)
+    await page.locator("#tryPanel summary").click()
+    await page.fill("#trySteps","click Online\nfill Name = Sample\nfill Email = broken\nclick Continue\nexpect Session")
+    await page.click("#tryRun")
+    await results.filter({hasText:/1280 px/}).waitFor()
+    assert.match(await results.innerText(),/Step 3 failed · invalid entry/)
+    await page.fill("#trySteps","click Online\nexpect Travel")
+    await page.click("#tryRun")
+    await results.filter({hasText:/1280 px/}).waitFor()
+    assert.match(await results.innerText(),/Step 2 failed/)
+    await page.fill("#trySteps","click Online\nexpect Profile")
+    await page.click("#tryRun")
+    await results.filter({hasText:/1280 px/}).waitFor()
+    assert.match(await results.innerText(),/Passed 2 steps/)
+    assert.equal(await page.locator("#tryProbes iframe").count(),0)
+    await page.click("#viewClose")
+    assert.equal(await page.inputValue("#trySteps"),"")
+    assert.equal(await journey.locator("h1").innerText(),"Attendance")
+    assert.equal(await page.evaluate(()=>calls.length),0)
     const fits=()=>journey.locator("body").evaluate(b=>b.ownerDocument.documentElement.scrollWidth<=b.clientWidth)
     assert(await fits())
     assert.equal(await journey.locator(".steps i").count(),4)
@@ -138,6 +167,10 @@ try{
       assert((await option.boundingBox()).height>=44)
       if(layout==="feedback")assert.equal(await journey.locator(".score").evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetTop)).size),1)
       if(layout==="menu")assert(await journey.locator(".primary").evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight))
+      await page.click("#chatTest")
+      await results.filter({hasText:/1280 px/}).waitFor()
+      assert.match(await results.innerText(),/360 px · Passed.*\n1280 px · Passed/)
+      await page.click("#viewClose")
       await option.click()
       if(layout!=="menu")await journey.getByLabel("Name").waitFor({timeout:2500})
       assert(await fits())
@@ -265,6 +298,16 @@ try{
     await page.keyboard.press("Escape")
     assert.equal(await page.locator("#viewBody iframe").count(),0)
     // Probe alternate conditional choices and later screens without touching the visible session.
+    await page.evaluate(()=>{loadPublicFixture();el("repoPage").value="catalog.html";el("repoPreview").click()})
+    await files.getByText("Catalog",{exact:true}).waitFor()
+    assert.match(await page.innerText("#viewStatus"),/abcdef01/)
+    assert.equal(await files.locator("h1").evaluate(n=>getComputedStyle(n).color),"rgb(31, 45, 70)")
+    assert.equal(await files.locator("body script").count(),0)
+    assert(await files.locator("button").isDisabled())
+    assert(await page.locator("#tryPanel").isHidden())
+    await page.click("#viewClose")
+    assert.equal(await page.locator("#viewProbes iframe").count(),0)
+    console.log(width,"local interaction steps, cleanup and selected HTML with CSS passed")
     const checkRoutes=async(kind,extra)=>{
       await page.evaluate(({kind,extra})=>{
         let design

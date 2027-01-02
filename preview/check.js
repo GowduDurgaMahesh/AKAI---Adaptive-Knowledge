@@ -115,7 +115,7 @@
   // A local snapshot is read on demand. Project text is never appended silently.
   const attachment=el("chatContext")
   const locked=()=>busy||closed||workflow.active||runtime.running||coder.pending
-  const connections=createConnections(el,{designer,locked,ownedRepos,forgetGit:()=>{provider_token=""},canList:()=>invited&&!!provider_token&&!closed,changed:()=>{dropAttachment();changed()},open:openWorkspace})
+  const connections=createConnections(el,{designer,locked,preview:openFileView,ownedRepos,forgetGit:()=>{provider_token=""},canList:()=>invited&&!!provider_token&&!closed,changed:()=>{dropAttachment();changed()},open:openWorkspace})
   function openWorkspace(name){
     if(locked())return
     if(name==="documents"&&documents.length){
@@ -652,6 +652,7 @@
   function openFileView(payload,notice,reviewed=null){
     const dialog=el("fileView"),body=el("viewBody"),label=el("viewStatus")
     if(dialog.open||closed||busy||workflow.active)return
+    el("fileViewTitle").textContent="File preview"
     dialog.showModal()
     body.classList.remove("phone");el("viewSize").setAttribute("aria-pressed","false")
     if((payload.html?.length||0)>100000||payload.css.length>100000){
@@ -705,7 +706,85 @@
   el("codeFiles").onclick=el("chatFiles").onclick=()=>previewFiles()
   el("previewProposal").onclick=()=>previewFiles(true)
   el("viewSize").onclick=()=>el("viewSize").setAttribute("aria-pressed",String(el("viewBody").classList.toggle("phone")))
+  let testPayload=null,runId=0
+  const testInput=el("trySteps"),testResult=el("tryResult")
+  function resetSteps(){
+    runId++
+    for(const frame of el("tryProbes").querySelectorAll("iframe")){frame.dispose();frame.remove()}
+    testResult.textContent=""
+    el("tryRun").disabled=false
+  }
+  testInput.oninput=resetSteps
+  function sampleSteps(d){
+    const plan=behaviorPlan(d),first=d.screens[0]
+    if(plan.kind==="cart")return ["click Add "+plan.products[0].name+" · 0 in cart","click Review cart","click Confirm demo order","expect "+d.screens[2].title]
+    if(plan.kind==="race")return ["click "+first.action,"expect "+d.screens[1].title]
+    if(plan.kind==="loan")return ["click "+first.items[0]+" · Available","click Check out","expect "+d.screens[2].title]
+    const steps=[]
+    for(const [i,s] of d.screens.entries()){
+      if(plan.kind==="workflow"){
+        const rule=plan.conditions.find(r=>r.step===i)
+        if(rule&&rule.option!==0)continue
+      }
+      if(steps.length&&(plan.kind!=="workflow"||s.layout==="success"||steps.length+s.items.length+2>16)){
+        steps.push("expect "+s.title.replace(/\s+if\s+.+?\s*=.+$/i,""))
+        break
+      }
+      if(s.layout==="list")steps.push("click "+s.items[0])
+      else{
+        if(s.layout==="form")for(const item of s.items){
+          const field=plan.kind==="workflow"?flowField(item):{label:item}
+          steps.push("fill "+field.label+" = "+(field.type==="email"?"example@example.invalid":field.type==="number"?"2":"Sample"))
+        }
+        steps.push("click "+s.action)
+      }
+      if(plan.kind!=="workflow"){steps.push("expect "+d.screens[s.next].title);break}
+    }
+    return steps
+  }
+  el("tryRun").onclick=()=>{
+    if(!testPayload||!el("fileView").open||closed||busy)return
+    resetSteps()
+    let steps
+    try{steps=parseBrowserSteps(testInput.value)}catch(error){testResult.textContent=error.message;return}
+    const id=runId,results=[]
+    el("tryRun").disabled=true
+    testResult.textContent="Running on fresh previews…"
+    for(const [i,width] of [360,1280].entries()){
+      const frame=previewFrame({...testPayload,steps},"Interaction check",report=>{
+        frame.remove()
+        if(id!==runId)return
+        const step=report?.step
+        const valid=report?.width===width&&Number.isInteger(step)&&step>0&&step<=steps.length
+        const reasons={missing:"not found or hidden",ambiguous:"more than one match",disabled:"control unavailable",invalid:"invalid entry"}
+        results[i]=width+" px · "+(!valid?"Check unavailable":report.ok===true&&step===steps.length?"Passed "+step+" steps":"Step "+step+" failed · "+(reasons[report.reason]||"review the action"))
+        if(results[0]&&results[1]){
+          testResult.textContent=results.join("\n")
+          el("tryRun").disabled=false
+        }
+      })
+      frame.width=String(width);frame.height="800";frame.tabIndex=-1
+      el("tryProbes").append(frame)
+    }
+  }
+  el("chatTest").onclick=()=>{
+    if(locked()||!designer.value||designer.validate(designer.value)||behaviorPlan(designer.value).reason)return
+    const d=designer.value,base=projectSource(d,true)
+    const current=designer.approved&&!coder.stale?coder.snapshot():{}
+    const css=current["index.html"]===base["index.html"]&&current["style.css"]||base["style.css"]
+    const design={brand:d.brand,accent:d.accent,direction:d.direction,screens:d.screens.map(({title,layout,description,items,action,next})=>({title,layout,description,items,action,next}))}
+    openFileView({design,css},"Generated behavior only. Custom scripts are excluded.")
+    if(!el("fileView").open||css.length>100000)return
+    el("fileViewTitle").textContent="Test app"
+    testPayload={design,css}
+    el("tryPanel").hidden=false
+    testInput.value=sampleSteps(design).join("\n")
+    el("tryRun").click()
+  }
   function closeFileView(){
+    resetSteps();testPayload=null;testInput.value=""
+    el("tryPanel").hidden=true
+    el("tryPanel").querySelector("details").open=false
     for(const frame of el("viewProbes").querySelectorAll("iframe"))frame.dispose()
     el("viewProbes").replaceChildren()
     el("viewChecks").hidden=true
@@ -726,14 +805,14 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=11"
+    frame.src="./chat-preview.html?v=12"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
       frame.dispose()
       if(frame.isConnected)done(ok)
     }
-    channel.port1.onmessage=e=>finish(payload.measure?e.data:e.data===true)
+    channel.port1.onmessage=e=>finish(payload.measure||payload.steps?e.data:e.data===true)
     frame.onload=()=>{
       frame.onload=null
       frame.contentWindow.postMessage({...payload,akaiMode:previewMode()},"*",[channel.port2])
@@ -753,7 +832,7 @@
     el("chatFiles").hidden=!designer.approved||coder.stale||!coder.snapshot()["index.html"]?.trim()
     el("chatFiles").disabled=locked()
     el("appHeading").textContent=designer.value.brand
-    el("reviewApp").disabled=el("toggleApp").disabled=el("restartApp").disabled=locked()
+    el("chatTest").disabled=el("reviewApp").disabled=el("toggleApp").disabled=el("restartApp").disabled=locked()
     if(frameRevision!==null&&frameRevision!==designer.revision)clearFrame()
     const expanded=frameRevision!==null
     el("toggleApp").textContent=expanded?"Hide":"Preview app"
