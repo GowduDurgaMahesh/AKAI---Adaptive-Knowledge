@@ -657,9 +657,42 @@
     if((payload.html?.length||0)>100000||payload.css.length>100000){
       label.textContent="Preview supports up to 100,000 characters per file.";return
     }
+    const checks=el("viewChecks"),probes=el("viewProbes")
+    const measure=!!payload.design&&behaviorPlan(payload.design).kind!=="race"
+    checks.hidden=!measure
+    checks.textContent=measure?"Checking the first screen at phone and desktop widths…":""
+    let shown=false,passed=!measure
+    if(measure){
+      const reports=new Map()
+      const widths=[320,1024]
+      for(const width of widths){
+        const test=previewFrame({...payload,measure:true},"Layout check",result=>{
+          test.remove()
+          const valid=result?.width===width
+          const issues=[]
+          if(!valid)issues.push("Check unavailable")
+          else{
+            if(result.hidden)issues.push("Hidden controls or title")
+            if(result.overflow)issues.push("Content too wide")
+            if(result.small)issues.push("Tap targets under 44 px")
+          }
+          reports.set(width,{ok:valid&&!result.hidden&&!result.overflow,text:issues.join(" · ")||"Fits · controls at least 44 px"})
+          if(reports.size!==widths.length)return
+          passed=widths.every(w=>reports.get(w).ok)
+          checks.textContent="First screen only\n"+widths.map(w=>w+" px — "+reports.get(w).text).join("\n")
+          if(reviewed&&!passed)checks.textContent+="\nAI styling blocked. Discard and revise the design, or reopen if checks were unavailable."
+          if(shown&&passed)reviewed?.()
+        })
+        test.width=String(width)
+        test.height=width===320?"640":"768"
+        test.tabIndex=-1
+        probes.append(test)
+      }
+    }
     label.textContent="Preparing preview…"
     body.append(previewFrame(payload,"Current file preview",ok=>{
-      if(ok)reviewed?.()
+      shown=ok
+      if(ok&&passed)reviewed?.()
       label.textContent=ok?notice:"No supported layout to show. Check the markup or use the design preview."
     }))
   }
@@ -667,6 +700,10 @@
   el("previewProposal").onclick=()=>previewFiles(true)
   el("viewSize").onclick=()=>el("viewSize").setAttribute("aria-pressed",String(el("viewBody").classList.toggle("phone")))
   function closeFileView(){
+    for(const frame of el("viewProbes").querySelectorAll("iframe"))frame.dispose()
+    el("viewProbes").replaceChildren()
+    el("viewChecks").hidden=true
+    el("viewChecks").textContent=""
     el("viewBody").querySelector("iframe")?.dispose()
     el("viewBody").replaceChildren()
     el("fileView").close()
@@ -683,14 +720,14 @@
     frame.title=title
     frame.setAttribute("sandbox","allow-scripts")
     frame.referrerPolicy="no-referrer"
-    frame.src="./chat-preview.html?v=7"
+    frame.src="./chat-preview.html?v=8"
     const timer=setTimeout(()=>finish(false),10000)
     frame.dispose=()=>{clearTimeout(timer);channel.port1.close();frame.onload=null}
     function finish(ok){
       frame.dispose()
       if(frame.isConnected)done(ok)
     }
-    channel.port1.onmessage=e=>finish(e.data===true)
+    channel.port1.onmessage=e=>finish(payload.measure?e.data:e.data===true)
     frame.onload=()=>{
       frame.onload=null
       frame.contentWindow.postMessage({...payload,akaiMode:previewMode()},"*",[channel.port2])

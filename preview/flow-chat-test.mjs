@@ -312,6 +312,9 @@ try{
     await page.click("#chatFiles")
     await files.locator("h1").waitFor()
     assert.equal(await files.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(44, 55, 66)")
+    await page.locator("#viewChecks").filter({hasText:/1024 px/}).waitFor()
+    assert.match(await page.innerText("#viewChecks"),/320 px — Fits[\s\S]*1024 px — Fits/)
+    assert.equal(await page.locator("#viewProbes iframe").count(),0)
     await files.getByText("Art",{exact:true}).click()
     assert.equal(await files.locator("input").count(),2)
     assert.match(await page.innerText("#viewStatus"),/Temporary app/)
@@ -365,6 +368,15 @@ try{
         try{coder.receive({path:"style.css",content:bad})}catch{continue}
         throw Error("Invalid style accepted")
       }
+      coder.receive({path:"style.css",content:css+"@media(max-width:350px){main{min-width:720px}button{display:none}}"})
+      coder.sync()
+      el("previewProposal").click()
+    },css)
+    await page.getByText(/320 px — Hidden controls or title · Content too wide/).waitFor()
+    assert(await page.isDisabled("#acceptFile"))
+    await page.click("#viewClose")
+    await page.evaluate(css=>{
+      el("rejectFile").click()
       coder.receive({path:"style.css",content:css})
       coder.sync()
       if(!el("acceptFile").disabled||coder.snapshot()["style.css"]===css)throw Error("Preview bypass")
@@ -372,6 +384,7 @@ try{
     },css)
     await files.locator("h1").waitFor()
     assert.equal(await files.locator("h1").evaluate(x=>getComputedStyle(x).color),"rgb(15, 66, 79)")
+    await page.getByText(/Tap targets under 44 px/).waitFor()
     await page.click("#viewClose")
     assert(!(await page.isDisabled("#acceptFile")))
     page.once("dialog",dialog=>dialog.accept())
