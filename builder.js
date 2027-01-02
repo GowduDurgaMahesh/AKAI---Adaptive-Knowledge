@@ -391,7 +391,22 @@ button:focus-visible{outline:3px solid #cd8aff;outline-offset:3px}
 .die{order:-1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:44px;height:44px;flex:none;padding:6px;border-radius:11px;background:#fffbea;box-shadow:0 3px #acb9cb;place-items:center}
 .die i{width:7px;height:7px;background:#102038;border-radius:50%}
 @media(max-height:760px) and (min-width:560px){main{width:min(95%,max(330px,calc(100vh - 290px)));margin:8px auto}.scores,.controls{margin:8px 0}}
-summary{cursor:pointer}
+@media(min-width:560px) and (max-height:820px){
+  main:has(.board){display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,32%);grid-template-rows:auto auto auto auto auto 1fr;column-gap:18px;width:min(94%,calc(100dvh + 190px),840px);margin:12px auto}
+  .board{grid-column:1;grid-row:1/7;width:100%;max-width:calc(100dvh - 30px);min-width:260px;align-self:start;justify-self:center}
+  main:has(.board)>:not(.board){grid-column:2}
+  .scores span{font-size:13px}.turnText{min-width:0}.controls button{flex:1 0 42%;padding:10px 4px}
+  .brand:has(~.board){margin-top:14px}h1:has(~.board){font-size:22px}
+}
+@media(max-width:559px){
+  main:has(.board){margin:6px auto;width:min(95%,max(264px,calc(100dvh - 216px)))}
+  .brand:has(~.board),h1:has(~.board){display:inline-block;vertical-align:middle;margin:0 4px 7px;max-width:95%}
+  h1:has(~.board){font-size:19px}.brand:has(~.board){font-size:11px;letter-spacing:1px}
+  .scores,.controls{margin:8px 0;gap:5px}.scores span{font-size:12px;padding:5px 3px;letter-spacing:-.25px}
+  .controls button{flex:1;padding:10px 3px;font-size:14px}.turn{min-height:44px}.turnText{min-width:0}
+}
+summary{cursor:pointer;min-height:44px;padding:12px 4px}
+main{overflow-wrap:anywhere}button{min-width:0;max-width:100%}.primary,.move{min-height:44px;min-width:44px}
 #status{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
 `
 
